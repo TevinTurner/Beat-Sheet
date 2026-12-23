@@ -84,7 +84,12 @@ About $40 a month at most, on free plans during the build.
 
 ## Security
 
-- Google sign-in allowlisted to one account (plus an optional email sign-in link, limited to that address, as a backup).
+- **Google is the only way in** (decided December 23, 2026): no passwords, no email sign-in link, no second door. Strangers are kept out three ways, any one of them enough:
+  - sign-ups turned off in Supabase, so an unknown Google account is refused;
+  - an allowlist check against the owner's address;
+  - row-level security, so even a signed-in stranger sees nothing.
+- On the owner's side: 2-Step Verification on the Google account, ideally a passkey (it can't be phished).
+- Short sessions, and "sign out everywhere".
 - Row-level security on every table; parameterized queries only.
 - Rate limits on uploads and requests; each file's real type and size checked.
 - Private storage, short-lived signed download links, object paths set by the server.
