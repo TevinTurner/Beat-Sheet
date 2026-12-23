@@ -22,8 +22,10 @@ One person and their own series. One account. No public sign-up, no demo mode.
    - **Episode promo** (under 10 s): "Episode 3," one moment, the title.
    - **Fan montage** (10 to 25 s): cut hard to the song, slowing into beats and snapping back, quick push-ins on faces, stills mixed in.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
+   - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
+   - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
 5. A first cut appears on the beat sheet.
-6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot.
+6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
 8. Export: choose the platform (TikTok, Reels, Instagram Story), get a 9:16 file at 1080 × 1920 with text and watermark. Download it, the version without text, or the clean master.
 
@@ -34,12 +36,21 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - "Mute for impact" cuts the song to silence for a moment.
 - The AI suggests where to dip, from the shots that carry dialogue. The editor decides.
 
-## Text on a shot
+## Text: on a shot, or on a black screen
 
-- A line on any shot: dialogue, a caption, "Episode 3."
+- You type it: a line on any shot (dialogue, a caption, "Episode 3").
+- **Black text cards** (added December 23, 2026): a plain black screen with text, dropped anywhere in the cut, such as "THIS FRIDAY", "EPISODE 3" or a release date.
 - Shows for the whole shot by default, or set in and out times.
 - The series' own fonts (from its title treatment) plus a plain companion font.
-- A few preset positions; one or two simple moves (fade, letters typing on).
+- A few preset positions.
+- **Six one-click effects**, shared by text on a shot and black cards (added December 23, 2026):
+  - *cut in on the beat*: appears exactly on a beat, no motion;
+  - *word by word on the beat*: each word lands on the next beat;
+  - *fade*: soft in and out;
+  - *type-on*: letters appear one at a time;
+  - *slow push*: grows very slightly while on screen;
+  - *flicker in*: one quick flicker, like a weak signal, then holds.
+- No bouncing, spinning, 3D, rainbow colours or glowing outlines. Custom animation is for a later version.
 - Stays inside the safe area; warns if it would cover a face (plain-code face detection).
 - The AI can suggest the script line for a shot.
 
@@ -84,7 +95,12 @@ About $40 a month at most, on free plans during the build.
 
 ## Security
 
-- Google sign-in allowlisted to one account (plus an optional email sign-in link, limited to that address, as a backup).
+- **Google is the only way in** (decided December 23, 2026): no passwords, no email sign-in link, no second door. Strangers are kept out three ways, any one of them enough:
+  - sign-ups turned off in Supabase, so an unknown Google account is refused;
+  - an allowlist check against the owner's address;
+  - row-level security, so even a signed-in stranger sees nothing.
+- On the owner's side: 2-Step Verification on the Google account, ideally a passkey (it can't be phished).
+- Short sessions, and "sign out everywhere".
 - Row-level security on every table; parameterized queries only.
 - Rate limits on uploads and requests; each file's real type and size checked.
 - Private storage, short-lived signed download links, object paths set by the server.
@@ -94,7 +110,7 @@ About $40 a month at most, on free plans during the build.
 ## How it's shipped
 
 1. Research (done: `RESEARCH.md`).
-2. User flow diagram, then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
+2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
 3. Architecture diagram, approved before code.
 4. The build, on branches with pull requests; merges only on the owner's go-ahead.
 5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.

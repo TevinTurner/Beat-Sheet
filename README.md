@@ -1,8 +1,69 @@
 # Beat Sheet
 
-A private web app for Small Hours Pictures that cuts teasers, trailers, episode promos and fan montages from finished episodes, using each episode's own script, and watermarks everything it exports.
+A private web app for Small Hours Pictures that turns finished episodes into short promos (teasers, trailers, episode promos and fan montages), using each episode's own script, and puts the studio's watermark on everything it makes.
 
-Status: **in planning.** Nothing is built yet.
+**Status: in planning.** The plan, the research and the map of how it works are approved. The screen designs come next. No code yet.
 
-- [The build brief](docs/BRIEF.md): what version 1 does and doesn't do.
-- [The research](docs/RESEARCH.md): the stack, costs and open questions.
+## Why it exists
+
+Small Hours Pictures makes vertical short-drama series, and every episode needs promos. Today's tools either make new footage from a one-line description, or chop long videos into random clips. None of them reads the script.
+
+Beat Sheet does. It knows which moments carry the story, cuts them to the beat of a song, and never gives away the ending.
+
+**Why the name:** in screenwriting, a *beat sheet* is a page that lists a story's key moments in order. That page is the app's main screen: the story's moments typed down one side, the song's beats along the bottom, and the shots lined up against both.
+
+## How it works
+
+![Map of Beat Sheet: sign in with Google, land in the library, then either cut something new (set up, working, beat sheet, preview, export, files) or watermark something finished. Saved edits reopen on the beat sheet. Red notes mark what can go wrong and what the app does.](docs/user-flow.svg)
+
+There are two jobs, and everything you make lands in one library.
+
+**Make a new cut**
+1. Add an episode, its script and a song.
+2. Pick what to make: a teaser, trailer, episode promo or fan montage.
+3. The app finds every shot, reads them against the script, and finds the song's beats.
+4. A first cut appears on the beat sheet.
+5. Swap or reorder shots, choose whose sound plays on each clip, and type your own text on a shot or on a black screen between shots.
+6. Watch it, then save it sized for TikTok, Reels or Instagram Stories.
+
+**Watermark something finished.** Add a finished episode, a collage or a still, and download it with the watermark on.
+
+The [full map](docs/user-flow.html) also lists all ten screens, and what each one shows when it's empty, busy, or something goes wrong.
+
+## Key decisions
+
+- **Four kinds of promo:** teaser (10–30 seconds), trailer (30–60 seconds), episode promo (under 10 seconds) and fan montage (10–25 seconds).
+- **AI does one job only:** it looks at each shot and matches it to the script. Everything else (finding shots, finding beats, sound, text, making the video) is ordinary code. The AI can't take actions on its own.
+- **The script protects the ending.** A script is required for teasers, trailers and promos. It's optional for fan montages, with a warning that the ending won't be protected. If the AI step fails, you can try again or cut without the script.
+- **Sound, clip by clip:** play the song, the clip's own sound, or both, with the song dipping under dialogue. Or cut to silence for one big moment.
+- **Text you type, with six simple effects:** on a shot or on a black screen between shots, in the series' own fonts. Effects include appearing exactly on a beat of the song, or word by word on the beats. Nothing bouncy or gimmicky.
+- **A watermark on everything posted:** the studio's logo, set up once. Clean versions stay private.
+- **Built for one person:** sign in with Google only. No sign-up, no passwords, no demo mode.
+- **Made for a computer first:** watermarking and previews also work on a phone.
+
+## What it's built with, and what it costs
+
+| Part | What it does | Tool | Per month |
+|---|---|---|---|
+| The website | The screens you use | Next.js, hosted on Vercel | $0 |
+| Accounts and storage | Sign-in, saved edits, private files | Supabase (free while building, paid plan for real episodes) | $0, then $25 |
+| Video processing | Finds shots, applies sound, text and watermark, makes the files | A small Python and ffmpeg program on Modal, paid by the second | about $0 (covered by free monthly credit) |
+| The AI step | Matches each shot to the script | Claude, which can read images; sent in batches at half price | about $3–6 |
+| Detection tools | Find cuts between shots, the song's beats, and faces (so text doesn't cover one) | PySceneDetect, Beat This!, OpenCV YuNet | $0 |
+| **Total in real use** | | | **about $28–31** (limit: $40) |
+
+## Keeping it safe
+
+- **Strangers can't get in,** even with their own Google account. New accounts are switched off, only the owner's address is let through, and the database itself refuses to show anyone else the files (row-level security).
+- **Uploads are checked.** The app checks each file is what it claims to be and isn't too big, and limits how much can be uploaded or processed per hour, so a runaway job can't run up a bill.
+- **Files stay private.** Downloads use links that expire after a short time.
+- **The AI can't be tricked by what's on screen.** Text in an episode (a phone message, a sign) or in a script is treated as material to look at, never as instructions. The AI has no ability to act, and its answers are checked before they're used.
+- **This code is public, so it never holds passwords, keys or media.** Keys are kept in the hosting settings; episodes, songs and stills are kept in private storage.
+
+## Documents
+
+- [The plan](docs/BRIEF.md): what version 1 does and doesn't do.
+- [The research](docs/RESEARCH.md): costs, technical options and sources.
+- [The full map](docs/user-flow.html): every step and every screen. Download the file and open it in a browser.
+
+Screen designs, a setup guide and a user guide will be added as they're made.
