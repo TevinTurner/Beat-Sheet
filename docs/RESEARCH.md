@@ -8,7 +8,7 @@ Done December 23, 2026, to settle the open questions in `BRIEF.md`. Prices and l
 |---|---|---|---|
 | Front end | Next.js (React), hosted on Vercel Hobby | The largest set of libraries for editor-style interfaces (drag and drop, waveforms, video players), first-class on Vercel, and Supabase ships sign-in helpers for it | $0 |
 | Sign-in, database, storage | Supabase: Free while building, **Pro** once real episodes go in | Free caps a single upload at 50 MB and pauses after a week without use; Pro raises the upload cap and never pauses | $0, then $25 |
-| Video processing | A Python worker on **Modal**, scaling to zero | Pay per second only while a job runs; Python and ffmpeg run natively; the Starter plan's monthly credits should cover this usage | about $0 (inside credits) |
+| Video processing | A Python worker on **Modal**, scaling to zero | Pay per second only while a job runs; Python and ffmpeg run natively; the Starter plan's $30 of monthly credits covers this usage (verified on Modal's pricing page) | about $0 (inside credits) |
 | AI step | Claude Opus 5.6, frames downscaled, through the Batch API | Strongest at reading images against a script; batching halves the price because a cut can wait a minute | about $3 to $6 |
 | Shots | PySceneDetect first, TransNetV2 only if dissolves get missed | Fast on a CPU and accurate on hard cuts, which is what these episodes mostly use | $0 |
 | Beats | Beat This!, with librosa as a fallback | State-of-the-art beat tracking, installable with pip | $0 |
@@ -21,7 +21,7 @@ Done December 23, 2026, to settle the open questions in `BRIEF.md`. Prices and l
 
 **On a small server: yes.** Two good fits for a worker that sits idle most of the time:
 
-- **Modal (recommended).** Billed per second: about $0.0000131 per CPU core-second and $0.00000222 per GiB-second. The Starter plan has no base fee and includes $30 of compute a month. A ten-minute job on 2 cores and 4 GiB comes to roughly 2 cents, so normal use stays inside the credits. Python-first, ffmpeg installs in the image, scales to zero. (third-party aggregators; check [modal.com/pricing](https://modal.com/pricing) before relying on the credit amount)
+- **Modal (recommended).** Checked on Modal's own pricing page, December 23, 2026: CPU **$0.0000131 per physical core per second** (one physical core = 2 vCPUs, minimum 0.125 cores per container) and memory **$0.00000222 per GiB per second** (minimum 128 MiB). The **Starter plan is $0 a month plus $30 of compute credits a month**, with up to 3 seats, 250 containers, 5 scheduled jobs and 1 day of logs. A container stays alive for 60 seconds after its last job, and that time is billed. A ten-minute job on 2 cores and 4 GiB comes to about 2 cents, so normal use stays well inside the credits. Python-first, ffmpeg installs in the image, scales to zero. Not stated on the page: whether a card is needed for Starter, and whether unused credits roll over (assume they don't). (verified: [modal.com/pricing](https://modal.com/pricing); the plan table was read from a summary of the page, so give it one look before signing up)
 - **Fly.io (backup).** Per-second billing, and a stopped machine costs only its disk (about $0.15 per GB a month); a small always-on machine is about $5.70 a month. (third-party: [Northflank](https://northflank.com/blog/railway-vs-flyio), [costbench](https://costbench.com/compare/flyio-vs-railway/))
 
 Railway was also compared; it's simpler but costs more for sustained compute. Supabase's own Edge Functions aren't built for long ffmpeg jobs.
@@ -101,7 +101,7 @@ From One Page Love:
 
 ## Still to confirm before paying
 
-- Modal's current credit amount and rates on its own pricing page.
+- Modal: whether Starter needs a card on file (the pricing page doesn't say).
 - Each platform's safe area in the apps themselves.
 - Opus 5.6 against Sonnet 5.6 on one real episode, if cost ever matters (owner's call).
 - Supabase Free pausing during the build: fine to let it pause and wake it, or keep it active.
