@@ -22,6 +22,8 @@ One person and their own series. One account. No public sign-up, no demo mode.
    - **Episode promo** (under 10 s): "Episode 3," one moment, the title.
    - **Fan montage** (10 to 25 s): cut hard to the song, slowing into beats and snapping back, quick push-ins on faces, stills mixed in.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
+   - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
+   - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
 5. A first cut appears on the beat sheet.
 6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot.
 7. Preview.
@@ -99,7 +101,7 @@ About $40 a month at most, on free plans during the build.
 ## How it's shipped
 
 1. Research (done: `RESEARCH.md`).
-2. User flow diagram, then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
+2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
 3. Architecture diagram, approved before code.
 4. The build, on branches with pull requests; merges only on the owner's go-ahead.
 5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.
