@@ -1,0 +1,104 @@
+# Beat Sheet: build brief (version 1)
+
+Approved December 23, 2026. This is the agreed plan; the research that settles its open questions is in `RESEARCH.md`.
+
+## The idea
+
+A private web app that cuts teasers, trailers, promos and fan montages from Small Hours Pictures' own episodes, using each episode's own script, with control over sound and text clip by clip, and a watermark on everything.
+
+"The editor who works after midnight." The interface *is* a beat sheet: the script's beats typed down one side, the song's beats as a strip along the bottom, and the shots snapping onto both. No other tool looks like this, because no other tool reads the script.
+
+## Who it's for
+
+One person and their own series. One account. No public sign-up, no demo mode.
+
+## The core flow
+
+1. Sign in with Google.
+2. Upload an episode, its script, and a song (or choose "cut for the in-app sound").
+3. Pick a mode:
+   - **Teaser** (10 to 30 s): charged moments building to one held shot, then the title.
+   - **Trailer** (30 to 60 s): setup, tension, the turn, a fast run of moments, the title, the date.
+   - **Episode promo** (under 10 s): "Episode 3," one moment, the title.
+   - **Fan montage** (10 to 25 s): cut hard to the song, slowing into beats and snapping back, quick push-ins on faces, stills mixed in.
+4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
+5. A first cut appears on the beat sheet.
+6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot.
+7. Preview.
+8. Export: choose the platform (TikTok, Reels, Instagram Story), get a 9:16 file at 1080 × 1920 with text and watermark. Download it, the version without text, or the clean master.
+
+## Sound, clip by clip
+
+- Each clip: song only, clip sound only, or both.
+- When the clip's sound plays, the song dips (about 20%) with short fades.
+- "Mute for impact" cuts the song to silence for a moment.
+- The AI suggests where to dip, from the shots that carry dialogue. The editor decides.
+
+## Text on a shot
+
+- A line on any shot: dialogue, a caption, "Episode 3."
+- Shows for the whole shot by default, or set in and out times.
+- The series' own fonts (from its title treatment) plus a plain companion font.
+- A few preset positions; one or two simple moves (fade, letters typing on).
+- Stays inside the safe area; warns if it would cover a face (plain-code face detection).
+- The AI can suggest the script line for a shot.
+
+## Platform choice (at export)
+
+- TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
+- For a cut made for the in-app sound, a reminder to add the song in the app.
+
+## Watermark station
+
+- Upload a finished episode, a collage or a still; download it watermarked. No cutting.
+- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo), with size, opacity and position set once. Semi-transparent, placed where cropping it out would ruin the shot. Swap the file and every later export uses it.
+- Everything posted carries it; clean masters stay private and downloadable.
+
+## Library
+
+- Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
+- Scripts: plain text in Fountain screenplay format.
+- Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
+
+## Guidance in the app
+
+- A short first-run walkthrough (four or five steps), skippable, replayable from a "?" button.
+- Plain-words hints on editing terms ("dip the song," "safe area," "mute for impact").
+- Empty screens that say what to upload and why.
+
+## Not in version 1
+
+A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio.
+
+## Look and feel
+
+A dark editing bay at night, from the same world as the portfolio's production paperwork: the beat sheet is a typed paper page next to a viewer. Custom logo built as vector, custom motion, a still version for reduced motion. Custom and head-turning, never vibe-coded.
+
+## Devices
+
+Desktop first for editing. The watermark station and previews also work on a phone.
+
+## Budget
+
+About $40 a month at most, on free plans during the build.
+
+## Security
+
+- Google sign-in allowlisted to one account (plus an optional email sign-in link, limited to that address, as a backup).
+- Row-level security on every table; parameterized queries only.
+- Rate limits on uploads and requests; each file's real type and size checked.
+- Private storage, short-lived signed download links, object paths set by the server.
+- Keys in environment variables, never in this public repo. No media in the repo, ever.
+- One AI model for one job, reading shots against the script. It sees frames and the script only, takes no actions, and its output is validated. No agents.
+
+## How it's shipped
+
+1. Research (done: `RESEARCH.md`).
+2. User flow diagram, then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
+3. Architecture diagram, approved before code.
+4. The build, on branches with pull requests; merges only on the owner's go-ahead.
+5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.
+
+## On the portfolio
+
+The Beat Sheet page on the Small Hours Pictures site, updated as it gets built; a link to this repo once there's real code (the one exception to the site's no-GitHub rule); a screen recording and stills once it works; the cuts it makes, shown with how they were made.
