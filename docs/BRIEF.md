@@ -25,7 +25,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
    - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
    - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
 5. A first cut appears on the beat sheet.
-6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot.
+6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
 8. Export: choose the platform (TikTok, Reels, Instagram Story), get a 9:16 file at 1080 × 1920 with text and watermark. Download it, the version without text, or the clean master.
 
@@ -36,12 +36,21 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - "Mute for impact" cuts the song to silence for a moment.
 - The AI suggests where to dip, from the shots that carry dialogue. The editor decides.
 
-## Text on a shot
+## Text: on a shot, or on a black screen
 
-- A line on any shot: dialogue, a caption, "Episode 3."
+- You type it: a line on any shot (dialogue, a caption, "Episode 3").
+- **Black text cards** (added December 23, 2026): a plain black screen with text, dropped anywhere in the cut, such as "THIS FRIDAY", "EPISODE 3" or a release date.
 - Shows for the whole shot by default, or set in and out times.
 - The series' own fonts (from its title treatment) plus a plain companion font.
-- A few preset positions; one or two simple moves (fade, letters typing on).
+- A few preset positions.
+- **Six one-click effects**, shared by text on a shot and black cards (added December 23, 2026):
+  - *cut in on the beat*: appears exactly on a beat, no motion;
+  - *word by word on the beat*: each word lands on the next beat;
+  - *fade*: soft in and out;
+  - *type-on*: letters appear one at a time;
+  - *slow push*: grows very slightly while on screen;
+  - *flicker in*: one quick flicker, like a weak signal, then holds.
+- No bouncing, spinning, 3D, rainbow colours or glowing outlines. Custom animation is for a later version.
 - Stays inside the safe area; warns if it would cover a face (plain-code face detection).
 - The AI can suggest the script line for a shot.
 
