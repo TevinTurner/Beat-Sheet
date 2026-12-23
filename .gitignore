@@ -1,0 +1,27 @@
+# secrets never belong in this public repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# media never belongs in the repo: episodes, songs, stills and watermarks live in private storage
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.mp3
+*.wav
+*.aac
+*.m4a
+
+# build output and dependencies
+node_modules/
+.next/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.vercel/
+.DS_Store
+*.log
