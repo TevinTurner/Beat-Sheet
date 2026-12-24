@@ -93,7 +93,7 @@
 <g fill="#a32e25" font-size="11.5" text-anchor="middle">
 <circle cx="30" cy="283" r="3.5"/><text x="36" y="287" text-anchor="start">someone else: refused</text>
 <circle cx="626" cy="188" r="3.5"/><text x="632" y="192" text-anchor="start">wrong type or too big:</text><text x="632" y="206" text-anchor="start">rejected, says why</text>
-<circle cx="826" cy="188" r="3.5"/><text x="832" y="192" text-anchor="start">a stage fails: retry, or</text><text x="832" y="206" text-anchor="start">cut without the script</text>
+<circle cx="826" cy="188" r="3.5"/><text x="832" y="192" text-anchor="start">a stage fails: retry, or</text><text x="832" y="206" text-anchor="start">cut without AI help</text>
 <circle cx="626" cy="448" r="3.5"/><text x="632" y="452" text-anchor="start">wrong type or too big: rejected</text>
 <circle cx="826" cy="564" r="3.5"/><text x="832" y="568" text-anchor="start">fails: retry</text>
 <circle cx="826" cy="328" r="3.5"/><text x="832" y="332" text-anchor="start">warns: runs long, text in</text><text x="832" y="346" text-anchor="start">the app's buttons, covers a face</text>

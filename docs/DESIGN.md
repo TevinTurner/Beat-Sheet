@@ -22,7 +22,7 @@ A typed page whose lines are a sound wave, cut by a red playhead. In the wordmar
 - **Smallest size:** lockup 120 px wide; icon 16 px, where the favicon takes over.
 - **Colour:** paper and ink with the safelight playhead (#ff4b1f on dark, #e8401a on light), or one colour, black or white.
 - "a Small Hours Pictures tool" appears under the wordmark in the primary lockups only.
-- The watermark on videos and stills is the studio's own Small Hours Pictures mark, not this logo.
+- The watermark on videos and stills is the studio's full lettered Small Hours Pictures logo, not the Beat Sheet logo.
 
 ## Colour: brighter accents
 
@@ -61,4 +61,8 @@ Everything moves like something physical: a shot snaps onto the beat with a smal
 
 ## Screens
 
-Simple first (see the brief): each shot shows swap, sound and text; the rest opens under "More". Next: clickable mockups of all eleven screens in their empty, working and error states, then a test with a first-time editor.
+Clickable mockups of all eleven screens, each in its empty, working and error states, with phone views of the preview and the watermark station: [`design/screens.html`](design/screens.html) (draft for review, December 24, 2026).
+
+1. Sign in · 2. Walkthrough · 3. Library (folders, batch uploads) · 4. Set up a cut (optional script, ending marker) · 5. Working and Pick an angle · 6. Beat sheet (simple first, More with speed, text effects and doodles, Show me how) · 7. Preview · 8. Collage maker · 9. Export and Your files · 10. Watermark station · 11. Settings (watermark, series fonts, usage and AI cap, notes and help)
+
+Next: a test of these mockups with a first-time editor, then fixes.
