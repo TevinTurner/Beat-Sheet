@@ -127,6 +127,9 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
   - The export screen, collage maker and watermark station show which watermark is in use, with a one-click switch; a batch can use one for every file.
   - **Smart switching** (on by default, can be turned off): the short version on tight shots, the dark version on bright frames.
   - The hidden mark is the same whichever visible watermark is used.
+- **Placement choices** (added December 24, 2026), saved with each watermark: **Near the action** (the default for posted promos), **Centre**, or a fixed corner.
+  - **Centre** is the hardest to remove. It stays in the middle third of the frame, nudges up or down shot by shot to stay off faces and text, and defaults to about 22% opacity. On a collage it sits across the middle where frames meet.
+- **Proof copy** (added December 24, 2026): a one-click choice on the export screen for drafts sent to people before release. A large, faint watermark straight across the middle, faces included, at a smaller size (720p). The hidden mark records that it's a proof, so a leak can be traced.
 - **Smart placement, shot by shot** (decided December 24, 2026), so cropping it out would ruin the shot:
   - near the action, never on it: the app finds the faces in each shot and places the watermark close to the people, in the middle part of the frame, never over a face or text;
   - inside the platform's safe area, so the app's own buttons can't hide it;
