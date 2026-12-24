@@ -792,7 +792,7 @@ function go(target, auto) {
 document.getElementById("tstart").addEventListener("click", startTest);
 addEventListener("keydown", e => {
   if (!TEST || !e.shiftKey) return;
-  if (e.key === "L") { document.querySelector(".tlog")?.remove(); const o = document.createElement("div"); o.className = "tlog"; o.innerHTML = `<b>Test log</b> · select all and copy it into the notes · <button>Close</button><textarea readonly></textarea>`; o.querySelector("textarea").value = LOG.join("\n"); o.querySelector("button").onclick = () => o.remove(); document.body.append(o); o.querySelector("textarea").select(); }
+  if (e.key === "L") { document.querySelector(".tlog")?.remove(); const o = document.createElement("div"); o.className = "tlog"; o.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><b>Test log</b><span>Select all and copy it into the notes.</span><button style="margin-left:auto">Close</button></div><textarea readonly></textarea>`; o.querySelector("textarea").value = LOG.join("\n"); o.querySelector("button").onclick = () => o.remove(); document.body.append(o); o.querySelector("textarea").select(); }
   if (e.key === "Escape") { TEST = false; clearTimeout(TT); document.body.classList.remove("test"); render(false); }
 });
 document.addEventListener("click", e => {
