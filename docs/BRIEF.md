@@ -82,7 +82,15 @@ One person and their own series. One account. No public sign-up, no demo mode.
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
-- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo), with size, opacity and position set once. Semi-transparent, placed where cropping it out would ruin the shot. Swap the file and every later export uses it.
+- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo). Swap the file and every later export uses it.
+- **Smart placement, shot by shot** (decided December 24, 2026), so cropping it out would ruin the shot:
+  - near the action, never on it: the app finds the faces in each shot and places the watermark close to the people, in the middle part of the frame, never over a face or text;
+  - inside the platform's safe area, so the app's own buttons can't hide it;
+  - shifts slightly from shot to shot, so it can't be cropped or erased in one move;
+  - semi-transparent, about 30–40%;
+  - size, opacity and how close to the action are set once in Settings; stills and collages follow the same rule.
+- **A hidden mark** (decided December 24, 2026): an invisible signature woven into the pixels (for example with the open-source `invisible-watermark` library) on every export, to prove a re-upload came from the studio. It usually survives normal re-posting, not heavy cropping or editing. Free to run; adds a few seconds per export.
+- No visible watermark is removal-proof (AI erasing tools exist); smart placement makes removal much harder and messier. It's a deterrent and a credit, not a lock.
 - Everything posted carries it; clean masters stay private and downloadable.
 
 ## Settings, and what it's costing (added December 24, 2026)
