@@ -202,6 +202,13 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
   - For creative notes the AI only picks a fix type from a fixed list and names the shots; it never writes steps. If anything doesn't check out, the note shows without "Show me how" rather than with wrong steps.
   - An automated test for every fix type follows "Show me how" on a sample cut and checks the result matches "Do it for me", so a moved button fails the test before release.
   - The before-and-after toggle shows exactly what changed. Whether a creative idea is good stays the owner's call.
+- **The main flow first, the rest behind "More"** (trim pass, December 24, 2026). Each screen shows only what most cuts need:
+  - Beat sheet: Undo, Preview and Export. "Another take", "Back to the first cut" and "Change the angle" sit in a ⋯ menu. The AI meter shows only near the cap (full numbers in Settings → Usage).
+  - Set up a cut: what you're making, and what goes in. "How much may it reveal?" and "Where is it going?" sit under More options, with the defaults shown on the line ("This episode only · TikTok").
+  - Export: the checks and Make the files. "For posting / Proof copy" sits under More options.
+  - Watermark station: the watermark picker and Download. Placement, opacity, smart switching and the hidden mark sit under Adjust.
+  - Settings → Watermarks: the saved watermarks and the selected one's settings. Per-series watermarks and smart switching sit under More settings.
+  - **Never hidden:** warnings, Undo, the ending-protection stamp, and Show me how / Do it for me on suggestions.
 - **Tested on a beginner before any code:** one person who has never edited gets the clickable mockups and five tasks: make a teaser, slow a moment, add doodles, get it ready for TikTok, watermark a still (a collage as a talk-through if time allows). Where they get stuck gets fixed, and what changed is written down. The plan, script and note sheet are in `BEGINNER-TEST.md`; the clickable screens have a tester mode for it.
 
 ## Guidance in the app

@@ -30,6 +30,20 @@ a{color:var(--pencilText)}
 .list button[aria-current=true]{background:var(--panel2);color:var(--paper)}
 .list button[aria-current=true] b{color:var(--safe)}
 .main{padding:16px 20px 40px}
+details.mo{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+details.mo>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;font:600 14px var(--ui);color:var(--paper);padding:4px 0}
+details.mo>summary::-webkit-details-marker{display:none}
+details.mo>summary::before{content:"▸";color:var(--mute);width:12px}
+details.mo[open]>summary::before{content:"▾"}
+details.mo>summary span{font-weight:400;font-size:12.5px;color:var(--mute)}
+details.mo>div{padding:6px 0 0 20px}
+details.kebab{position:relative}
+details.kebab>summary{list-style:none;cursor:pointer}
+details.kebab>summary::-webkit-details-marker{display:none}
+details.kebab .menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:220px;z-index:20;box-shadow:0 12px 30px #0009}
+details.kebab .menu button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:6px;color:var(--paper);font:14px var(--ui)}
+details.kebab .menu button:hover{background:var(--panel)}
+details.kebab .menu small{display:block;color:var(--mute);font-size:12px}
 .rv .tbtn{margin-left:auto;background:var(--safe);color:#1d1b17;border:0;border-radius:8px;padding:9px 14px;font:600 14px var(--ui);cursor:pointer}
 body.test .rv,body.test .list,body.test .ctl,body.test #about,body.test .sample{display:none}
 body.test .rvb{grid-template-columns:1fr;min-height:100vh}
@@ -508,11 +522,12 @@ function setup(st) {
   return bar("New cut") + `<div class="body"><div class="setup">
   <div><div class="crumb">New cut</div><h2 class="h">What are you making?</h2><p class="muted" style="margin:0 0 14px">Pick one. You can change it later.</p>
   <div class="modes">${modes.map(([m,l],i)=>`<button class="mode ${i===sel?"on":""}"><b>${m}</b><span>${l}</span></button>`).join("")}</div>
-  <h3 class="hs" style="margin-top:26px">How much may it reveal?</h3>
+  <details class="mo"${st==="trailer"?" open":""}><summary>More options <span>${st==="trailer"?"The series set-up":"This episode only"} · TikTok</span></summary><div>
+  <h3 class="hs" style="margin-top:8px">How much may it reveal?</h3>
   <div class="sw"><button aria-pressed="${st!=="trailer"}">This episode only</button><button aria-pressed="${st==="trailer"}">The series set-up</button></div>
   <p class="muted" style="font-size:12.5px;margin:8px 0 0">${st==="trailer"?"The characters and the central tension. Never the later twists.":"Nothing after Episode 1 ever appears: no later twists, lines or shots."}</p>
   <h3 class="hs" style="margin-top:26px">Where is it going?</h3><p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Sets the length and keeps text clear of that app's buttons.</p>
-  <div class="sw"><button aria-pressed="true">TikTok</button><button aria-pressed="false">Reels</button><button aria-pressed="false">Story</button></div></div>
+  <div class="sw"><button aria-pressed="true">TikTok</button><button aria-pressed="false">Reels</button><button aria-pressed="false">Story</button></div></div></details></div>
   <div><h2 class="h" style="margin-top:22px">What goes in</h2><p class="muted" style="margin:0 0 6px">Pick from the library, or drop new files.</p>
   ${epRow}${scRow}${songRow}
   <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:22px"><span class="btn ghost big">Cancel</span><span class="btn primary big" data-go="work:working" style="${st==="empty"||st==="uploading"?"opacity:.45;pointer-events:none":""}">Start the cut</span></div></div>
@@ -574,7 +589,7 @@ function beatsheet(st) {
   ];
   const ticks = Array.from({length:37},(_,i)=>`<i class="${i%4===0?"d":""}" style="left:${i/36*100}%"></i>`).join("");
   return bar("") + `<div class="sub"><span class="t">Production No. 001 › Episode 1 › <b>Teaser</b></span><span class="chip" style="border:1px dashed var(--pencilText);color:var(--pencilText);background:none">Angle: the unanswered message</span><span class="grow"></span>
-  <span class="meter ${st==="error"?"full":""}" style="--w:${st==="error"?"100%":"21%"}">AI this month <i></i> ${st==="error"?"$10.00":"$2.14"} of $10</span><span class="btn ghost">Undo</span><span class="btn ghost">Back to first cut</span><span class="btn ghost">Another take</span><span class="btn" data-go="pv:ready">Preview</span><span class="btn primary" data-go="ex:choose">Export</span></div>
+  ${st==="error"?`<span class="meter full" style="--w:100%">AI this month <i></i> $10.00 of $10</span>`:""}<span class="btn ghost">Undo</span><details class="kebab"><summary class="btn ghost" aria-label="More actions">⋯</summary><div class="menu"><button>Another take<small>A fresh first cut, same angle</small></button><button>Back to the first cut<small>Undo everything since</small></button><button data-go="work:angles">Change the angle</button></div></details><span class="btn" data-go="pv:ready">Preview</span><span class="btn primary" data-go="ex:choose">Export</span></div>
   <div class="bs"><aside class="shots"><h4>Shots · 38 found</h4><div class="sw" style="margin:0 14px 10px;display:flex"><button aria-pressed="true" style="flex:1">Suggested</button><button aria-pressed="false" style="flex:1">All</button></div>
   <div class="thumbs">${th(1,"used","04")}${th(2,"sug","07")}<div class="th f f3 used" id="t-s12"><small>12</small></div>${th(4,"","15")}<div class="th f f5 used" id="t-s19"><small>19</small></div>${th(6,"sug","23")}${th(7,"","27")}${th(8,"","31")}</div></aside>
   <div class="viewer">${isLib?doodleLib():""}${frameHTML(fh,{doodles:TEST?!!TSET.dood:(st==="more"||isLib),k:.7})}<div class="transport"><button class="play" id="t-play" aria-label="Play"></button><b style="color:var(--paper);font-weight:400">0:07.4</b> / 0:24.0</div>${insp}${more}
@@ -647,8 +662,9 @@ function exportS(st) {
   else if (st === "files") mid = `<h2 class="h">Your files</h2><p class="muted">Saved to Production No. 001 › Episode 1 › Cuts.</p><div class="files">${[["Watermarked, with text","For posting · 24 s · 18 MB"],["Watermarked, no text","For adding text in TikTok or Instagram · 17 MB"],["Clean master","Private, never post this · 41 MB"]].map(([t,d],i)=>`<div class="card file">${th(3)}<div><b style="font-family:var(--type)">${t}</b><br><span class="muted" style="font-size:12px">${d}</span></div><span class="btn ${i===0?"primary":""}">Download</span></div>`).join("")}</div><div style="margin-top:14px;display:flex;gap:8px"><span class="btn" data-go="bs:first">Reopen the cut</span><span class="btn ghost" data-go="lib:full">Back to the library</span></div>`;
   else mid = `<h2 class="h">Checks</h2><p class="muted">Before anything is made.</p><ul class="checks">${ok("Length: 24 s","Fits TikTok")}${st==="warn"?bad("Text under TikTok's buttons","End card: THIS FRIDAY sits behind the share button."):ok("Text is clear of the app's buttons")}${st==="warn"?bad("Doodle over a face","Shot 12: a heart from First look covers her eye."):ok("Nothing over faces")}${ok("Watermark: Full logo, on every shot","Short version on shot 19 (tight). Near the action, never over a face. <a>Change</a>")}${ok("Hidden mark: on","As set in Settings")}</ul><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="btn primary big" data-go="ex:making">${st==="warn"?"Make them anyway":"Make the files"}</span></div>`;
   return bar("") + `<div class="body"><div class="ex"><div><div class="crumb">Episode 1 › Teaser</div><h2 class="h">Export</h2><p class="muted">Going to, as set when you started</p><div class="mode on" style="display:flex;justify-content:space-between;align-items:center"><span><b>TikTok</b><span>9:16 · 24 s</span></span><a style="font-size:13px">Change</a></div>
-  <h3 class="hs" style="margin-top:22px">What kind of copy?</h3><div class="sw"><button aria-pressed="${st!=="proof"}" data-go="ex:choose">For posting</button><button aria-pressed="${st==="proof"}" data-go="ex:proof">Proof copy</button></div>
-  <p class="muted" style="font-size:12.5px;margin:8px 0 0">${st==="proof"?"A large, faint watermark across the middle, faces included, for drafts you send to people. They can watch it but can't repost it cleanly.":"Watermarked for posting, placed near the action."}</p></div>
+  <details class="mo"${st==="proof"?" open":""}><summary>More options <span>${st==="proof"?"Proof copy":"For posting"}</span></summary><div>
+  <h3 class="hs" style="margin-top:8px">What kind of copy?</h3><div class="sw"><button aria-pressed="${st!=="proof"}" data-go="ex:choose">For posting</button><button aria-pressed="${st==="proof"}" data-go="ex:proof">Proof copy</button></div>
+  <p class="muted" style="font-size:12.5px;margin:8px 0 0">${st==="proof"?"A large, faint watermark across the middle, faces included, for drafts you send to people. They can watch it but can't repost it cleanly.":"Watermarked for posting, placed near the action."}</p></div></details></div>
   <div>${mid}</div><div style="display:grid;place-items:center">${frameHTML(520,{proof:st==="proof"})}</div></div></div>`;
 }
 
@@ -669,9 +685,9 @@ function wmStation(st, dev) {
   ${q.map(([f,n,s],i)=>`<div class="qrow">${th(f)}<span>${n}</span><span class="${s==="done"?"okk":"muted"}" style="font-size:12px">${s}</span></div>`).join("")}
   ${st==="error"?`<div class="err"><b>IMG_0412.heic couldn't be read.</b> Use JPG, PNG or MP4.</div>`:""}<span class="grow"></span><span class="btn">Add more</span></aside>
   <div style="display:grid;place-items:center;background:#0b0a08"><div class="still f f1"><div class="facebox" style="left:48%;top:20%;width:30%;height:22%"></div><div class="wm" id="stwm" style="position:absolute;left:8%;top:47%;width:36%;opacity:.38">${SHP}</div></div></div>
-  <aside class="rp"><h2 class="h">Watermark station</h2><div class="kv" style="align-items:center"><span>Watermark</span><span class="btn" style="height:30px">Full logo ▾</span></div><div class="kv"><span>Smart switching</span><b>On</b></div><div class="kv" style="align-items:center"><span>Placement</span><span class="sw"><button aria-pressed="true" data-place="near">Near action</button><button aria-pressed="false" data-place="centre">Centre</button></span></div><div class="kv"><span>Opacity</span><b>35%</b></div><div class="kv"><span>Hidden mark</span><b>On</b></div>
-  <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked> Show how it placed it</label>
-  <p class="muted" style="font-size:12px;margin:0">The dashed box is the face it avoided. Watermarked copies are saved next to each original, in a Watermarked folder.</p><span class="grow"></span><span class="btn big">Download this one</span><span class="btn primary big">Download all (20)</span></aside></div></div>`;
+  <aside class="rp"><h2 class="h">Watermark station</h2><div class="kv" style="align-items:center"><span>Watermark</span><span class="btn" style="height:30px">Full logo ▾</span></div><p class="muted" style="font-size:12px;margin:0">Placed near the action on each file. The dashed box is the face it avoided. Copies are saved next to each original, in a Watermarked folder.</p>
+  <details class="mo" style="margin-top:4px"><summary>Adjust <span>placement, opacity, smart switching</span></summary><div style="padding-left:0"><div class="kv" style="align-items:center"><span>Placement</span><span class="sw"><button aria-pressed="true" data-place="near">Near action</button><button aria-pressed="false" data-place="centre">Centre</button></span></div><div class="kv"><span>Opacity</span><b>35%</b></div><div class="kv"><span>Smart switching</span><b>On</b></div><div class="kv"><span>Hidden mark</span><b>On</b></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" checked> Show how it placed it</label></div></details><span class="grow"></span><span class="btn big">Download this one</span><span class="btn primary big">Download all (20)</span></aside></div></div>`;
 }
 
 /* ---------- settings ---------- */
@@ -681,8 +697,9 @@ function settings(st) {
   let pane;
   if (on === "wm") pane = `<h2 class="h">Watermarks</h2><p class="muted" style="margin:0 0 12px">Save as many as you like. Each keeps its own size, opacity and placement.</p>
   <div class="wml">${[["Full logo",SHP,"#3a3127","Default · studio-wide",true],["Short: Small Hours",SHPS.replace('style="','style="color:#fff;'),"#3a3127","Used on tight shots",false],["Dark version",SHP.replace("color:#fff","color:#1d1b17"),"#e9dcc4","Used on bright frames",false]].map(([n,svg,bg,tag,on])=>`<button class="wmc ${on?"on":""}"><span class="wmi" style="background:${bg}">${svg}</span><b>${n}</b><span class="muted">${tag}</span></button>`).join("")}<button class="wmc add"><b style="font-size:22px">+</b><span class="muted">Add a watermark</span></button></div>
-  <div class="field" style="margin-top:14px"><label>Production No. 001 uses</label><div class="sw"><button aria-pressed="true">Studio default</button><button aria-pressed="false">Its own watermark</button></div></div>
-  <div class="field"><label>Smart switching</label><span style="display:flex;gap:10px;align-items:center"><span class="sw"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></span><span class="muted" style="font-size:12px">Short version on tight shots, dark version on bright frames.</span></span></div>
+  <details class="mo"><summary>More settings <span>per-series watermarks, smart switching</span></summary><div style="padding-left:0">
+  <div class="field" style="margin-top:6px"><label>Production No. 001 uses</label><div class="sw"><button aria-pressed="true">Studio default</button><button aria-pressed="false">Its own watermark</button></div></div>
+  <div class="field"><label>Smart switching</label><span style="display:flex;gap:10px;align-items:center"><span class="sw"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></span><span class="muted" style="font-size:12px">Short version on tight shots, dark version on bright frames.</span></span></div></div></details>
   <h3 class="hs" style="margin-top:18px">Full logo settings</h3>
   <div style="display:grid;grid-template-columns:1fr 300px;gap:30px"><div>
   <div class="field"><label>File</label><span style="display:flex;gap:10px;align-items:center"><span class="muted">small-hours-logo.svg</span><span class="btn">Replace</span></span></div>
