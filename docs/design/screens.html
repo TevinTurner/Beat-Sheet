@@ -232,6 +232,21 @@ a{color:var(--pencilText)}
 .ph{position:absolute;top:8px;bottom:8px;width:2px;background:var(--safe);box-shadow:0 0 10px var(--safe)}
 .ph::before{content:"";position:absolute;top:-2px;left:-6px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--safe)}
 
+.libp{position:absolute;left:12px;right:12px;top:10px;bottom:10px;z-index:7;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 30px 70px rgba(0,0,0,.7);display:flex;flex-direction:column;padding:12px 14px;gap:8px}
+.lph{display:flex;gap:10px;align-items:center}
+.ltabs{display:flex;gap:5px;flex-wrap:wrap}
+.libp h5{margin:6px 0 4px;font:600 11px var(--ui);letter-spacing:.06em;color:var(--mute)}
+.bursts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bc{background:var(--night);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:12px;display:grid;gap:2px;justify-items:center}
+.bc.on{border-color:var(--safe)}
+.bci{display:flex;gap:1px}.bci i{width:22px;display:block}.bci svg{width:100%;height:auto;display:block}
+.lgrid{flex:1;overflow-y:auto;padding-right:4px}
+.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dl{background:var(--night);border:1px solid var(--line);border-radius:6px;padding:5px 2px 3px;display:grid;justify-items:center;gap:1px}
+.dl svg{width:28px;height:28px}
+.dl span{font:10.5px var(--ui);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dl.up{border-style:dashed}.dl.up b{font-size:20px;line-height:28px;color:var(--mute)}
+.lpf{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:8px}
 /* preview */
 .pv{display:grid;grid-template-columns:1fr 340px;height:100%}
 .pvl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0a08}
@@ -349,6 +364,41 @@ const DOOD = {
   circle: `<svg viewBox="0 0 40 40" class="boil"><path d="M30 9C22 3 6 7 5 19c-1 10 12 15 22 12 9-3 11-13 4-20-3-2-7-3-10-2" fill="none" ${SW} stroke-width="2.6"/></svg>`,
   word: `<svg viewBox="0 0 40 40" class="boil"><text x="20" y="28" text-anchor="middle" font-family="Caveat,cursive" font-weight="700" font-size="25" fill="currentColor">oh!</text></svg>`
 };
+const H = 'M20 34C8 26 3.5 18.5 6.5 12.2c2.8-5.6 10.5-5.3 13.5.8 3-6.1 10.7-6.4 13.5-.8C36.5 18.5 32 26 20 34Z';
+const svgb = (inner) => `<svg viewBox="0 0 40 40" class="boil">${inner}</svg>`;
+const word = (t, sz = 22) => svgb(`<text x="20" y="27" text-anchor="middle" font-family="Caveat,cursive" font-weight="700" font-size="${sz}" fill="currentColor">${t}</text>`);
+Object.assign(DOOD, {
+  broken: svgb(`<path d="${H}" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2.4"/><path d="M20 13l-3.5 6 5 4-4 6 2.5 5" fill="none" stroke="#14120e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`),
+  hearts3: svgb(`<g fill="currentColor" ${SW} stroke-width="3"><path d="${H}" transform="translate(2 4) scale(.45)"/><path d="${H}" transform="translate(20 2) scale(.38)"/><path d="${H}" transform="translate(14 20) scale(.5)"/></g>`),
+  kiss: svgb(`<path d="M5 21c5-7 10-7 15-3 5-4 10-4 15 3-6 9-24 9-30 0z" fill="currentColor" fill-opacity=".9" ${SW} stroke-width="2"/><path d="M8 21.5c6 1.5 18 1.5 24 0" fill="none" stroke="#14120e" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>`),
+  arrowheart: svgb(`<path d="M20 31C11 25 7.5 19.5 10 14.8c2-4 7.5-3.8 10 .6 2.5-4.4 8-4.6 10-.6 2.5 4.7-1 10.2-10 16.2Z" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2.2"/><path d="M3 30L37 9M31 8l6 1-2 6M3 30l3-5M3 30l5-1" fill="none" stroke="#fff3df" stroke-width="2.2" stroke-linecap="round"/>`),
+  butterfly: svgb(`<g fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2"><path d="M20 20C14 7 3 8 5.5 17c1.5 5 8 5.5 14.5 3z"/><path d="M20 20c6-13 17-12 14.5-3-1.5 5-8 5.5-14.5 3z"/><path d="M20 20c-5 4-9 11-5 13 3 1 5-5 5-13z"/><path d="M20 20c5 4 9 11 5 13-3 1-5-5-5-13z"/></g><path d="M18 9l2 4 2-4" fill="none" ${SW} stroke-width="1.8"/>`),
+  glint: svgb(`<path d="M20 8c.8 7 4.2 11.2 12 12-7.8.8-11.2 5-12 12-.8-7-4.2-11.2-12-12 7.8-.8 11.2-5 12-12z" fill="currentColor"/><circle cx="32" cy="9" r="2.2" fill="currentColor"/><circle cx="9" cy="31" r="1.6" fill="currentColor"/>`),
+  shooting: svgb(`<path d="M28 6l2.2 5.6 6 .5-4.6 3.8 1.5 5.9L28 18.6l-5.1 3.2 1.5-5.9-4.6-3.8 6-.5z" fill="currentColor" ${SW} stroke-width="1.6"/><path d="M19 18L5 32M22 23l-9 9M15 14l-9 9" fill="none" ${SW} stroke-width="2.4"/>`),
+  rain: svgb(`<path d="M10 22a6 6 0 0 1 1.5-11.6A8.5 8.5 0 0 1 27.5 12 5 5 0 0 1 30 22z" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2.2"/><path d="M13 27l-2 5M20 27l-2 6M27 27l-2 5" fill="none" stroke="#a9d8ff" stroke-width="2.6" stroke-linecap="round"/>`),
+  storm: svgb(`<path d="M10 19a6 6 0 0 1 1.5-11.6A8.5 8.5 0 0 1 27.5 9 5 5 0 0 1 30 19z" fill="#cfc7bb" fill-opacity=".9" stroke="#cfc7bb" stroke-width="2.2" stroke-linejoin="round"/><path d="M22 18l-6 9h5l-3 9 9-12h-5l3-6z" fill="currentColor" ${SW} stroke-width="1.6"/>`),
+  snow: svgb(`<g fill="none" ${SW} stroke-width="2.6"><path d="M20 5v30M7 12.5l26 15M33 12.5l-26 15"/><path d="M16 7l4 4 4-4M16 33l4-4 4 4"/></g>`),
+  petal: svgb(`<g fill="currentColor" fill-opacity=".85" ${SW} stroke-width="1.8"><path d="M14 6c6 5 6 15 0 20-6-5-6-15 0-20z" transform="rotate(-20 14 16)"/><path d="M28 16c5 4 5 12 0 16-5-4-5-12 0-16z" transform="rotate(25 28 24)"/></g>`),
+  leaf: svgb(`<path d="M8 32C8 16 18 7 33 7c0 15-9 25-25 25z" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2"/><path d="M8 32L25 15" fill="none" stroke="#14120e" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/>`),
+  bang: word("!!", 30), interro: word("?!", 28), question: word("?", 32),
+  sweat: svgb(`<path d="M24 5c6 9 9 14 9 19a9 9 0 0 1-18 0c0-5 3-10 9-19z" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2"/><path d="M11 10c2 3 3 5 3 7a3 3 0 0 1-6 0c0-2 1-4 3-7z" fill="currentColor"/>`),
+  tear: svgb(`<path d="M20 6c5 8 8 13 8 17a8 8 0 0 1-16 0c0-4 3-9 8-17z" fill="currentColor" fill-opacity=".85" ${SW} stroke-width="2"/><path d="M16 24c0 2 1 3.5 3 4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`),
+  blush: svgb(`<g fill="none" ${SW} stroke-width="2.8"><path d="M7 27l4-7M15 27l4-7M23 27l4-7M31 27l3-5"/></g>`),
+  shock: svgb(`<g fill="none" ${SW} stroke-width="2.8"><path d="M20 3v7M8 7l4 6M32 7l-4 6M3 18h7M37 18h-7"/></g>`),
+  arrow: svgb(`<path d="M5 31C13 28 22 19 31 9M23 8l9 0 0 9" fill="none" ${SW} stroke-width="3"/>`),
+  underline: svgb(`<path d="M3 22c6-3 10 3 17 0s11 3 17 0M6 29c10-2 20-2 28 0" fill="none" ${SW} stroke-width="2.6"/>`),
+  scribble: svgb(`<path d="M8 8l24 24M32 8L8 32" fill="none" ${SW} stroke-width="3.4"/>`),
+  him: word("him?"), ohno: word("oh no", 18), finally: word("finally", 17)
+});
+const SKY = "#a9d8ff";
+const LIB = [
+  ["Love", [["heart","Heart"],["hearts3","Tiny hearts"],["broken","Broken heart"],["kiss","Kiss"],["arrowheart","Arrow heart"],["butterfly","Butterflies"]]],
+  ["Sparkle", [["sparkle","Sparkle"],["glint","Glints"],["star","Star"],["dots","Dots"],["shooting","Shooting star"],["spark","Sparks"]]],
+  ["Mood and weather", [["sun","Sun"],["rain","Rain cloud"],["storm","Storm"],["snow","Snowflake"],["petal","Petals"],["leaf","Leaf"]]],
+  ["Reactions", [["bang","!!"],["interro","?!"],["question","?"],["sweat","Sweat drops"],["tear","Tear"],["blush","Blush"],["shock","Shock lines"]]],
+  ["Marks", [["circle","Circle a face"],["arrow","Arrow"],["underline","Underline"],["squiggle","Squiggle"],["scribble","Scribble X"]]],
+  ["Words", [["him","him?"],["ohno","oh no"],["finally","finally"],["word","oh!"]]]
+];
 const PINK = "#ffa3c4", BUTTER = "#ffd86b", WARM = "#fff3df";
 const bit = (k, c, x, y, r, sz, d, g) => `<span class="bit" style="--c:${c};--x:${x}px;--y:${y}px;--r:${r}deg;--s:${sz}px;--d:${d}s;--g:${g || "rgba(255,210,160,.6)"}">${DOOD[k]}</span>`;
 const BURST = (left, top, k = 1) => `<span class="burst" style="left:${left};top:${top}">${[
@@ -360,7 +410,7 @@ const BURST = (left, top, k = 1) => `<span class="burst" style="left:${left};top
   bit("sparkle", BUTTER, 28*k, -70*k, 12, 14*k, .6)
 ].join("")}</span>`;
 const dname = {sparkle:"Sparkle",heart:"Heart",star:"Star",spark:"Sparks",sun:"Sun",dots:"Dots",squiggle:"Squiggle",circle:"Circle a face",word:"Type a word"};
-const DCOL = {sparkle:BUTTER,heart:PINK,star:WARM,spark:BUTTER,sun:BUTTER,dots:PINK,squiggle:WARM,circle:PINK,word:WARM};
+const DCOL = {sparkle:BUTTER,heart:PINK,star:WARM,spark:BUTTER,sun:BUTTER,dots:PINK,squiggle:WARM,circle:PINK,word:WARM,broken:PINK,hearts3:PINK,kiss:PINK,arrowheart:PINK,butterfly:BUTTER,glint:WARM,shooting:BUTTER,rain:"#cfd8e6",storm:BUTTER,snow:WARM,petal:PINK,leaf:"#bfe0a0",bang:BUTTER,interro:PINK,question:WARM,sweat:SKY,tear:SKY,blush:PINK,shock:WARM,arrow:WARM,underline:BUTTER,scribble:"#ff7a5c",him:WARM,ohno:PINK,finally:BUTTER};
 
 const bar = (on) => `<div class="bar">${ICON.replace('<svg', '<svg class="ic"')}<nav class="nav">${[["Library","lib:full"],["New cut","setup:ready"],["Collages","col:first"],["Watermark","wm:ready"],["Settings","set:wm"]].map(([n,g])=>`<button data-go="${g}" class="${n===on?"on":""}">${n}</button>`).join("")}</nav><span class="grow"></span><button class="help" data-go="walk:1" aria-label="Replay the walkthrough">?</button><span class="me">TT</span></div>`;
 const th = (f, extra = "", lbl = "") => `<div class="th f f${f} ${extra}">${lbl ? `<small>${lbl}</small>` : ""}</div>`;
@@ -469,6 +519,16 @@ function frameHTML(h, opts = {}) {
   ${opts.doodles ? BURST("52%", "30%", opts.k || 1) : ""}
   <div class="wm">${SHP}</div></div>`;
 }
+function doodleLib() {
+  const cell = ([k, n]) => `<button class="dl" title="${n}" aria-label="${n}" style="color:${DCOL[k]}">${DOOD[k]}<span>${n}</span></button>`;
+  const bursts = [["First look",["sparkle","hearts3","glint"]],["Butterflies",["butterfly","dots","sparkle"]],["Heartbreak",["broken","rain","tear"]],["Shock",["shock","bang","sweat"]]];
+  return `<div class="libp" role="dialog" aria-label="Doodle library"><div class="lph"><b class="hs" style="margin:0">Doodles</b><div class="search" style="margin:0;flex:1">⌕ Search: heart, rain, shock…</div><span class="btn ghost" data-go="bs:more" style="height:30px">Close</span></div>
+  <div class="ltabs">${["All","Favourites","Recent","Love","Sparkle","Mood and weather","Reactions","Marks","Words","Mine"].map((t,i)=>`<span class="chip ${i===0?"on":""}">${t}</span>`).join("")}</div>
+  <h5>READY-MADE BURSTS · play together, timed to the moment</h5><div class="bursts">${bursts.map(([n,ks],i)=>`<button class="bc ${i===0?"on":""}"><span class="bci">${ks.map(k=>`<i style="color:${DCOL[k]}">${DOOD[k]}</i>`).join("")}</span>${n}</button>`).join("")}</div>
+  <div class="lgrid">${LIB.map(([cat, items]) => `<h5>${cat.toUpperCase()}</h5><div class="cells">${items.map(cell).join("")}</div>`).join("")}
+  <h5>MINE</h5><div class="cells"><button class="dl up"><b>+</b><span>Upload a drawing</span></button></div><p class="muted" style="font-size:11.5px;margin:4px 0 0">Transparent PNG or SVG. The app can add the boil and the glow.</p></div>
+  <div class="lpf"><span class="muted" style="font-size:12px">Suggested for this shot: <b style="color:var(--pencilText)">First look</b></span><span class="grow"></span><span class="btn primary" data-go="bs:more" style="height:30px">Add to shot 12</span></div></div>`;
+}
 function beatsheet(st) {
   const sel = 2;
   const insp = `<div class="insp" id="t-insp"><span class="lbl">SHOT 12</span><span class="btn ghost" style="height:28px">Swap ▾</span>
@@ -476,9 +536,10 @@ function beatsheet(st) {
   <span class="btn ghost" style="height:28px">+ Text</span><span class="btn ${st==="more"?"":"ghost"}" style="height:28px" data-go="${st==="more"?"bs:first":"bs:more"}" id="t-more">More ${st==="more"?"▴":"▾"}</span></div>`;
   const more = st === "more" ? `<div class="more"><div><h5>SPEED</h5><div class="sw"><button aria-pressed="false">Normal</button><button aria-pressed="true">50%</button><button aria-pressed="false">25%</button></div><div style="margin-top:6px"><span class="chip">Slow down, then snap back</span></div>
   <h5 style="margin-top:12px">TEXT EFFECT</h5><div style="display:flex;flex-wrap:wrap;gap:5px">${["On the beat","Word by word","Fade","Type-on","Slow push","Flicker in"].map((e,i)=>`<span class="chip ${i===2?"on":""}">${e}</span>`).join("")}</div></div>
-  <div><h5>DOODLES · pop out from the face</h5><div class="dgrid">${Object.keys(DOOD).filter(k=>k!=="dots").concat(["dots"]).slice(0,8).map(k=>`<button class="${k==="heart"||k==="sparkle"?"on":""}" title="${dname[k]}" aria-label="${dname[k]}" style="color:${DCOL[k]}">${DOOD[k]}</button>`).join("")}</div>
+  <div><h5 style="display:flex;justify-content:space-between">DOODLES · pop out from the face <a data-go="bs:lib" style="letter-spacing:0;font-weight:600">Open the library →</a></h5><div class="dgrid">${Object.keys(DOOD).filter(k=>k!=="dots").concat(["dots"]).slice(0,8).map(k=>`<button class="${k==="heart"||k==="sparkle"?"on":""}" title="${dname[k]}" aria-label="${dname[k]}" style="color:${DCOL[k]}">${DOOD[k]}</button>`).join("")}</div>
   <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="chip on">Burst from the face</span><span class="chip">Pin here</span><span class="chip on">On the beat</span><span class="chip">Pink · butter · warm white</span></div></div></div>` : "";
   const fh = st === "more" ? 250 : 420;
+  const isLib = st === "lib";
   const note = `<div class="enote" id="t-note"><span class="note">nothing grabs in the first 2 seconds — open on shot 12?</span><div class="row"><button class="pb first" data-go="bs:show1">Show me how</button><button class="pb">Do it for me</button><button class="pb" style="border-color:transparent">Dismiss</button></div></div>`;
   const banner = st === "error" ? `<div class="banner"><div class="err" style="background:#2a1510"><b>Couldn't save.</b> Your changes are kept here and it will retry in 10 s.</div><div class="err" style="background:#2a1510;margin-top:6px"><b>AI cap reached ($10).</b> Notes and Another take pause until January 1. <a data-go="set:usage">Raise the cap</a></div></div>` : "";
   const beats = [
@@ -491,7 +552,7 @@ function beatsheet(st) {
   <span class="meter ${st==="error"?"full":""}" style="--w:${st==="error"?"100%":"21%"}">AI this month <i></i> ${st==="error"?"$10.00":"$2.14"} of $10</span><span class="btn ghost">Undo</span><span class="btn ghost">Another take</span><span class="btn" data-go="pv:ready">Preview</span><span class="btn primary" data-go="ex:choose">Export</span></div>
   <div class="bs"><aside class="shots"><h4>Shots · 38 found</h4><div class="sw" style="margin:0 14px 10px;display:flex"><button aria-pressed="true" style="flex:1">Suggested</button><button aria-pressed="false" style="flex:1">All</button></div>
   <div class="thumbs">${th(1,"used","04")}${th(2,"sug","07")}<div class="th f f3 used" id="t-s12"><small>12</small></div>${th(4,"","15")}${th(5,"used","19")}${th(6,"sug","23")}${th(7,"","27")}${th(8,"","31")}</div></aside>
-  <div class="viewer">${frameHTML(fh,{doodles:st==="more",k:.7})}<div class="transport"><button class="play" id="t-play" aria-label="Play"></button><b style="color:var(--paper);font-weight:400">0:07.4</b> / 0:24.0</div>${insp}${more}
+  <div class="viewer">${isLib?doodleLib():""}${frameHTML(fh,{doodles:st==="more"||isLib,k:.7})}<div class="transport"><button class="play" id="t-play" aria-label="Play"></button><b style="color:var(--paper);font-weight:400">0:07.4</b> / 0:24.0</div>${insp}${more}
 </div>
   <div class="desk"><div class="paper page">${banner}<h5>TEASER · ANGLE: THE UNANSWERED MESSAGE</h5><p class="meta">24 seconds · 92 bpm · 4 beats · sample script</p>
   ${beats.map(([n,s,t,p,c])=>`<div class="beat ${n===sel?"sel":""}" ${n===1?'id="t-b1"':""}><b>${n}</b><div><p class="slug">${s}</p><p>${t}</p><div class="pchips">${c}</div></div><div class="pins">${p.map(f=>th(f)).join("")}</div></div>`).join("")}
@@ -624,7 +685,7 @@ const S = [
   {id:"lib",name:"Library",about:"<b>Library, in folders.</b> Series → season → episode, filed automatically, plus your own folders. Drop a batch and it sorts and pairs the files for you to confirm.",states:[["empty","Empty"],["full","Filled"],["upload","Batch uploading"],["error","File too big"]],r:library},
   {id:"setup",name:"Set up a cut",about:"<b>Set up a cut.</b> Pick what to make, how much it may reveal and where it's going, then the episode, script and song. The script is optional; without one, you drag a line to hold back the ending.",states:[["empty","Empty"],["uploading","Uploading"],["ready","Ready"],["noscript","No script"],["error","Not a screenplay"]],r:setup},
   {id:"work",name:"Working and angles",about:"<b>Working, then Pick an angle.</b> Stages type out as they finish. Then three directions from the story, in marker blue; pick one or write your own.",states:[["working","Working"],["angles","Pick an angle"],["error","Script failed"]],r:working},
-  {id:"bs",name:"Beat sheet",about:"<b>The beat sheet.</b> Simple first: each shot shows swap, sound and text; speed, text effects and doodles open under More (open it to see hearts and sparkles burst from her face, with hand-drawn boiling lines). Notes offer Show me how or Do it for me.",states:[["first","First cut"],["more","More open, doodles"],["show1","Show me how"],["error","Save failed, AI cap"]],r:beatsheet},
+  {id:"bs",name:"Beat sheet",about:"<b>The beat sheet.</b> Simple first: each shot shows swap, sound and text; speed, text effects and doodles open under More (open it to see hearts and sparkles burst from her face, with hand-drawn boiling lines; the Doodle library has the full set). Notes offer Show me how or Do it for me.",states:[["first","First cut"],["more","More open, doodles"],["lib","Doodle library"],["show1","Show me how"],["error","Save failed, AI cap"]],r:beatsheet},
   {id:"pv",name:"Preview",phone:true,about:"<b>Preview.</b> Watch it as it will post, with Before / After for the last change.",states:[["building","Building"],["ready","Ready"],["error","Failed"]],r:preview},
   {id:"col",name:"Collage maker",about:"<b>Collage maker.</b> Opens already filled with suggested frames. Preset layouts with no gaps between frames by default (thin or wide if you want them), sizes and carousel splits; circle, X and stamp marks; the watermark goes on automatically.",states:[["first","First time"],["building","Building"],["error","Too few frames"]],r:collage},
   {id:"ex",name:"Export and files",about:"<b>Export, then Your files.</b> Checks run first; problems come with Show me how or Fix it. Three files, saved to the episode's folder.",states:[["choose","Checks pass"],["warn","Warnings"],["making","Making"],["files","Your files"]],r:exportS},

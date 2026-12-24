@@ -76,7 +76,17 @@ One person and their own series. One account. No public sign-up, no demo mode.
 
 Little hand-drawn animations that react to a feeling, for romance moments and fan montages. The set is drawn for Small Hours Pictures; the idea is borrowed, never another show's artwork.
 
-- **A doodle drawer:** sparks, stars, hearts, sun rays, small bursts, squiggles, underlines, a circle around a face, and scribbled words ("!!", "oh no", "him?"). Type any word and it appears in a handwritten style.
+- **A doodle library** (added December 24, 2026), all drawn for Small Hours Pictures in the same style:
+  - **Love:** hearts (whole, broken, tiny clusters), a kiss, an arrow through a heart, butterflies.
+  - **Sparkle:** sparkles, glints, stars, dots, shooting stars, spark lines.
+  - **Mood and weather:** sun, rain cloud, storm, snowflakes, petals, leaves.
+  - **Reactions:** "!!", "?!", "?", sweat drops, tears, a blush, shock lines.
+  - **Marks:** circle a face, arrows, underlines, squiggles, a scribbled X.
+  - **Words:** type anything and it appears handwritten; ready-made "him?", "oh no", "finally".
+  - **Ready-made bursts** that play together, timed to the moment: "First look", "Butterflies", "Heartbreak", "Shock".
+  - Search, favourites, recent, and a suggestion for the shot (creative help may suggest a burst for a moment).
+  - **Mine:** upload a drawing as a transparent PNG or SVG; the app can add the boil and the glow.
+  - The library starts with a core set and grows in later updates; it's drawing time, not AI cost.
 - **The feel** (refined December 24, 2026): hand-drawn "boil" (each doodle is redrawn every few frames, so the lines shimmer like frame-by-frame animation), brush-pen strokes, soft colour (pink, butter yellow, warm white, with light fills), and a gentle glow. The glow is for doodles only; text effects stay glow-free.
 - **Timing that follows the feeling:** doodles pop out from the person (a look, a touch, a heartbeat), drift and fade, and can land on the beat. Outline doodles (circle a face, squiggle, a typed word) draw themselves on.
 - **Placement:** drag it onto the shot to pin it, or choose "near the face" to follow the person, using the face positions the app already finds. Never over a face or text; always inside the safe area.
