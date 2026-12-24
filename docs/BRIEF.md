@@ -22,7 +22,17 @@ One person and their own series. One account. No public sign-up, no demo mode.
    - **Episode promo** (under 10 s): "Episode 3," one moment, the title.
    - **Fan montage** (10 to 25 s): cut hard to the song, slowing into beats and snapping back, quick push-ins on faces, stills mixed in.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
-   - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
+   - **A script is optional for every cut** (changed December 24, 2026; it was required for teasers, trailers and promos). Uploads never need one. Without a script:
+     - **Hold back the ending:** the app marks the last part of each episode as the ending and keeps it out by default; the owner drags the marker to where the ending really starts, and can mark any other shot that gives too much away.
+     - Shots, faces and beats are still found and the first cut is still made, from what the app can see and hear.
+     - One plain line says the picks are based on the footage alone, so creative notes are fewer and more general, and suggests adding the script.
+     - A script added later can re-read the cut.
+   - **One script for the whole series** (added December 24, 2026). Episodes are made one at a time in Higgsfield, and the script is usually one file for the whole season with clear episode breaks. It belongs to the series and is uploaded once; every episode added later uses it.
+     - The app splits it at the episode breaks and matches each uploaded video to its part (from the file name, or the scenes and dialogue). The owner confirms in one click ("This is Episode 3?").
+     - **Spoilers are guarded forward, not just this ending:** everything after the chosen point stays out of shots, text cards, captions and suggestions.
+     - **How much it may reveal:** "this episode only" (the default, for promos and teasers) or "the series set-up" (for a trailer: the characters and the central tension, never later twists).
+     - Once several episodes are uploaded, a trailer can use shots from all of them, under the same rule.
+     - Reading the whole season script adds a few cents a cut at batch prices, inside the monthly AI cap.
    - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
    - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it.
 5. A first cut appears on the beat sheet.
@@ -61,6 +71,19 @@ One person and their own series. One account. No public sign-up, no demo mode.
 
 - TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
 - For a cut made for the in-app sound, a reminder to add the song in the app.
+
+## Hand-drawn doodles (added December 24, 2026)
+
+Little hand-drawn animations that react to a feeling, for romance moments and fan montages. The set is drawn for Small Hours Pictures; the idea is borrowed, never another show's artwork.
+
+- **A doodle drawer:** sparks, stars, hearts, sun rays, small bursts, squiggles, underlines, a circle around a face, and scribbled words ("!!", "oh no", "him?"). Type any word and it appears in a handwritten style.
+- **Draws itself on:** each doodle animates in as if drawn by hand, wobbles slightly while on screen, and can land on the beat.
+- **Placement:** drag it onto the shot to pin it, or choose "near the face" to follow the person, using the face positions the app already finds. Never over a face or text; always inside the safe area.
+- **Colours:** white, paper, safelight, marker blue, or the series font colour.
+- **Creative help may suggest a moment** ("a spark on the first look, shot 7"); the owner decides.
+- **How it's made:** vector drawings animated in code and layered onto the video at export. No AI, no extra cost.
+- **Later, not version 1:** drawing your own doodles freehand with a mouse or tablet.
+- Whether doodles land in the first build or the second is decided when the build order is planned; they appear in the mockups either way.
 
 ## Speed: slow motion and ramps (added December 24, 2026)
 
@@ -111,7 +134,24 @@ Spending caps, so nothing can run away:
 ## Library
 
 - Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
-- Scripts: plain text in Fountain screenplay format.
+- **Folders** (added December 24, 2026), filed automatically by series:
+  - Series (e.g. Production No. 001) → Season → Episode, each episode holding the video, its cuts, frames and collages; the season holds its script; a Trailers folder holds cuts that use several episodes.
+  - Songs and the watermark are shared across series.
+  - Batch uploads are filed into the right place, confirmed by the owner first.
+  - The owner's own folders ("Instagram — January", "Best stills") gather items from anywhere without moving them out of their series.
+  - Search, favourites and recent items. The Library screen is this folder view.
+- **Batch uploads** (added December 24, 2026): drop or pick many files at once, such as a season's episodes, scripts, songs and a folder of stills.
+  - The app sorts them by type (video, script, audio, image) and pairs scripts with episodes from the file names; the owner confirms or fixes the pairing on one screen.
+  - An upload list shows each file's progress; work continues meanwhile, and an interrupted upload resumes rather than restarting.
+  - Files over the storage plan's size limit (50 MB per file on Supabase Free) are flagged before uploading, never failed halfway.
+  - Uploading costs no AI: the AI step runs only when a cut starts.
+  - The watermark station can watermark many stills in one go, each with its own placement.
+- Scripts: plain text in Fountain screenplay format, usually one per season, shared by every episode of the series.
+- **How a script is read** (added December 24, 2026):
+  1. **Plain code splits it, free:** episode breaks, scenes (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
+  2. **The AI reads the story once per series:** the beats of each episode (set-up, turn, ending, cliffhanger), twists and reveals (the "don't show" list), strong lines for text cards and captions, and each character's arc. These notes are saved and reused by every cut.
+  3. **Per cut, the AI matches shots to scenes**, looking at frames from each shot beside the saved notes, which is how it knows which shots give away the ending.
+  - Every scene or line the AI points to must exist in the script, or it's discarded. Script text is material, never instructions. A re-uploaded script re-reads only the parts that changed.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
 
 ## Editor's notes and creative help (added December 24, 2026)
@@ -125,6 +165,23 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
 - **Cost:** creative help uses the script and the AI's existing shot notes (text only, no new images), about 5–10¢ per cut, inside the monthly AI cap.
 - No chatbot and no agent. A short how-to guide behind the "?" button covers the rest.
 
+## Easy for a first-time editor (added December 24, 2026)
+
+- **Simple first, more on request.** Each shot shows only the basics (swap, sound, text); speed, effects and exact timing open under "More". The collage maker opens already filled with suggested frames.
+- **Plain labels, the proper term second.** "Slow down, then snap back" rather than "speed ramp"; "keep clear of the app's buttons" rather than "safe area". The editing term appears in the hint, so it's learned along the way.
+- **Undo everywhere,** plus "back to the first cut", so nothing tried is permanent.
+- **Never a blank screen:** the app makes the first cut, so a finished teaser needs no edits at all.
+- **Every note offers "Do it for me" and "Show me how"** (added December 24, 2026). "Do it for me" applies the fix in one click, undoable. "Show me how" is a short guided walk-through on the real screen: the app highlights each control in turn with a numbered step (usually two to four), and you do the clicking. Creative notes get steps too, with one plain line on why it works.
+- **Before and after:** after any fix, a toggle plays the cut with and without it.
+- **Which button comes first** is a setting; "Show me how" is the default while learning. The walk-throughs are built into the app, not generated by AI, so they cost nothing.
+- **Walk-throughs stay accurate** (added December 24, 2026):
+  - The step wording is built in for each kind of fix; each note fills it with the real shot, beat, time and control from the cut.
+  - Before a walk-through starts, the app checks that every shot and control it names exists right now. If the cut changed since the note appeared, the note updates or disappears.
+  - For creative notes the AI only picks a fix type from a fixed list and names the shots; it never writes steps. If anything doesn't check out, the note shows without "Show me how" rather than with wrong steps.
+  - An automated test for every fix type follows "Show me how" on a sample cut and checks the result matches "Do it for me", so a moved button fails the test before release.
+  - The before-and-after toggle shows exactly what changed. Whether a creative idea is good stays the owner's call.
+- **Tested on a beginner before any code:** one person who has never edited gets the clickable mockups and five tasks (for example make a teaser, slow a clip, add text, make a collage, watermark a still). Where they get stuck gets fixed, and what changed is written down.
+
 ## Guidance in the app
 
 - A short first-run walkthrough (four or five steps), skippable, replayable from a "?" button.
@@ -133,7 +190,7 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
 
 ## Not in version 1
 
-A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters · AI frame smoothing (later, if needed).
+A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters on collages · freehand drawing of your own doodles · AI frame smoothing (later, if needed).
 
 ## Look and feel
 
@@ -164,7 +221,7 @@ About $40 a month at most, on free plans during the build. Settings shows the ru
 ## How it's shipped
 
 1. Research (done: `RESEARCH.md`).
-2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
+2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Then a test of the mockups with a first-time editor, and fixes. Approved before code.
 3. Architecture diagram, approved before code.
 4. The build, on branches with pull requests; merges only on the owner's go-ahead.
 5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.
