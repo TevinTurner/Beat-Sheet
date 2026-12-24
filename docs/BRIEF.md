@@ -99,7 +99,7 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
 - **Collage maker, with preset layouts** (not a free-form canvas):
   - about six layouts: 2×2 grid, 3×3 grid, three-frame vertical strip, one big and two small, filmstrip, and a contact sheet with frame numbers and film edges;
   - swap frames by dragging; zoom, crop and move the picture inside each box;
-  - gap slider; background black, paper or any colour;
+  - no gaps by default: frames sit edge to edge (decided December 24, 2026); a "space between" setting (none, thin, wide) adds gaps, with the background black, paper or any colour;
   - a title line and optional captions, in the series' fonts;
   - paperwork marks: a grease-pencil circle, an X, the red stamp;
   - sizes: Story (9:16), feed or carousel (4:5), square; split one wide collage into seamless carousel slides;
