@@ -125,6 +125,14 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
 - **Cost:** creative help uses the script and the AI's existing shot notes (text only, no new images), about 5–10¢ per cut, inside the monthly AI cap.
 - No chatbot and no agent. A short how-to guide behind the "?" button covers the rest.
 
+## Easy for a first-time editor (added December 24, 2026)
+
+- **Simple first, more on request.** Each shot shows only the basics (swap, sound, text); speed, effects and exact timing open under "More". The collage maker opens already filled with suggested frames.
+- **Plain labels, the proper term second.** "Slow down, then snap back" rather than "speed ramp"; "keep clear of the app's buttons" rather than "safe area". The editing term appears in the hint, so it's learned along the way.
+- **Undo everywhere,** plus "back to the first cut", so nothing tried is permanent.
+- **Never a blank screen:** the app makes the first cut, so a finished teaser needs no edits at all.
+- **Tested on a beginner before any code:** one person who has never edited gets the clickable mockups and five tasks (for example make a teaser, slow a clip, add text, make a collage, watermark a still). Where they get stuck gets fixed, and what changed is written down.
+
 ## Guidance in the app
 
 - A short first-run walkthrough (four or five steps), skippable, replayable from a "?" button.
@@ -164,7 +172,7 @@ About $40 a month at most, on free plans during the build. Settings shows the ru
 ## How it's shipped
 
 1. Research (done: `RESEARCH.md`).
-2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Approved before code.
+2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Then a test of the mockups with a first-time editor, and fixes. Approved before code.
 3. Architecture diagram, approved before code.
 4. The build, on branches with pull requests; merges only on the owner's go-ahead.
 5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.
