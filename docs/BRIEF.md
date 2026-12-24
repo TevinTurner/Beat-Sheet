@@ -119,7 +119,8 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
-- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo). Swap the file and every later export uses it.
+- The watermark is the full lettered Small Hours Pictures logo ("Small Hours" with "PICTURES"), so a reposted clip carries a name viewers can search (decided December 24, 2026). The same on every series, uploaded once (transparent PNG or the vector logo). Swap the file and every later export uses it.
+  - Because it's wide, it's kept small and fitted into the space between faces and text; on very tight shots it can fall back to the "Small Hours" lettering alone.
 - **Smart placement, shot by shot** (decided December 24, 2026), so cropping it out would ruin the shot:
   - near the action, never on it: the app finds the faces in each shot and places the watermark close to the people, in the middle part of the frame, never over a face or text;
   - inside the platform's safe area, so the app's own buttons can't hide it;

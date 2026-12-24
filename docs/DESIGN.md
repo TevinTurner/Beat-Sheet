@@ -22,7 +22,7 @@ A typed page whose lines are a sound wave, cut by a red playhead. In the wordmar
 - **Smallest size:** lockup 120 px wide; icon 16 px, where the favicon takes over.
 - **Colour:** paper and ink with the safelight playhead (#ff4b1f on dark, #e8401a on light), or one colour, black or white.
 - "a Small Hours Pictures tool" appears under the wordmark in the primary lockups only.
-- The watermark on videos and stills is the studio's own Small Hours Pictures mark, not this logo.
+- The watermark on videos and stills is the studio's full lettered Small Hours Pictures logo, not the Beat Sheet logo.
 
 ## Colour: brighter accents
 
