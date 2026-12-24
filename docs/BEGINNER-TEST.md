@@ -19,7 +19,7 @@ A test of the clickable screens with someone who has never edited a video or mad
 1. A computer with Chrome, the browser in full screen (F11, or Ctrl+Cmd+F on a Mac).
 2. Open the clickable screens (`docs/design/screens.html`, or the screens page in Claude) and click **Start the beginner test** at the top right. Adding `#test` to the file's address does the same.
 3. Tester mode hides the review panels and starts at sign-in. Waiting screens move on by themselves. Buttons that aren't built show a note: "This part isn't built in the mockup. Say out loud what you expected to happen."
-4. Keys for the person running it: **Shift+L** downloads a timed log of every screen and click (`beginner-test-log.txt`), including every dead end. **Shift+Esc** leaves tester mode. Reloading starts again.
+4. Keys for the person running it: **Shift+L** shows a timed log of every screen and click, including every dead end, ready to copy into the notes. **Shift+Esc** leaves tester mode. Reloading starts again.
 5. Print or open the note sheet below. Have a timer.
 
 About 30 minutes in all: 3 to introduce, about 20 for the tasks, 5 for questions.

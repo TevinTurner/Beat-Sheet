@@ -34,6 +34,7 @@ a{color:var(--pencilText)}
 body.test .rv,body.test .list,body.test .ctl,body.test #about,body.test .sample{display:none}
 body.test .rvb{grid-template-columns:1fr;min-height:100vh}
 body.test .main{padding:16px;display:grid;justify-items:center;align-content:start}
+.tlog{position:fixed;inset:40px 15%;background:#ece4d2;color:#1d1b17;border-radius:10px;padding:14px;z-index:100;display:grid;grid-template-rows:auto 1fr;gap:8px;font:14px var(--ui);box-shadow:0 20px 60px #000a}.tlog button{justify-self:start;border:1px solid #1d1b17;background:none;border-radius:6px;padding:2px 10px}.tlog textarea{width:100%;height:100%;font:12px/1.5 ui-monospace,monospace;background:#fff8ea;border:1px solid #b6ab93;border-radius:6px;padding:10px}
 .ttoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#ece4d2;color:#1d1b17;padding:11px 16px;border-radius:8px;font:14px/1.4 var(--ui);box-shadow:0 8px 30px #0008;z-index:99;max-width:440px;text-align:center}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
 .seg{display:inline-flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px}
@@ -791,7 +792,7 @@ function go(target, auto) {
 document.getElementById("tstart").addEventListener("click", startTest);
 addEventListener("keydown", e => {
   if (!TEST || !e.shiftKey) return;
-  if (e.key === "L") { const b = new Blob([LOG.join("\n")], {type:"text/plain"}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "beginner-test-log.txt"; a.click(); }
+  if (e.key === "L") { document.querySelector(".tlog")?.remove(); const o = document.createElement("div"); o.className = "tlog"; o.innerHTML = `<b>Test log</b> · select all and copy it into the notes · <button>Close</button><textarea readonly></textarea>`; o.querySelector("textarea").value = LOG.join("\n"); o.querySelector("button").onclick = () => o.remove(); document.body.append(o); o.querySelector("textarea").select(); }
   if (e.key === "Escape") { TEST = false; clearTimeout(TT); document.body.classList.remove("test"); render(false); }
 });
 document.addEventListener("click", e => {
