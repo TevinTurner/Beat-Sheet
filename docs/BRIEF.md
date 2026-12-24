@@ -59,6 +59,26 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
 - For a cut made for the in-app sound, a reminder to add the song in the app.
 
+## Speed: slow motion and ramps (added December 24, 2026)
+
+- Every clip has a speed: normal, 50% or 25%.
+- One-click speed ramps that line up with the song's beats, such as "slow into the beat, snap back" and "fast, then slow on the face."
+- Frame smoothing so slowed clips don't stutter: ffmpeg's built-in motion smoothing on the worker (free). It can smear fast hands or hair, so the preview shows the result before export. A sharper AI smoothing tool (needs a graphics card, small cost per use) is for later, if needed.
+- While a clip is slowed, the song keeps its normal speed and the clip's own sound mutes by default; it can be switched back on.
+
+## Frames and collages (added December 24, 2026)
+
+- **Suggested frames:** the app offers its best stills from an episode (sharp, eyes open, strong expression, matched to the big script moments). Plain code ranks sharpness and faces, and the AI step's shot notes help, so no extra AI cost.
+- **Grab a frame:** scrub to any moment and grab the exact full-quality frame from the episode.
+- **Collage maker, with preset layouts** (not a free-form canvas):
+  - about six layouts: 2×2 grid, 3×3 grid, three-frame vertical strip, one big and two small, filmstrip, and a contact sheet with frame numbers and film edges;
+  - swap frames by dragging; zoom, crop and move the picture inside each box;
+  - gap slider; background black, paper or any colour;
+  - a title line and optional captions, in the series' fonts;
+  - paperwork marks: a grease-pencil circle, an X, the red stamp;
+  - sizes: Story (9:16), feed or carousel (4:5), square; split one wide collage into seamless carousel slides;
+  - save a layout as a template; the watermark goes on automatically.
+
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
@@ -79,7 +99,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
 
 ## Not in version 1
 
-A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio.
+A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters · AI frame smoothing (later, if needed).
 
 ## Look and feel
 

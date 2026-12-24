@@ -16,25 +16,29 @@ Beat Sheet does. It knows which moments carry the story, cuts them to the beat o
 
 ![Map of Beat Sheet: sign in with Google, land in the library, then either cut something new (set up, working, beat sheet, preview, export, files) or watermark something finished. Saved edits reopen on the beat sheet. Red notes mark what can go wrong and what the app does.](docs/user-flow.svg)
 
-There are two jobs, and everything you make lands in one library.
+There are three jobs, and everything you make lands in one library.
 
 **Make a new cut**
 1. Add an episode, its script and a song.
 2. Pick what to make: a teaser, trailer, episode promo or fan montage.
 3. The app finds every shot, reads them against the script, and finds the song's beats.
 4. A first cut appears on the beat sheet.
-5. Swap or reorder shots, choose whose sound plays on each clip, and type your own text on a shot or on a black screen between shots.
+5. Swap or reorder shots, choose whose sound plays on each clip, slow a clip down, and type your own text on a shot or on a black screen between shots.
 6. Watch it, then save it sized for TikTok, Reels or Instagram Stories.
+
+**Make a collage.** Pick from the app's suggested frames or grab your own from any moment, drop them into a preset layout, and adjust it.
 
 **Watermark something finished.** Add a finished episode, a collage or a still, and download it with the watermark on.
 
-The [full map](docs/user-flow.html) also lists all ten screens, and what each one shows when it's empty, busy, or something goes wrong.
+The [full map](docs/user-flow.html) also lists all eleven screens, and what each one shows when it's empty, busy, or something goes wrong.
 
 ## Key decisions
 
 - **Four kinds of promo:** teaser (10–30 seconds), trailer (30–60 seconds), episode promo (under 10 seconds) and fan montage (10–25 seconds).
 - **AI does one job only:** it looks at each shot and matches it to the script. Everything else (finding shots, finding beats, sound, text, making the video) is ordinary code. The AI can't take actions on its own.
 - **The script protects the ending.** A script is required for teasers, trailers and promos. It's optional for fan montages, with a warning that the ending won't be protected. If the AI step fails, you can try again or cut without the script.
+- **Slow motion, smoothly:** slow any clip to half or quarter speed, or use a one-click speed ramp that lines up with the song's beats. The app fills in the missing frames so slowed clips don't stutter.
+- **Collages from preset layouts:** grids, a strip, a filmstrip and a contact sheet. Swap, crop and caption the frames, and size them for Stories, feed posts or carousels. Deliberately not a free-form canvas.
 - **Sound, clip by clip:** play the song, the clip's own sound, or both, with the song dipping under dialogue. Or cut to silence for one big moment.
 - **Text you type, with six simple effects:** on a shot or on a black screen between shots, in the series' own fonts. Effects include appearing exactly on a beat of the song, or word by word on the beats. Nothing bouncy or gimmicky.
 - **A watermark on everything posted:** the studio's logo, set up once. Clean versions stay private.
