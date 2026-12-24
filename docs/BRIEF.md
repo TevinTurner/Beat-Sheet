@@ -77,9 +77,10 @@ One person and their own series. One account. No public sign-up, no demo mode.
 Little hand-drawn animations that react to a feeling, for romance moments and fan montages. The set is drawn for Small Hours Pictures; the idea is borrowed, never another show's artwork.
 
 - **A doodle drawer:** sparks, stars, hearts, sun rays, small bursts, squiggles, underlines, a circle around a face, and scribbled words ("!!", "oh no", "him?"). Type any word and it appears in a handwritten style.
-- **Draws itself on:** each doodle animates in as if drawn by hand, wobbles slightly while on screen, and can land on the beat.
+- **The feel** (refined December 24, 2026): hand-drawn "boil" (each doodle is redrawn every few frames, so the lines shimmer like frame-by-frame animation), brush-pen strokes, soft colour (pink, butter yellow, warm white, with light fills), and a gentle glow. The glow is for doodles only; text effects stay glow-free.
+- **Timing that follows the feeling:** doodles pop out from the person (a look, a touch, a heartbeat), drift and fade, and can land on the beat. Outline doodles (circle a face, squiggle, a typed word) draw themselves on.
 - **Placement:** drag it onto the shot to pin it, or choose "near the face" to follow the person, using the face positions the app already finds. Never over a face or text; always inside the safe area.
-- **Colours:** white, paper, safelight, marker blue, or the series font colour.
+- **Colours:** pink, butter yellow and warm white by default; also paper, safelight, marker blue, or the series font colour.
 - **Creative help may suggest a moment** ("a spark on the first look, shot 7"); the owner decides.
 - **How it's made:** vector drawings animated in code and layered onto the video at export. No AI, no extra cost.
 - **Later, not version 1:** drawing your own doodles freehand with a mouse or tablet.
