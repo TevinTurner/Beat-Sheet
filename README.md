@@ -41,6 +41,7 @@ The [full map](docs/user-flow.html) also lists all eleven screens, and what each
 - **Collages from preset layouts:** grids, a strip, a filmstrip and a contact sheet. Swap, crop and caption the frames, and size them for Stories, feed posts or carousels. Deliberately not a free-form canvas.
 - **Sound, clip by clip:** play the song, the clip's own sound, or both, with the song dipping under dialogue. Or cut to silence for one big moment.
 - **Text you type, with six simple effects:** on a shot or on a black screen between shots, in the series' own fonts. Effects include appearing exactly on a beat of the song, or word by word on the beats. Nothing bouncy or gimmicky.
+- **See what it's costing:** a Settings screen shows this month's AI spend, the cost of each cut, processing time and storage. A monthly AI cap pauses the AI step when it's reached, and you can still cut without it.
 - **A watermark on everything posted:** the studio's logo, set up once. Clean versions stay private.
 - **Built for one person:** sign in with Google only. No sign-up, no passwords, no demo mode.
 - **Made for a computer first:** watermarking and previews also work on a phone.

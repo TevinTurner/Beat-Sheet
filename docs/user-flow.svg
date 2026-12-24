@@ -58,7 +58,7 @@
 <text x="700" y="500">Add a file</text>
 <text x="900" y="500">Working</text>
 <text x="1105" y="500">Preview</text>
-<text x="700" y="631">Your watermark</text>
+<text x="700" y="631">Settings</text>
 <text x="285" y="554">Collage maker</text>
 </g>
 <g font-size="11.5">
@@ -75,7 +75,7 @@
 <text x="900" y="519">watermark</text><text x="900" y="533">applied</text>
 <text x="1105" y="519">check it,</text><text x="1105" y="533">then download</text>
 <text x="285" y="573">grab frames · pick</text><text x="285" y="587">a preset layout</text>
-<text x="700" y="650">upload once, set size,</text><text x="700" y="663">opacity and position</text>
+<text x="700" y="650">watermark · fonts</text><text x="700" y="663">usage and AI cap</text>
 </g>
 <g font-size="12" font-style="italic">
 <text x="288" y="413">returning visit</text>
@@ -86,7 +86,7 @@
 <text x="1046" y="203" text-anchor="end">preview</text>
 <text x="1144" y="203" text-anchor="start">keep adjusting</text>
 <text x="594" y="346" text-anchor="start">saved to library</text>
-<text x="708" y="580" text-anchor="start">first time only</text>
+<text x="708" y="580" text-anchor="start">set the watermark first</text>
 </g>
 </g>
 

@@ -114,7 +114,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <text x="700" y="500">Add a file</text>
 <text x="900" y="500">Working</text>
 <text x="1105" y="500">Preview</text>
-<text x="700" y="631">Your watermark</text>
+<text x="700" y="631">Settings</text>
 <text x="285" y="554">Collage maker</text>
 </g>
 <g font-size="11.5">
@@ -131,7 +131,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <text x="900" y="519">watermark</text><text x="900" y="533">applied</text>
 <text x="1105" y="519">check it,</text><text x="1105" y="533">then download</text>
 <text x="285" y="573">grab frames · pick</text><text x="285" y="587">a preset layout</text>
-<text x="700" y="650">upload once, set size,</text><text x="700" y="663">opacity and position</text>
+<text x="700" y="650">watermark · fonts</text><text x="700" y="663">usage and AI cap</text>
 </g>
 <g font-size="12" font-style="italic">
 <text x="288" y="413">returning visit</text>
@@ -142,7 +142,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <text x="1046" y="203" text-anchor="end">preview</text>
 <text x="1144" y="203" text-anchor="start">keep adjusting</text>
 <text x="594" y="346" text-anchor="start">saved to library</text>
-<text x="708" y="580" text-anchor="start">first time only</text>
+<text x="708" y="580" text-anchor="start">set the watermark first</text>
 </g>
 </g>
 
@@ -203,7 +203,8 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
     ["Collage maker", "Pick from suggested frames or grab your own from any moment of an episode. Drop them into a preset layout (grids, a strip, a filmstrip, a contact sheet), then crop, caption and mark them, sized for Stories, feed posts or carousels."],
     ["Export", "Choose TikTok, Reels or Story. The app checks length, the safe area and faces under text, then makes three files."],
     ["Your files", "Watermarked with text, watermarked without text, and the clean master. Download any of them. The edit is saved to the library to reopen and re-cut."],
-    ["Watermark station", "Drop in a finished episode, a collage or a still. Preview it, then download it watermarked. The first time, you upload your logo and set its size, opacity and position once."]
+    ["Watermark station", "Drop in a finished episode, a collage or a still. Preview it, then download it watermarked. The first time, you upload your logo and set its size, opacity and position once."],
+    ["Settings", "Your watermark, your series' fonts, and what Beat Sheet is costing: this month's AI spend, what each cut cost, processing time, storage, and a monthly AI cap that pauses the AI step when reached."]
   ];
   const screens = [
     ["Sign in", "One button: sign in with Google", "Checking your account", "Not your account: turned away, nothing created"],
@@ -216,7 +217,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
     ["Collage maker", "Suggested frames, and a Grab frame button on the episode", "Building the collage", "Too few frames for the layout; save failed: keeps it and retries"],
     ["Export", "Platform choice", "Making the three files", "Warnings: runs long, text under the app's buttons, text over a face"],
     ["Watermark station", "Drop zone; asks for your watermark if it isn't set", "Applying the watermark", "Wrong type or too big; processing failed: try again"],
-    ["Your watermark", "Upload your logo", "Live preview as you set size, opacity and position", "Not a transparent PNG or vector file"]
+    ["Settings", "Watermark: upload your logo. Series fonts. Usage: this month's spend, each cut's cost, and your AI cap", "Live preview as you set the watermark's size, opacity and position", "Watermark not a transparent PNG or vector file. AI cap reached: the AI step pauses, and you can cut without the script"]
   ];
   const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   document.getElementById("steps").innerHTML = steps.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("");

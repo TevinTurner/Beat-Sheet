@@ -85,6 +85,18 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo), with size, opacity and position set once. Semi-transparent, placed where cropping it out would ruin the shot. Swap the file and every later export uses it.
 - Everything posted carries it; clean masters stay private and downloadable.
 
+## Settings, and what it's costing (added December 24, 2026)
+
+One Settings screen with three sections:
+- **Watermark:** upload the logo; set size, opacity and position, with a live preview.
+- **Series fonts:** each series' title fonts and the plain companion font.
+- **Usage:** this month's AI spend and what each cut cost (e.g. "Teaser, Episode 3: 31¢"), Modal processing time against its free monthly credit, and storage used against the Supabase plan. The app records each AI call's token use as it happens. Figures are labelled as estimates; each service's own bill is the final word.
+
+Spending caps, so nothing can run away:
+1. **A monthly AI cap inside the app** (starting at $10, changeable in Settings). When it's reached, the AI step pauses and the app offers "cut without the script".
+2. **A spending limit in Anthropic's Console,** set by the owner, as the safety net behind the app's cap.
+3. **Modal's spend limit,** about $5.
+
 ## Library
 
 - Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
@@ -111,7 +123,7 @@ Desktop first for editing. The watermark station and previews also work on a pho
 
 ## Budget
 
-About $40 a month at most, on free plans during the build.
+About $40 a month at most, on free plans during the build. Settings shows the running total, and three spending caps back it up (see "Settings, and what it's costing").
 
 ## Security
 
