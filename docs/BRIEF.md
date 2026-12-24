@@ -24,6 +24,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
    - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
    - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
+   - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it.
 5. A first cut appears on the beat sheet.
 6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
@@ -53,23 +54,76 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - No bouncing, spinning, 3D, rainbow colours or glowing outlines. Custom animation is for a later version.
 - Stays inside the safe area; warns if it would cover a face (plain-code face detection).
 - The AI can suggest the script line for a shot.
+- **Caption style** (added December 24, 2026): one preset for dialogue moments. Pick "caption" on a shot and the line comes from the script, set clean and readable at the bottom of the safe area. No speech recognition, no extra AI cost. Full auto-captioning stays with Higgsfield and the platforms.
+- **Upload caption-free episodes.** Burned-in captions get chopped when shots are trimmed, reordered or slowed, clash with text and the watermark, and spoil the clean master. Export a caption-free version from Higgsfield for Beat Sheet and keep the captioned one for posting the episode.
 
 ## Platform choice (at export)
 
 - TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
 - For a cut made for the in-app sound, a reminder to add the song in the app.
 
+## Speed: slow motion and ramps (added December 24, 2026)
+
+- Every clip has a speed: normal, 50% or 25%.
+- One-click speed ramps that line up with the song's beats, such as "slow into the beat, snap back" and "fast, then slow on the face."
+- Frame smoothing so slowed clips don't stutter: ffmpeg's built-in motion smoothing on the worker (free). It can smear fast hands or hair, so the preview shows the result before export. A sharper AI smoothing tool (needs a graphics card, small cost per use) is for later, if needed.
+- While a clip is slowed, the song keeps its normal speed and the clip's own sound mutes by default; it can be switched back on.
+
+## Frames and collages (added December 24, 2026)
+
+- **Suggested frames:** the app offers its best stills from an episode (sharp, eyes open, strong expression, matched to the big script moments). Plain code ranks sharpness and faces, and the AI step's shot notes help, so no extra AI cost.
+- **Grab a frame:** scrub to any moment and grab the exact full-quality frame from the episode.
+- **Collage maker, with preset layouts** (not a free-form canvas):
+  - about six layouts: 2×2 grid, 3×3 grid, three-frame vertical strip, one big and two small, filmstrip, and a contact sheet with frame numbers and film edges;
+  - swap frames by dragging; zoom, crop and move the picture inside each box;
+  - gap slider; background black, paper or any colour;
+  - a title line and optional captions, in the series' fonts;
+  - paperwork marks: a grease-pencil circle, an X, the red stamp;
+  - sizes: Story (9:16), feed or carousel (4:5), square; split one wide collage into seamless carousel slides;
+  - save a layout as a template; the watermark goes on automatically.
+
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
-- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo), with size, opacity and position set once. Semi-transparent, placed where cropping it out would ruin the shot. Swap the file and every later export uses it.
+- The watermark is the Small Hours Pictures logo, the same on every series, uploaded once (transparent PNG or the vector logo). Swap the file and every later export uses it.
+- **Smart placement, shot by shot** (decided December 24, 2026), so cropping it out would ruin the shot:
+  - near the action, never on it: the app finds the faces in each shot and places the watermark close to the people, in the middle part of the frame, never over a face or text;
+  - inside the platform's safe area, so the app's own buttons can't hide it;
+  - shifts slightly from shot to shot, so it can't be cropped or erased in one move;
+  - semi-transparent, about 30–40%;
+  - size, opacity and how close to the action are set once in Settings; stills and collages follow the same rule.
+- **A hidden mark** (decided December 24, 2026): an invisible signature woven into the pixels (for example with the open-source `invisible-watermark` library) on every export, to prove a re-upload came from the studio. It usually survives normal re-posting, not heavy cropping or editing. Free to run; adds a few seconds per export.
+- No visible watermark is removal-proof (AI erasing tools exist); smart placement makes removal much harder and messier. It's a deterrent and a credit, not a lock.
 - Everything posted carries it; clean masters stay private and downloadable.
+
+## Settings, and what it's costing (added December 24, 2026)
+
+One Settings screen with three sections:
+- **Watermark:** upload the logo; set size, opacity and position, with a live preview.
+- **Series fonts:** each series' title fonts and the plain companion font.
+- **Usage:** this month's AI spend and what each cut cost (e.g. "Teaser, Episode 3: 31¢"), Modal processing time against its free monthly credit, and storage used against the Supabase plan. The app records each AI call's token use as it happens. Figures are labelled as estimates; each service's own bill is the final word.
+
+Spending caps, so nothing can run away:
+1. **A monthly AI cap inside the app** (starting at $10, changeable in Settings). When it's reached, the AI step pauses and the app offers "cut without the script".
+2. **A spending limit in Anthropic's Console,** set by the owner, as the safety net behind the app's cap.
+3. **Modal's spend limit,** about $5.
 
 ## Library
 
 - Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
 - Scripts: plain text in Fountain screenplay format.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
+
+## Editor's notes and creative help (added December 24, 2026)
+
+Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why it matters, and offers a one-click fix where there is one. Notes never change anything on their own; any note can be dismissed.
+
+- **Editor's notes (practical):** the hook in the first 2 seconds, text on screen long enough to read, cuts off the beat, long runs without a face, a shot that may give away the ending, length for the mode. Mostly plain rules on data the app already has (beats, faces, timing, text length): free and instant.
+- **Creative notes:** director-style suggestions such as "your strongest moment is buried at 0:12, open cold on it", "hold the silence before the title", "end on her reaction, not the action", "put the reveal on the drop", "one extreme close-up would make it intimate".
+- **Alternate takes:** "Another take" makes one or two different versions (another angle, structure or opening) to compare side by side.
+- **Grounded, not generic:** suggestions come from the episode's script and shots, follow the studio's own playbook and approved style (teaser, trailer and fan-edit rules), never invent slogans (text-card ideas come from script lines), and learn the owner's taste from which suggestions are kept or dismissed.
+- **Cost:** creative help uses the script and the AI's existing shot notes (text only, no new images), about 5–10¢ per cut, inside the monthly AI cap.
+- No chatbot and no agent. A short how-to guide behind the "?" button covers the rest.
 
 ## Guidance in the app
 
@@ -79,7 +133,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
 
 ## Not in version 1
 
-A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio.
+A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters · AI frame smoothing (later, if needed).
 
 ## Look and feel
 
@@ -91,7 +145,7 @@ Desktop first for editing. The watermark station and previews also work on a pho
 
 ## Budget
 
-About $40 a month at most, on free plans during the build.
+About $40 a month at most, on free plans during the build. Settings shows the running total, and three spending caps back it up (see "Settings, and what it's costing").
 
 ## Security
 
@@ -105,7 +159,7 @@ About $40 a month at most, on free plans during the build.
 - Rate limits on uploads and requests; each file's real type and size checked.
 - Private storage, short-lived signed download links, object paths set by the server.
 - Keys in environment variables, never in this public repo. No media in the repo, ever.
-- One AI model for one job, reading shots against the script. It sees frames and the script only, takes no actions, and its output is validated. No agents.
+- One AI model that reads and suggests: it reads shots against the script, proposes angles, writes creative notes and alternate takes. It sees frames, the script and the app's shot notes only, takes no actions, and its output is validated. No agents, no chatbot.
 
 ## How it's shipped
 

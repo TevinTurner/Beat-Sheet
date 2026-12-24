@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 700" width="1300" height="700" font-family="'Courier Prime', 'Courier New', Courier, monospace">
-<title>Beat Sheet user flow: sign in, library, then a new cut or the watermark station</title>
+<title>Beat Sheet user flow: sign in, library, then a new cut, a collage, or the watermark station</title>
 <defs>
 <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d1b17"/></marker>
 </defs>
@@ -20,6 +20,7 @@
 <path d="M780 506H816"/>
 <path d="M980 506H1016"/>
 <path d="M700 598V552"/>
+<path d="M430 384V560H374"/>
 </g>
 <g fill="none" stroke="#1d1b17" stroke-width="1.6">
 <path d="M1135 226V172" marker-end="url(#a)"/>
@@ -40,6 +41,7 @@
 <rect x="820" y="466" width="160" height="80" rx="4"/>
 <rect x="1020" y="466" width="170" height="80" rx="4"/>
 <rect x="620" y="600" width="160" height="70" rx="4" stroke-dasharray="6 5"/>
+<rect x="200" y="520" width="170" height="80" rx="4"/>
 </g>
 
 <g fill="#1d1b17" text-anchor="middle">
@@ -56,7 +58,8 @@
 <text x="700" y="500">Add a file</text>
 <text x="900" y="500">Working</text>
 <text x="1105" y="500">Preview</text>
-<text x="700" y="631">Your watermark</text>
+<text x="700" y="631">Settings</text>
+<text x="285" y="554">Collage maker</text>
 </g>
 <g font-size="11.5">
 <text x="95" y="350">Google, your</text><text x="95" y="363">account only</text>
@@ -64,24 +67,26 @@
 <text x="480" y="345">episodes · scripts</text><text x="480" y="359">songs · stills · edits</text>
 <text x="700" y="143">episode, script, song</text><text x="700" y="157">pick a mode</text>
 <text x="900" y="143">shots · script read</text><text x="900" y="157">beats · ending out</text>
-<text x="1105" y="143">swap · reorder</text><text x="1105" y="157">sound · text</text>
+<text x="1105" y="143">swap · reorder</text><text x="1105" y="157">sound · speed · text</text>
 <text x="1105" y="283">watch it with sound,</text><text x="1105" y="297">text and watermark</text>
 <text x="900" y="283">TikTok, Reels or Story</text><text x="900" y="297">safe area · length</text>
 <text x="700" y="283">watermarked · no text</text><text x="700" y="297">clean master</text>
 <text x="700" y="519">episode, collage</text><text x="700" y="533">or still</text>
-<text x="900" y="519">watermark</text><text x="900" y="533">applied</text>
+<text x="900" y="519">near the action,</text><text x="900" y="533">plus a hidden mark</text>
 <text x="1105" y="519">check it,</text><text x="1105" y="533">then download</text>
-<text x="700" y="650">upload once, set size,</text><text x="700" y="663">opacity and position</text>
+<text x="285" y="573">grab frames · pick</text><text x="285" y="587">a preset layout</text>
+<text x="700" y="650">watermark · fonts</text><text x="700" y="663">usage and AI cap</text>
 </g>
 <g font-size="12" font-style="italic">
 <text x="288" y="413">returning visit</text>
 <text x="548" y="122">new cut</text>
 <text x="548" y="498">watermark it</text>
+<text x="440" y="530" text-anchor="start">make a collage</text>
 <text x="770" y="37">reopen a saved edit</text>
 <text x="1046" y="203" text-anchor="end">preview</text>
 <text x="1144" y="203" text-anchor="start">keep adjusting</text>
 <text x="594" y="346" text-anchor="start">saved to library</text>
-<text x="708" y="580" text-anchor="start">first time only</text>
+<text x="708" y="580" text-anchor="start">set the watermark first</text>
 </g>
 </g>
 
