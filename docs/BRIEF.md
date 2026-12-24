@@ -23,6 +23,12 @@ One person and their own series. One account. No public sign-up, no demo mode.
    - **Fan montage** (10 to 25 s): cut hard to the song, slowing into beats and snapping back, quick push-ins on faces, stills mixed in.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
    - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
+   - **One script for the whole series** (added December 24, 2026). Episodes are made one at a time in Higgsfield, and the script is usually one file for the whole season with clear episode breaks. It belongs to the series and is uploaded once; every episode added later uses it.
+     - The app splits it at the episode breaks and matches each uploaded video to its part (from the file name, or the scenes and dialogue). The owner confirms in one click ("This is Episode 3?").
+     - **Spoilers are guarded forward, not just this ending:** everything after the chosen point stays out of shots, text cards, captions and suggestions.
+     - **How much it may reveal:** "this episode only" (the default, for promos and teasers) or "the series set-up" (for a trailer: the characters and the central tension, never later twists).
+     - Once several episodes are uploaded, a trailer can use shots from all of them, under the same rule.
+     - Reading the whole season script adds a few cents a cut at batch prices, inside the monthly AI cap.
    - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
    - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it.
 5. A first cut appears on the beat sheet.
@@ -111,7 +117,7 @@ Spending caps, so nothing can run away:
 ## Library
 
 - Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
-- Scripts: plain text in Fountain screenplay format.
+- Scripts: plain text in Fountain screenplay format, usually one per season, shared by every episode of the series.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
 
 ## Editor's notes and creative help (added December 24, 2026)
