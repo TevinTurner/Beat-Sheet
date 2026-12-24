@@ -65,4 +65,4 @@ Clickable mockups of all eleven screens, each in its empty, working and error st
 
 1. Sign in · 2. Walkthrough · 3. Library (folders, batch uploads) · 4. Set up a cut (optional script, ending marker) · 5. Working and Pick an angle · 6. Beat sheet (simple first, More with speed, text effects and doodles, Show me how) · 7. Preview · 8. Collage maker · 9. Export and Your files · 10. Watermark station · 11. Settings (watermark, series fonts, usage and AI cap, notes and help)
 
-Next: a test of these mockups with a first-time editor, then fixes.
+Next: a test of these mockups with a first-time editor, then fixes. The plan and kit are in [`BEGINNER-TEST.md`](BEGINNER-TEST.md); the screens page has a **Start the beginner test** button for it.
