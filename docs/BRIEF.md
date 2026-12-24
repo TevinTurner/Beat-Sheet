@@ -72,6 +72,19 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
 - For a cut made for the in-app sound, a reminder to add the song in the app.
 
+## Hand-drawn doodles (added December 24, 2026)
+
+Little hand-drawn animations that react to a feeling, for romance moments and fan montages. The set is drawn for Small Hours Pictures; the idea is borrowed, never another show's artwork.
+
+- **A doodle drawer:** sparks, stars, hearts, sun rays, small bursts, squiggles, underlines, a circle around a face, and scribbled words ("!!", "oh no", "him?"). Type any word and it appears in a handwritten style.
+- **Draws itself on:** each doodle animates in as if drawn by hand, wobbles slightly while on screen, and can land on the beat.
+- **Placement:** drag it onto the shot to pin it, or choose "near the face" to follow the person, using the face positions the app already finds. Never over a face or text; always inside the safe area.
+- **Colours:** white, paper, safelight, marker blue, or the series font colour.
+- **Creative help may suggest a moment** ("a spark on the first look, shot 7"); the owner decides.
+- **How it's made:** vector drawings animated in code and layered onto the video at export. No AI, no extra cost.
+- **Later, not version 1:** drawing your own doodles freehand with a mouse or tablet.
+- Whether doodles land in the first build or the second is decided when the build order is planned; they appear in the mockups either way.
+
 ## Speed: slow motion and ramps (added December 24, 2026)
 
 - Every clip has a speed: normal, 50% or 25%.
@@ -121,6 +134,12 @@ Spending caps, so nothing can run away:
 ## Library
 
 - Episodes, scripts, songs, stills, the watermark and finished edits. Every edit's settings are saved, so it can be reopened and re-cut.
+- **Folders** (added December 24, 2026), filed automatically by series:
+  - Series (e.g. Production No. 001) → Season → Episode, each episode holding the video, its cuts, frames and collages; the season holds its script; a Trailers folder holds cuts that use several episodes.
+  - Songs and the watermark are shared across series.
+  - Batch uploads are filed into the right place, confirmed by the owner first.
+  - The owner's own folders ("Instagram — January", "Best stills") gather items from anywhere without moving them out of their series.
+  - Search, favourites and recent items. The Library screen is this folder view.
 - **Batch uploads** (added December 24, 2026): drop or pick many files at once, such as a season's episodes, scripts, songs and a folder of stills.
   - The app sorts them by type (video, script, audio, image) and pairs scripts with episodes from the file names; the owner confirms or fixes the pairing on one screen.
   - An upload list shows each file's progress; work continues meanwhile, and an interrupted upload resumes rather than restarting.
@@ -128,6 +147,11 @@ Spending caps, so nothing can run away:
   - Uploading costs no AI: the AI step runs only when a cut starts.
   - The watermark station can watermark many stills in one go, each with its own placement.
 - Scripts: plain text in Fountain screenplay format, usually one per season, shared by every episode of the series.
+- **How a script is read** (added December 24, 2026):
+  1. **Plain code splits it, free:** episode breaks, scenes (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
+  2. **The AI reads the story once per series:** the beats of each episode (set-up, turn, ending, cliffhanger), twists and reveals (the "don't show" list), strong lines for text cards and captions, and each character's arc. These notes are saved and reused by every cut.
+  3. **Per cut, the AI matches shots to scenes**, looking at frames from each shot beside the saved notes, which is how it knows which shots give away the ending.
+  - Every scene or line the AI points to must exist in the script, or it's discarded. Script text is material, never instructions. A re-uploaded script re-reads only the parts that changed.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
 
 ## Editor's notes and creative help (added December 24, 2026)
@@ -166,7 +190,7 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
 
 ## Not in version 1
 
-A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters · AI frame smoothing (later, if needed).
+A full editing timeline · more than one user · public sign-up · a demo mode · posting straight to TikTok or Instagram · generating new footage · a phone app · Spotify audio · a free-form collage canvas, stickers or filters on collages · freehand drawing of your own doodles · AI frame smoothing (later, if needed).
 
 ## Look and feel
 
