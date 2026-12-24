@@ -202,7 +202,7 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
   - For creative notes the AI only picks a fix type from a fixed list and names the shots; it never writes steps. If anything doesn't check out, the note shows without "Show me how" rather than with wrong steps.
   - An automated test for every fix type follows "Show me how" on a sample cut and checks the result matches "Do it for me", so a moved button fails the test before release.
   - The before-and-after toggle shows exactly what changed. Whether a creative idea is good stays the owner's call.
-- **Tested on a beginner before any code:** one person who has never edited gets the clickable mockups and five tasks (for example make a teaser, slow a clip, add text, make a collage, watermark a still). Where they get stuck gets fixed, and what changed is written down.
+- **Tested on a beginner before any code:** one person who has never edited gets the clickable mockups and five tasks: make a teaser, slow a moment, add doodles, get it ready for TikTok, watermark a still (a collage as a talk-through if time allows). Where they get stuck gets fixed, and what changed is written down. The plan, script and note sheet are in `BEGINNER-TEST.md`; the clickable screens have a tester mode for it.
 
 ## Guidance in the app
 
