@@ -203,17 +203,18 @@ a{color:var(--pencilText)}
 .dgrid button.on{border-color:var(--safe)}
 .dgrid svg{width:26px;height:26px}
 .desk{background:#191611;border-left:1px solid var(--line);padding:16px 22px 0 20px;overflow:hidden}
-.page{position:relative;height:100%;padding:20px 20px 0;font:13.5px/1.5 var(--type);transform:rotate(.4deg)}
+.page{position:relative;height:100%;padding:16px 20px 0;font:13px/1.45 var(--type);transform:rotate(.4deg)}
 .page h5{margin:0 0 2px;font:700 13.5px var(--type);letter-spacing:.04em}
 .page .meta{margin:0 0 12px;font-size:12px;color:#5c5446}
-.beat{display:grid;grid-template-columns:20px minmax(0,1fr) 80px;gap:8px;padding:8px 0;border-top:1px solid #cfc5ae;position:relative}
+.beat{display:grid;grid-template-columns:20px minmax(0,1fr) 80px;gap:8px;padding:6px 0;border-top:1px solid #cfc5ae;position:relative}
 .beat p{margin:0}.beat .slug{font-weight:700;font-size:12px}
 .beat.sel{background:rgba(29,63,214,.07);box-shadow:-6px 0 0 rgba(29,63,214,.07),6px 0 0 rgba(29,63,214,.07)}
 .pins{display:flex;gap:4px;justify-content:flex-end;align-items:flex-start}
 .pins .th{width:34px;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .pchips{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
 .held p{opacity:.45}
-.enote{margin-top:10px;padding-top:8px;border-top:1px dashed #b6ab93}
+.th.out{opacity:.4;filter:grayscale(1)}.th.out::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,#c42e0b 48%,#c42e0b 52%,transparent 53%)}
+.enote{margin-top:6px;padding-top:6px;border-top:1px dashed #b6ab93}
 .enote .row{display:flex;gap:6px;margin-top:6px}
 .enote .pb{font:600 12px var(--ui);border-radius:12px;padding:3px 10px;border:1px solid var(--pencil);background:none;color:var(--pencil)}
 .enote .pb.first{background:var(--pencil);color:#fff}
@@ -422,7 +423,7 @@ const BURST = (left, top, k = 1) => `<span class="burst" style="left:${left};top
 const dname = {sparkle:"Sparkle",heart:"Heart",star:"Star",spark:"Sparks",sun:"Sun",dots:"Dots",squiggle:"Squiggle",circle:"Circle a face",word:"Type a word"};
 const DCOL = {sparkle:BUTTER,heart:PINK,star:WARM,spark:BUTTER,sun:BUTTER,dots:PINK,squiggle:WARM,circle:PINK,word:WARM,broken:PINK,hearts3:PINK,kiss:PINK,arrowheart:PINK,butterfly:BUTTER,glint:WARM,shooting:BUTTER,rain:"#cfd8e6",storm:BUTTER,snow:WARM,petal:PINK,leaf:"#bfe0a0",bang:BUTTER,interro:PINK,question:WARM,sweat:SKY,tear:SKY,blush:PINK,shock:WARM,arrow:WARM,underline:BUTTER,scribble:"#ff7a5c",him:WARM,ohno:PINK,finally:BUTTER};
 
-const bar = (on) => `<div class="bar">${ICON.replace('<svg', '<svg class="ic"')}<nav class="nav">${[["Library","lib:full"],["New cut","setup:ready"],["Collages","col:first"],["Watermark","wm:ready"],["Settings","set:wm"]].map(([n,g])=>`<button data-go="${g}" class="${n===on?"on":""}">${n}</button>`).join("")}</nav><span class="grow"></span><button class="help" data-go="walk:1" aria-label="Replay the walkthrough">?</button><span class="me">TT</span></div>`;
+const bar = (on) => `<div class="bar">${ICON.replace('<svg', '<svg class="ic"')}<nav class="nav">${[["Library","lib:full"],["New cut","setup:ready"],["Collages","col:first"],["Watermark","wm:ready"],["Settings","set:wm"]].map(([n,g])=>`<button data-go="${g}" class="${n===on?"on":""}" id="nav-${n.split(" ")[0].toLowerCase()}">${n}</button>`).join("")}</nav><span class="grow"></span><button class="help" data-go="walk:1" aria-label="Replay the walkthrough">?</button><span class="me">TT</span></div>`;
 const th = (f, extra = "", lbl = "") => `<div class="th f f${f} ${extra}">${lbl ? `<small>${lbl}</small>` : ""}</div>`;
 const prog = (p) => `<div class="prog"><i style="width:${p}%"></i></div>`;
 
@@ -442,7 +443,13 @@ function libSide(empty) {
   <h6>MY FOLDERS</h6><ul class="tree"><li><i>▸</i>Instagram — January<span class="n">7</span></li><li><i>▸</i>Best stills<span class="n">18</span></li><li class="muted"><i>+</i>New folder</li></ul>
   <h6>QUICK</h6><ul class="tree"><li><i>★</i>Favourites</li><li><i>◷</i>Recent</li></ul></aside>`;
 }
-function library(st) {
+function library(st, dev) {
+  if (dev === "phone") return `<div class="pp"><div class="pbar">${ICON.replace('<svg','<svg style="width:24px;height:24px"')}Beat Sheet<span class="grow"></span><span class="me">TT</span></div>
+  <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden"><div class="search" style="margin:0">⌕ Search</div>
+  <p class="muted" style="font-size:12.5px;margin:0">On the phone: watch cuts, download files and watermark stills. Editing is on a computer.</p>
+  <h3 class="hs" style="margin:6px 0 0">Recent</h3>
+  ${[[3,"Teaser","Episode 1 · 24 s","pv:ready"],[8,"Trailer","Episodes 1–2 · 48 s","pv:ready"],[2,"Collage","Episode 1 · 4:5","wm:ready"],[4,"Still","Episode 2","wm:ready"]].map(([f,t,d,g])=>`<div class="qrow" data-go="${g}" style="grid-template-columns:48px 1fr auto;cursor:pointer;font-size:14px">${th(f)}<span><b style="font-family:var(--type)">${t}</b><br><span class="muted" style="font-size:12px">${d}</span></span><span class="muted">›</span></div>`).join("")}
+  </div><span class="grow"></span><div style="padding:0 16px 18px"><span class="btn primary big" style="width:100%" data-go="wm:ready">Watermark station</span></div></div>`;
   if (st === "empty") return bar("Library") + `<div class="body"><div class="lib">${libSide(true)}<div class="libmain" style="display:grid;place-items:center">
   <div class="drop" style="width:640px;height:380px"><div><b>Start with your first episode</b>Drop a batch here: episodes, the season script, songs and stills.<br>Beat Sheet sorts them and files them by series, season and episode.<br><br><span class="btn primary" data-go="lib:upload">Choose files</span><p class="muted" style="font-size:12px;margin-top:14px">Episodes: MP4 or MOV, caption-free. Scripts: Fountain plain text. Songs: MP3 or WAV you have the rights to.</p></div></div></div></div></div>`;
   const eps = [[3,"Episode 1","1:42 · script matched · 4 cuts"],[1,"Episode 2","1:38 · script matched · 2 cuts"],[7,"Episode 3","1:51 · new"]];
@@ -451,8 +458,8 @@ function library(st) {
   <div class="crumb">Production No. 001 › Season 1</div>
   <div style="display:flex;justify-content:space-between;align-items:end;margin-bottom:20px"><h2 class="h" style="font-size:28px">Season 1</h2>
   <div class="acts"><span class="btn primary big" id="t-new" data-go="setup:ready">New cut</span><span class="btn big" data-go="col:first">Make a collage</span><span class="btn big" id="t-wm" data-go="wm:ready">Watermark station</span><span class="btn big ghost" id="t-up" data-go="lib:upload">Upload</span></div></div>
-  <h3 class="hs">Episodes</h3><div class="row3" style="grid-template-columns:repeat(6,1fr)">${eps.map(([f,t,s])=>`<div class="ep">${th(f)}<b>${t}</b><span>${s}</span></div>`).join("")}<div class="drop" style="aspect-ratio:9/16;font-size:12px"><div><b style="font-size:13px">Add episode 4</b>Drop it here</div></div></div>
-  <h3 class="hs" style="margin-top:22px">Recent cuts and stills</h3><div class="row3" style="grid-template-columns:repeat(8,1fr)">${cuts.map(([f,t,s])=>`<div class="ep">${th(f)}<b style="font-size:12px">${t}</b><span style="font-size:11px">${s}</span></div>`).join("")}</div>
+  <h3 class="hs">Episodes</h3><div class="row3" style="grid-template-columns:repeat(6,1fr)">${eps.map(([f,t,s])=>`<div class="ep" data-go="setup:ready" style="cursor:pointer">${th(f)}<b>${t}</b><span>${s}</span></div>`).join("")}<div class="drop" style="aspect-ratio:9/16;font-size:12px"><div><b style="font-size:13px">Add episode 4</b>Drop it here</div></div></div>
+  <h3 class="hs" style="margin-top:22px">Recent cuts and stills</h3><div class="row3" style="grid-template-columns:repeat(8,1fr)">${cuts.map(([f,t,s])=>`<div data-go="${t==="Collage"?"col:first":t.startsWith("Still")?"wm:ready":"bs:first"}" style="cursor:pointer" class="ep">${th(f)}<b style="font-size:12px">${t}</b><span style="font-size:11px">${s}</span></div>`).join("")}</div>
   </div></div>`;
   if (st === "upload" || st === "error") {
     html += `<div class="card up"><div style="display:flex;justify-content:space-between;align-items:center"><b class="hs" style="margin:0">Uploading 16 files</b><span class="muted" style="font-size:12px">keep working, it carries on</span></div>
@@ -471,32 +478,33 @@ const WALK = [
   ["t-new", "Start here. Pick what to make, add the episode, and Beat Sheet makes the first cut.", "below"],
   ["t-up", "Drop a whole batch at once: episodes, scripts, songs and stills. It sorts them for you.", "below"],
   ["t-wm", "Posting an episode or a still? The watermark station puts your mark on it.", "below"],
-  ["t-help", "Your watermark, fonts and AI spend live in Settings. Press ? any time to see this again.", "below"]
+  ["nav-settings", "Your watermarks, fonts and AI spend live in Settings. The ? button at the top right replays this tour any time.", "below"]
 ];
 
 /* ---------- setup ---------- */
 function setup(st) {
   const modes = [["Teaser","10–30 s"],["Trailer","30–60 s"],["Episode promo","under 10 s"],["Fan montage","10–25 s"]];
-  const sel = st === "empty" ? -1 : 0;
+  const sel = st === "empty" ? -1 : st === "trailer" ? 1 : 0;
   const epRow = st === "empty" ? `<div class="mat"><div class="ic2">▶</div><div><b>Episode</b><span class="muted">Drop it here or pick from the library</span></div><span class="btn">Choose</span></div>`
     : st === "uploading" ? `<div class="mat">${th(3)}<div><b>Episode 3.mov</b>${prog(64)}<span class="muted" style="font-size:12px">Uploading, 64%</span></div><span class="spin"></span></div>`
+    : st === "trailer" ? `<div class="mat" style="grid-template-columns:110px 1fr auto"><span style="display:flex;gap:3px">${th(3)}${th(1)}${th(7)}</span><div><b>Episodes 1–3</b><span class="muted">Trailers can draw from every episode so far</span></div><span class="btn ghost">Change</span></div>`
     : `<div class="mat">${th(3)}<div><b>Episode 1</b><span class="muted">1:42 · Season 1</span></div><span class="btn ghost">Change</span></div>`;
   let scRow;
   if (st === "empty") scRow = `<div class="mat"><div class="ic2">¶</div><div><b>Script</b><span class="muted">Optional. With it, the app knows the story and keeps the ending out.</span></div><span class="btn">Choose</span></div>`;
   else if (st === "noscript") scRow = `<div class="mat" style="grid-template-columns:44px 1fr"><div class="ic2">¶</div><div><b>No script: hold back the ending</b><span class="muted">The shaded part is kept out of the cut. Drag the line to where the ending starts.</span>
     <div class="strip" id="strip">${[1,2,3,4,5,6,7,8,1,6,5,8].map(f=>`<div class="f f${f}"></div>`).join("")}<span class="held" id="held" style="left:78%"><span style="position:absolute;left:6px;top:4px;font:700 10px var(--type);color:#fff;letter-spacing:.06em">ENDING · KEPT OUT</span></span><input type="range" min="40" max="98" value="78" aria-label="Where the ending starts" id="endr"></div>
-    <span class="muted" style="font-size:12px">Picks will be based on the footage alone. <a>Add a script</a></span></div></div>`;
+    <span class="muted" style="font-size:12px">Picks and angles will come from the footage alone. <a>Add a script</a></span></div></div>`;
   else if (st === "error") scRow = `<div class="mat"><div class="ic2" style="color:var(--safe)">¶</div><div><b>Season 1 script.pdf</b><div class="err" style="margin-top:6px"><b>This doesn't look like a screenplay:</b> no scene headings found. Upload the Fountain version, or <a data-go="setup:noscript">carry on without the script</a>.</div></div><span class="btn">Replace</span></div>`;
-  else scRow = `<div class="mat"><div class="ic2">¶</div><div><b>Season 1 script</b><span class="muted">Matched to <b style="color:var(--paper)">Episode 1</b>, 6 scenes. Right?</span></div><span class="sw"><button aria-pressed="true">Yes</button><button aria-pressed="false">Change</button></span></div>`;
+  else scRow = `<div class="mat"><div class="ic2">¶</div><div><b>Season 1 script</b><span class="muted">Matched to <span style="color:var(--paper)">${st==="trailer"?"Episodes 1–3":"Episode 1"}</span>, ${st==="trailer"?"18":"6"} scenes. Right?</span></div><span class="sw"><button aria-pressed="true">Yes</button><button aria-pressed="false">Change</button></span></div>`;
   const songRow = st === "empty" ? `<div class="mat"><div class="ic2">♪</div><div><b>Song</b><span class="muted">From your songs, or cut for a sound you'll add in the app</span></div><span class="btn">Choose</span></div>`
     : `<div class="mat"><div class="ic2">♪</div><div><b>Night drive (sample).wav</b><span class="muted">92 bpm · 2:48</span></div><span class="btn ghost">Change</span></div>`;
   return bar("New cut") + `<div class="body"><div class="setup">
   <div><div class="crumb">New cut</div><h2 class="h">What are you making?</h2><p class="muted" style="margin:0 0 14px">Pick one. You can change it later.</p>
   <div class="modes">${modes.map(([m,l],i)=>`<button class="mode ${i===sel?"on":""}"><b>${m}</b><span>${l}</span></button>`).join("")}</div>
   <h3 class="hs" style="margin-top:26px">How much may it reveal?</h3>
-  <div class="sw"><button aria-pressed="true">This episode only</button><button aria-pressed="false">The series set-up</button></div>
-  <p class="muted" style="font-size:12.5px;margin:8px 0 0">Nothing after Episode 1 ever appears: no later twists, lines or shots.</p>
-  <h3 class="hs" style="margin-top:26px">Where is it going?</h3>
+  <div class="sw"><button aria-pressed="${st!=="trailer"}">This episode only</button><button aria-pressed="${st==="trailer"}">The series set-up</button></div>
+  <p class="muted" style="font-size:12.5px;margin:8px 0 0">${st==="trailer"?"The characters and the central tension. Never the later twists.":"Nothing after Episode 1 ever appears: no later twists, lines or shots."}</p>
+  <h3 class="hs" style="margin-top:26px">Where is it going?</h3><p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Sets the length and keeps text clear of that app's buttons.</p>
   <div class="sw"><button aria-pressed="true">TikTok</button><button aria-pressed="false">Reels</button><button aria-pressed="false">Story</button></div></div>
   <div><h2 class="h" style="margin-top:22px">What goes in</h2><p class="muted" style="margin:0 0 6px">Pick from the library, or drop new files.</p>
   ${epRow}${scRow}${songRow}
@@ -517,7 +525,7 @@ function working(st) {
   <div class="paper workcard"><div style="font-weight:700;margin-bottom:8px">TEASER · EPISODE 1</div><div class="typed">
   <div>Shots found: 38</div>
   ${bad ? `<div class="bad">Script read</div>` : `<div>Script read: 6 scenes</div><div>Beats measured: 92 bpm</div><div class="now">Holding back the ending</div>`}</div></div>
-  ${bad ? `<div class="err" style="width:560px;margin-top:16px"><b>The script couldn't be read.</b> The AI service didn't answer. Shots and beats are ready.<div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Try again</span><span class="btn" data-go="setup:noscript">Cut without the script</span></div></div>`
+  ${bad ? `<div class="err" style="width:560px;margin-top:16px"><b>The script couldn't be read.</b> The AI service didn't answer. Shots and beats are ready.<div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Try again</span><span class="btn" data-go="bs:first">Cut without AI help</span></div><p class="muted" style="font-size:12px;margin:8px 0 0">Without AI help, you place the shots yourself; shots, beats and the ending marker still work.</p></div>`
   : `<p class="muted" style="text-align:center;margin-top:16px">A few minutes at most. You can leave this screen; it carries on. <a data-go="work:angles">Skip ahead</a></p>`}
   </div></div></div>`;
 }
@@ -525,7 +533,7 @@ function working(st) {
 /* ---------- beat sheet ---------- */
 function frameHTML(h, opts = {}) {
   return `<div class="frame f f3" style="height:${h}px" id="t-frame"><div class="safearea"></div>
-  ${opts.text !== false ? `<div class="cap" style="font-size:${Math.round(h/18)}px">THIS FRIDAY</div>` : ""}
+  ${opts.text ? `<div class="cap" style="font-size:${Math.round(h/18)}px">${opts.text}</div>` : ""}
   ${opts.doodles ? BURST("52%", "30%", opts.k || 1) : ""}
   ${opts.proof ? `<div style="position:absolute;left:50%;top:48%;width:110%;transform:translate(-50%,-50%) rotate(-28deg);opacity:.22">${SHP}</div>` : opts.centre ? `<div class="wm" style="left:30%;top:50%;width:40%;opacity:.24">${SHP}</div>` : `<div class="wm">${SHP}</div>`}</div>`;
 }
@@ -550,32 +558,33 @@ function beatsheet(st) {
   <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="chip on">Burst from the face</span><span class="chip">Pin here</span><span class="chip on">On the beat</span><span class="chip">Pink · butter · warm white</span></div></div></div>` : "";
   const fh = st === "more" ? 250 : 420;
   const isLib = st === "lib";
-  const note = `<div class="enote" id="t-note"><span class="note">nothing grabs in the first 2 seconds — open on shot 12?</span><div class="row"><button class="pb first" data-go="bs:show1">Show me how</button><button class="pb">Do it for me</button><button class="pb" style="border-color:transparent">Dismiss</button></div></div>`;
+  const note = `<div class="enote" id="t-note"><span class="note">beat 3 runs past the downbeat — trim shot 19 to land on it?</span><div class="row"><button class="pb first" data-go="bs:show1">Show me how</button><button class="pb">Do it for me</button><button class="pb" style="border-color:transparent">Dismiss</button></div></div>`;
   const banner = st === "error" ? `<div class="banner"><div class="err" style="background:#2a1510"><b>Couldn't save.</b> Your changes are kept here and it will retry in 10 s.</div><div class="err" style="background:#2a1510;margin-top:6px"><b>AI cap reached ($10).</b> Notes and Another take pause until January 1. <a data-go="set:usage">Raise the cap</a></div></div>` : "";
   const beats = [
-    [1,"INT. APARTMENT — NIGHT","Her phone lights up on the counter. She doesn't move.",[1],"<span class='pchip on'>Song</span> <span class='pchip'>Text: fade</span>"],
-    [2,"CONTINUOUS","She reads it twice. Types. Deletes it.",[2,3],"<span class='pchip on'>Both</span> <span class='pchip on'>50%</span> <span class='pchip'>Sparks</span>"],
+    [1,"INT. APARTMENT — NIGHT","Her phone lights up on the counter. She doesn't move.",[1],"<span class='pchip on'>Song</span>"],
+    [2,"CONTINUOUS","She reads it twice. Types. Deletes it.",[2,3],"<span class='pchip on'>Both</span> <span class='pchip on'>50%</span> <span class='pchip'>Doodles: First look</span>"],
     [3,"EXT. STREET — LATER","Headlights sweep across her face.",[5],"<span class='pchip on'>Song</span> <span class='pchip'>Slow down, then snap back</span>"]
   ];
   const ticks = Array.from({length:37},(_,i)=>`<i class="${i%4===0?"d":""}" style="left:${i/36*100}%"></i>`).join("");
-  return bar("New cut") + `<div class="sub"><span class="t">Production No. 001 › Episode 1 › <b>Teaser</b></span><span class="chip" style="border:1px dashed var(--pencilText);color:var(--pencilText);background:none">Angle: the unanswered message</span><span class="grow"></span>
-  <span class="meter ${st==="error"?"full":""}" style="--w:${st==="error"?"100%":"21%"}">AI this month <i></i> ${st==="error"?"$10.00":"$2.14"} of $10</span><span class="btn ghost">Undo</span><span class="btn ghost">Another take</span><span class="btn" data-go="pv:ready">Preview</span><span class="btn primary" data-go="ex:choose">Export</span></div>
+  return bar("") + `<div class="sub"><span class="t">Production No. 001 › Episode 1 › <b>Teaser</b></span><span class="chip" style="border:1px dashed var(--pencilText);color:var(--pencilText);background:none">Angle: the unanswered message</span><span class="grow"></span>
+  <span class="meter ${st==="error"?"full":""}" style="--w:${st==="error"?"100%":"21%"}">AI this month <i></i> ${st==="error"?"$10.00":"$2.14"} of $10</span><span class="btn ghost">Undo</span><span class="btn ghost">Back to first cut</span><span class="btn ghost">Another take</span><span class="btn" data-go="pv:ready">Preview</span><span class="btn primary" data-go="ex:choose">Export</span></div>
   <div class="bs"><aside class="shots"><h4>Shots · 38 found</h4><div class="sw" style="margin:0 14px 10px;display:flex"><button aria-pressed="true" style="flex:1">Suggested</button><button aria-pressed="false" style="flex:1">All</button></div>
-  <div class="thumbs">${th(1,"used","04")}${th(2,"sug","07")}<div class="th f f3 used" id="t-s12"><small>12</small></div>${th(4,"","15")}${th(5,"used","19")}${th(6,"sug","23")}${th(7,"","27")}${th(8,"","31")}</div></aside>
+  <div class="thumbs">${th(1,"used","04")}${th(2,"sug","07")}<div class="th f f3 used" id="t-s12"><small>12</small></div>${th(4,"","15")}<div class="th f f5 used" id="t-s19"><small>19</small></div>${th(6,"sug","23")}${th(7,"","27")}${th(8,"","31")}</div></aside>
   <div class="viewer">${isLib?doodleLib():""}${frameHTML(fh,{doodles:st==="more"||isLib,k:.7})}<div class="transport"><button class="play" id="t-play" aria-label="Play"></button><b style="color:var(--paper);font-weight:400">0:07.4</b> / 0:24.0</div>${insp}${more}
 </div>
   <div class="desk"><div class="paper page">${banner}<h5>TEASER · ANGLE: THE UNANSWERED MESSAGE</h5><p class="meta">24 seconds · 92 bpm · 4 beats · sample script</p>
   ${beats.map(([n,s,t,p,c])=>`<div class="beat ${n===sel?"sel":""}" ${n===1?'id="t-b1"':""}><b>${n}</b><div><p class="slug">${s}</p><p>${t}</p><div class="pchips">${c}</div></div><div class="pins">${p.map(f=>th(f)).join("")}</div></div>`).join("")}
-  <div class="beat held" style="position:relative"><b>4</b><div><p class="slug">INT. CAR — NIGHT</p><p>The final shot of the episode.</p></div><div class="pins">${th(8)}</div><span class="stamp" style="position:absolute;left:70px;top:14px">ENDING · KEPT OUT</span></div>
+  <div class="beat" style="border-top:1px dashed #b6ab93"><b>▪</b><div><p><span class="slug">CARD</span> · THIS FRIDAY</p><div class="pchips"><span class="pchip on">On the beat</span> <span class="pchip">Black card</span></div></div><div class="pins"></div></div>
+  <div class="beat held" style="position:relative"><b>4</b><div><p class="slug">INT. CAR — NIGHT</p><p>The final shot of the episode.</p></div><div class="pins"><div class="th f f8 out"></div></div><span class="stamp" style="position:absolute;left:70px;top:14px">ENDING · KEPT OUT</span></div>
   ${note}</div></div>
   <div class="ruler"><div class="lbls"><span style="left:0">song · 92 bpm · 0:00</span><span style="left:25%">0:06</span><span style="left:50%">0:12</span><span style="left:75%">0:18</span><span style="left:calc(100% - 18px)">0:24</span></div>
   <div class="ticks"><svg class="wave" viewBox="0 0 1248 22" preserveAspectRatio="none" aria-hidden="true"><path fill="#ece4d2" d="${WAVE}"/></svg>${ticks}</div>
-  <div class="blocks"><span class="f f1" style="left:0;width:15%"></span><span class="f f2 slow" style="left:15%;width:18%"></span><span class="f f3" style="left:33%;width:13%"></span><span class="card" style="left:46%;width:8%">THIS FRIDAY</span><span class="f f5" style="left:54%;width:24%"></span><span class="f f6" style="left:78%;width:22%"></span></div>
+  <div class="blocks"><span class="f f1" style="left:0;width:18%"></span><span class="f f2 slow" style="left:18%;width:20%"></span><span class="f f3" style="left:38%;width:16%"></span><span class="f f5" id="t-blk" style="left:54%;width:34%"></span><span class="card" style="left:88%;width:12%">THIS FRIDAY</span></div>
   <div class="ph" style="left:calc(16px + 38%)"></div></div></div>`;
 }
 const SHOW = [
-  ["t-s12","Click shot 12 in the shots strip. It's the strongest moment in the episode, so it makes a good hook.","right"],
-  ["t-b1","Drag it onto beat 1, before the phone lights up. The other shots move along.","left"],
+  ["t-blk","Click shot 19 on the beat ruler. It's beat 3, the headlights.","right"],
+  ["t-blk","Drag its right edge left until it snaps to the highlighted downbeat. The cut after it moves up.","right"],
   ["t-play","Press play. Use Before / After to hear and see the difference.","right"]
 ];
 let WAVE = "";
@@ -586,12 +595,12 @@ function preview(st, dev) {
   const veil = st === "building" ? `<div class="veil"><div><span class="spin"></span> Building the preview<br><span class="muted">smoothing 2 slowed clips · 62%</span><div style="width:200px;margin:8px auto">${prog(62)}</div></div></div>`
     : st === "error" ? `<div class="veil"><div class="err" style="text-align:left;max-width:280px;background:#2a1510"><b>The preview couldn't be built.</b> Your cut is saved.<div style="margin-top:8px"><span class="btn">Try again</span></div></div></div>` : "";
   if (dev === "phone") return `<div class="pp"><div class="pbar"><span class="bk" data-go="bs:first">‹</span>Teaser · 0:24<span class="grow"></span><span class="btn primary" data-go="ex:choose">Export</span></div>
-  <div style="position:relative;flex:1"><div class="frame f f3" style="position:absolute;inset:0;border-radius:0;aspect-ratio:auto"><div class="cap" style="font-size:28px">THIS FRIDAY</div>${BURST("55%","30%",1.3)}<div class="wm">${SHP}</div></div>${veil}</div>
+  <div style="position:relative;flex:1"><div class="frame f f3" style="position:absolute;inset:0;border-radius:0;aspect-ratio:auto">${BURST("55%","30%",1.3)}<div class="wm">${SHP}</div></div>${veil}</div>
   <div style="padding:14px 16px;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line)"><button class="play" aria-label="Play"></button><div style="flex:1">${prog(31)}</div><span class="muted" style="font:12px var(--type)">0:07</span></div>
   <div style="padding:0 16px 18px;display:flex;gap:8px"><span class="sw" style="flex:1"><button aria-pressed="false" style="flex:1">Before</button><button aria-pressed="true" style="flex:1">After</button></span></div></div>`;
-  return bar("New cut") + `<div class="body"><div class="pv"><div class="pvl" style="position:relative">${frameHTML(600,{doodles:true,k:1.25})}<div class="transport"><button class="play" aria-label="Play"></button><span style="width:340px">${prog(31)}</span>0:07.4 / 0:24.0</div>${veil}</div>
+  return bar("") + `<div class="body"><div class="pv"><div class="pvl" style="position:relative">${frameHTML(600,{doodles:true,k:1.25})}<div class="transport"><button class="play" aria-label="Play"></button><span style="width:340px">${prog(31)}</span>0:07.4 / 0:24.0</div>${veil}</div>
   <div class="pvr"><div class="crumb">Episode 1 › Teaser</div><h2 class="h">Preview</h2><p class="muted" style="margin:0">With sound, text, doodles and the watermark, as it will post.</p>
-  <div><h3 class="hs">Last change</h3><p style="margin:0 0 8px;font-size:13px">Opened on shot 12</p><div class="sw"><button aria-pressed="false">Before</button><button aria-pressed="true">After</button></div></div>
+  <div><h3 class="hs">Last change</h3><p style="margin:0 0 8px;font-size:13px">Slowed shot 07 to 50%</p><div class="sw"><button aria-pressed="false">Before</button><button aria-pressed="true">After</button></div></div>
   <div><h3 class="hs">Show</h3><span class="chip on">TikTok's buttons</span> <span class="chip">Safe area</span></div>
   <span class="grow"></span><span class="btn big" data-go="bs:first">Back to the beat sheet</span><span class="btn primary big" data-go="ex:choose">Export</span></div></div></div>`;
 }
@@ -605,7 +614,7 @@ function collage(st) {
   const L = [[["1/2","1/2"],["2/3","1/2"],["1/2","2/3"],["2/3","2/3"]],[["1/3","1/2"],["1/2","2/3"],["2/3","2/3"]]];
   const laybtn = (cols, rows, cells, on) => `<button class="${on?"on":""}" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${cells.map(c=>`<i style="${c}"></i>`).join("")}</button>`;
   const lays = laybtn(2,2,["","","",""],false) + laybtn(3,3,Array(9).fill(""),err) + laybtn(3,1,["","",""],false) + laybtn(2,2,["grid-row:1/3","",""],!err) + laybtn(5,1,Array(5).fill(""),false) + laybtn(4,3,Array(12).fill(""),false);
-  return bar("Collages") + `<div class="body"><div class="col"><aside class="lp"><h3 class="hs">Suggested frames</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Sharp, eyes open, the big moments. Click to add.</p>
+  return bar("Collages") + `<div class="body"><div class="col"><aside class="lp"><span class="btn" style="width:100%;justify-content:space-between;margin-bottom:12px;height:32px">From: Episode 1 <span class="muted">▾</span></span><h3 class="hs">Suggested frames</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Sharp, eyes open, the big moments. Click to add.</p>
   <div class="fgrid">${[3,1,5,6,7,2,8,4,1].map((f,i)=>th(f, i<(err?6:3)?"pick":"")).join("")}</div>
   <h3 class="hs" style="margin-top:16px">Grab a frame</h3><div class="muted" style="font-size:12px">Episode 1 · 0:47.2</div><div class="scrub">${[1,3,3,5,6,2,7,8,1,5].map(f=>`<div class="f f${f}"></div>`).join("")}<i></i></div><span class="btn" style="margin-top:10px;width:100%">Grab this frame</span></aside>
   <div class="cc" style="position:relative"><div class="canvas" id="cvs" style="${lay}">${slots}<div class="wm" style="position:absolute;right:16px;top:16px;width:96px;opacity:.42">${SHP}</div></div>
@@ -628,9 +637,9 @@ function exportS(st) {
   let mid;
   if (st === "proof") mid = `<h2 class="h">Proof copy</h2><p class="muted">For sharing a draft before release.</p><ul class="checks">${ok("Watermark across the middle","Full logo, 22% opacity, angled, over faces on purpose")}${ok("Text and doodles included")}${ok("Hidden mark","Marked as a proof, so a leak can be traced")}${ok("One file, smaller size","720p, quick to send")}</ul><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="btn primary big" data-go="ex:making">Make the proof</span></div>`;
   else if (st === "making") mid = `<h2 class="h">Making your files</h2><p class="muted">About a minute. You can leave this screen.</p><div class="files">${["Watermarked, with text","Watermarked, no text","Clean master (private)"].map((t,i)=>`<div class="card"><b style="font-family:var(--type)">${t}</b><div style="margin-top:8px">${prog([88,54,20][i])}</div></div>`).join("")}</div>`;
-  else if (st === "files") mid = `<h2 class="h">Your files</h2><p class="muted">Saved to Production No. 001 › Episode 1 › Cuts.</p><div class="files">${[["Watermarked, with text","For posting · 24 s · 18 MB"],["Watermarked, no text","Add your own text in the app · 17 MB"],["Clean master","Private, never post this · 41 MB"]].map(([t,d],i)=>`<div class="card file">${th(3)}<div><b style="font-family:var(--type)">${t}</b><br><span class="muted" style="font-size:12px">${d}</span></div><span class="btn ${i===0?"primary":""}">Download</span></div>`).join("")}</div><div style="margin-top:14px;display:flex;gap:8px"><span class="btn" data-go="bs:first">Reopen the cut</span><span class="btn ghost" data-go="lib:full">Back to the library</span></div>`;
-  else mid = `<h2 class="h">Checks</h2><p class="muted">Before anything is made.</p><ul class="checks">${ok("Length: 24 s","Fits TikTok")}${st==="warn"?bad("Text under TikTok's buttons","Shot 19: the caption sits behind the like and share buttons."):ok("Text is clear of the app's buttons")}${st==="warn"?bad("Text over a face","Shot 4: THIS FRIDAY covers her eyes."):ok("No text over faces")}${ok("Watermark: Full logo, on 6 shots","Short version on shot 19 (tight). Near the action, never over a face. <a>Change</a>")}${ok("Hidden mark","Added to every file")}</ul><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="btn primary big" data-go="ex:making">${st==="warn"?"Make them anyway":"Make the files"}</span></div>`;
-  return bar("New cut") + `<div class="body"><div class="ex"><div><div class="crumb">Episode 1 › Teaser</div><h2 class="h">Export</h2><p class="muted">Where is it going?</p><div class="plat">${plats.map(([p,s],i)=>`<button class="mode ${i===0&&st!=="proof"?"on":""}"><span><b>${p}</b><span>${s}</span></span><span class="muted">${i===0&&st!=="proof"?"✓":""}</span></button>`).join("")}</div>
+  else if (st === "files") mid = `<h2 class="h">Your files</h2><p class="muted">Saved to Production No. 001 › Episode 1 › Cuts.</p><div class="files">${[["Watermarked, with text","For posting · 24 s · 18 MB"],["Watermarked, no text","For adding text in TikTok or Instagram · 17 MB"],["Clean master","Private, never post this · 41 MB"]].map(([t,d],i)=>`<div class="card file">${th(3)}<div><b style="font-family:var(--type)">${t}</b><br><span class="muted" style="font-size:12px">${d}</span></div><span class="btn ${i===0?"primary":""}">Download</span></div>`).join("")}</div><div style="margin-top:14px;display:flex;gap:8px"><span class="btn" data-go="bs:first">Reopen the cut</span><span class="btn ghost" data-go="lib:full">Back to the library</span></div>`;
+  else mid = `<h2 class="h">Checks</h2><p class="muted">Before anything is made.</p><ul class="checks">${ok("Length: 24 s","Fits TikTok")}${st==="warn"?bad("Text under TikTok's buttons","End card: THIS FRIDAY sits behind the share button."):ok("Text is clear of the app's buttons")}${st==="warn"?bad("Doodle over a face","Shot 12: a heart from First look covers her eye."):ok("Nothing over faces")}${ok("Watermark: Full logo, on every shot","Short version on shot 19 (tight). Near the action, never over a face. <a>Change</a>")}${ok("Hidden mark: on","As set in Settings")}</ul><div style="display:flex;justify-content:flex-end;margin-top:18px"><span class="btn primary big" data-go="ex:making">${st==="warn"?"Make them anyway":"Make the files"}</span></div>`;
+  return bar("") + `<div class="body"><div class="ex"><div><div class="crumb">Episode 1 › Teaser</div><h2 class="h">Export</h2><p class="muted">Going to, as set when you started</p><div class="mode on" style="display:flex;justify-content:space-between;align-items:center"><span><b>TikTok</b><span>9:16 · 24 s</span></span><a style="font-size:13px">Change</a></div>
   <h3 class="hs" style="margin-top:22px">What kind of copy?</h3><div class="sw"><button aria-pressed="${st!=="proof"}" data-go="ex:choose">For posting</button><button aria-pressed="${st==="proof"}" data-go="ex:proof">Proof copy</button></div>
   <p class="muted" style="font-size:12.5px;margin:8px 0 0">${st==="proof"?"A large, faint watermark across the middle, faces included, for drafts you send to people. They can watch it but can't repost it cleanly.":"Watermarked for posting, placed near the action."}</p></div>
   <div>${mid}</div><div style="display:grid;place-items:center">${frameHTML(520,{proof:st==="proof"})}</div></div></div>`;
@@ -655,7 +664,7 @@ function wmStation(st, dev) {
   <div style="display:grid;place-items:center;background:#0b0a08"><div class="still f f1"><div class="facebox" style="left:48%;top:20%;width:30%;height:22%"></div><div class="wm" id="stwm" style="position:absolute;left:8%;top:47%;width:36%;opacity:.38">${SHP}</div></div></div>
   <aside class="rp"><h2 class="h">Watermark station</h2><div class="kv" style="align-items:center"><span>Watermark</span><span class="btn" style="height:30px">Full logo ▾</span></div><div class="kv"><span>Smart switching</span><b>On</b></div><div class="kv" style="align-items:center"><span>Placement</span><span class="sw"><button aria-pressed="true" data-place="near">Near action</button><button aria-pressed="false" data-place="centre">Centre</button></span></div><div class="kv"><span>Opacity</span><b>35%</b></div><div class="kv"><span>Hidden mark</span><b>On</b></div>
   <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked> Show how it placed it</label>
-  <p class="muted" style="font-size:12px;margin:0">The dashed box is the face it avoided.</p><span class="grow"></span><span class="btn big">Download this one</span><span class="btn primary big">Download all (20)</span></aside></div></div>`;
+  <p class="muted" style="font-size:12px;margin:0">The dashed box is the face it avoided. Watermarked copies are saved next to each original, in a Watermarked folder.</p><span class="grow"></span><span class="btn big">Download this one</span><span class="btn primary big">Download all (20)</span></aside></div></div>`;
 }
 
 /* ---------- settings ---------- */
@@ -677,11 +686,11 @@ function settings(st) {
   <div class="field"><label>Hidden mark</label><span class="sw"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></span></div>
   <p class="muted" style="font-size:12px">No watermark is impossible to remove for someone determined. This one is placed so removing it ruins the shot, and the hidden mark proves where a copy came from.</p></div>
   <div><div class="frame f f6" style="height:330px"><div class="wm" style="left:10%;top:50%;width:38%">${SHP}</div><div class="safearea"></div></div><p class="muted" style="font-size:12px;text-align:center">Live preview</p></div></div>`;
-  else if (on === "fonts") pane = `<h2 class="h">Series fonts</h2><p class="muted">Text on each series' cuts uses its own fonts.</p><div class="field"><label>Production No. 001</label><span class="sw"><button aria-pressed="true">Courier Prime</button><button aria-pressed="false">Instrument Sans</button><button aria-pressed="false">Upload a font</button></span></div><div class="field"><label>Colour</label><span><span class="chip on">White</span> <span class="chip">Paper</span> <span class="chip">Safelight</span></span></div><div class="frame f f5" style="height:380px;margin-top:16px"><div class="cap">THIS FRIDAY</div></div>`;
+  else if (on === "fonts") pane = `<h2 class="h">Series fonts</h2><p class="muted">Text on each series' cuts uses its own fonts.</p><div class="field"><label>Production No. 001</label><span class="sw"><button aria-pressed="true">Courier Prime</button><button aria-pressed="false">Instrument Sans</button><button aria-pressed="false">Upload a font</button></span></div><div class="field"><label>Colour</label><span><span class="chip on">White</span> <span class="chip">Paper</span> <span class="chip">Safelight</span></span></div><div class="frame f f5" style="height:380px;margin-top:16px"><div class="cap" style="font-size:22px">Your text here</div></div>`;
   else if (on === "help") pane = `<h2 class="h">Notes and help</h2><div class="field"><label>Editor's notes</label><div class="sw"><button aria-pressed="true">Show me how first</button><button aria-pressed="false">Do it for me first</button></div></div><div class="field"><label>Hints on controls</label><span class="sw"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></span></div><div class="field"><label>Walkthrough</label><span class="btn" data-go="walk:1">Replay it</span></div><div class="field"><label>Account</label><span class="btn">Sign out everywhere</span></div>`;
   else pane = `<h2 class="h">Usage <span class="muted" style="font:400 13px var(--ui)">estimates for December</span></h2>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0 20px"><div class="card"><span class="muted" style="font-size:12px">AI this month</span><div style="font:700 30px var(--type)">$2.14</div>${prog(21)}<span class="muted" style="font-size:12px">of your $10 cap</span></div><div class="card"><span class="muted" style="font-size:12px">Processing</span><div style="font:700 30px var(--type)">38 min</div><span class="muted" style="font-size:12px">about $0.60, inside Modal's credits</span></div><div class="card"><span class="muted" style="font-size:12px">Storage</span><div style="font:700 30px var(--type)">0.6 GB</div><span class="muted" style="font-size:12px">of 1 GB on the free plan</span></div></div>
-  <div class="field"><label>Monthly AI cap</label><span style="display:flex;gap:10px;align-items:center"><span class="btn" style="font-family:var(--type)">$10</span><span class="muted" style="font-size:12px">When it's reached, the AI step pauses and you can cut without the script.</span></span></div>
+  <div class="field"><label>Monthly AI cap</label><span style="display:flex;gap:10px;align-items:center"><span class="btn" style="font-family:var(--type)">$10</span><span class="muted" style="font-size:12px">When it's reached, the AI pauses; you can still cut without AI help.</span></span></div>
   <table class="tbl" style="margin-top:10px"><tr><th>Cut</th><th>Date</th><th style="text-align:right">AI cost</th></tr>${[["Teaser · Episode 1","Dec 22","$0.31"],["Another take · Episode 1","Dec 22","$0.08"],["Episode promo · Episode 1","Dec 21","$0.27"],["Trailer · Episodes 1–2","Dec 20","$0.52"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="r">${r[2]}</td></tr>`).join("")}</table>
   <p class="muted" style="font-size:12px">Estimates. The exact bill is in your Anthropic and Modal dashboards.</p>`;
   return bar("Settings") + `<div class="body"><div class="set"><nav class="tabs">${tabs.map(([n,k])=>`<button class="${k===on?"on":""}" data-go="set:${k}">${n}</button>`).join("")}</nav><div class="pane">${pane}</div></div></div>`;
@@ -699,8 +708,8 @@ function signin(st) {
 const S = [
   {id:"signin",name:"Sign in",about:"<b>Sign in.</b> The only screen a stranger can reach. One Google button; anyone but you is turned away and nothing is created. A link points curious visitors to the portfolio.",states:[["empty","Ready"],["working","Checking"],["error","Not your account"]],r:signin},
   {id:"walk",name:"Walkthrough",about:"<b>First visit.</b> Five short cards over the real screens. Skip any time; replay from the ? button.",states:[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"]],r:()=>library("full")},
-  {id:"lib",name:"Library",about:"<b>Library, in folders.</b> Series → season → episode, filed automatically, plus your own folders. Drop a batch and it sorts and pairs the files for you to confirm.",states:[["empty","Empty"],["full","Filled"],["upload","Batch uploading"],["error","File too big"]],r:library},
-  {id:"setup",name:"Set up a cut",about:"<b>Set up a cut.</b> Pick what to make, how much it may reveal and where it's going, then the episode, script and song. The script is optional; without one, you drag a line to hold back the ending.",states:[["empty","Empty"],["uploading","Uploading"],["ready","Ready"],["noscript","No script"],["error","Not a screenplay"]],r:setup},
+  {id:"lib",name:"Library",phone:true,about:"<b>Library, in folders.</b> Series → season → episode, filed automatically, plus your own folders. Drop a batch and it sorts and pairs the files for you to confirm. On a phone: recent cuts and stills, opening into preview or the watermark station.",states:[["empty","Empty"],["full","Filled"],["upload","Batch uploading"],["error","File too big"]],r:library},
+  {id:"setup",name:"Set up a cut",about:"<b>Set up a cut.</b> Pick what to make, how much it may reveal and where it's going, then the episode, script and song. The script is optional; without one, you drag a line to hold back the ending.",states:[["empty","Empty"],["uploading","Uploading"],["ready","Ready"],["trailer","Trailer, several episodes"],["noscript","No script"],["error","Not a screenplay"]],r:setup},
   {id:"work",name:"Working and angles",about:"<b>Working, then Pick an angle.</b> Stages type out as they finish. Then three directions from the story, in marker blue; pick one or write your own.",states:[["working","Working"],["angles","Pick an angle"],["error","Script failed"]],r:working},
   {id:"bs",name:"Beat sheet",about:"<b>The beat sheet.</b> Simple first: each shot shows swap, sound and text; speed, text effects and doodles open under More (open it to see hearts and sparkles burst from her face, with hand-drawn boiling lines; the Doodle library has the full set). Notes offer Show me how or Do it for me.",states:[["first","First cut"],["more","More open, doodles"],["lib","Doodle library"],["show1","Show me how"],["error","Save failed, AI cap"]],r:beatsheet},
   {id:"pv",name:"Preview",phone:true,about:"<b>Preview.</b> Watch it as it will post, with Before / After for the last change.",states:[["building","Building"],["ready","Ready"],["error","Failed"]],r:preview},

@@ -31,10 +31,10 @@ One person and their own series. One account. No public sign-up, no demo mode.
      - The app splits it at the episode breaks and matches each uploaded video to its part (from the file name, or the scenes and dialogue). The owner confirms in one click ("This is Episode 3?").
      - **Spoilers are guarded forward, not just this ending:** everything after the chosen point stays out of shots, text cards, captions and suggestions.
      - **How much it may reveal:** "this episode only" (the default, for promos and teasers) or "the series set-up" (for a trailer: the characters and the central tension, never later twists).
-     - Once several episodes are uploaded, a trailer can use shots from all of them, under the same rule.
+     - Once several episodes are uploaded, a trailer can use shots from all of them, under the same rule. In Set up a cut, choosing Trailer turns the episode choice into a multi-pick and defaults the reveal to "the series set-up".
      - Reading the whole season script adds a few cents a cut at batch prices, inside the monthly AI cap.
-   - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
-   - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it.
+   - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without AI help"** (renamed December 24, 2026; it was "cut without the script"). Without AI help, the shots and beats are still found, the ending marker still holds back the end, and you place the shots yourself. (decided December 23, 2026)
+   - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it. Without a script, angles come from the footage alone (the app says so in one line), or you can skip straight to the cut. Editor's notes never contradict the chosen angle.
 5. A first cut appears on the beat sheet.
 6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
@@ -67,8 +67,9 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - **Caption style** (added December 24, 2026): one preset for dialogue moments. Pick "caption" on a shot and the line comes from the script, set clean and readable at the bottom of the safe area. No speech recognition, no extra AI cost. Full auto-captioning stays with Higgsfield and the platforms.
 - **Upload caption-free episodes.** Burned-in captions get chopped when shots are trimmed, reordered or slowed, clash with text and the watermark, and spoil the clean master. Export a caption-free version from Higgsfield for Beat Sheet and keep the captioned one for posting the episode.
 
-## Platform choice (at export)
+## Platform choice (asked once, when setting up a cut)
 
+- Chosen once in Set up a cut, because it sets the length and the safe area; Export shows it pre-filled and it can still be changed there (decided December 24, 2026).
 - TikTok, Reels or Story. Same size; the choice tunes the safe area to that app's buttons, captions, profile bar and reply bar, and warns if a cut runs long.
 - For a cut made for the in-app sound, a reminder to add the song in the app.
 
@@ -148,7 +149,7 @@ One Settings screen with three sections:
 - **Usage:** this month's AI spend and what each cut cost (e.g. "Teaser, Episode 3: 31¢"), Modal processing time against its free monthly credit, and storage used against the Supabase plan. The app records each AI call's token use as it happens. Figures are labelled as estimates; each service's own bill is the final word.
 
 Spending caps, so nothing can run away:
-1. **A monthly AI cap inside the app** (starting at $10, changeable in Settings). When it's reached, the AI step pauses and the app offers "cut without the script".
+1. **A monthly AI cap inside the app** (starting at $10, changeable in Settings). When it's reached, the AI step pauses and the app offers "cut without AI help".
 2. **A spending limit in Anthropic's Console,** set by the owner, as the safety net behind the app's cap.
 3. **Modal's spend limit,** about $5.
 
@@ -219,7 +220,14 @@ A dark editing bay at night, from the same world as the portfolio's production p
 
 ## Devices
 
-Desktop first for editing. The watermark station and previews also work on a phone.
+Desktop first for editing. On a phone, a simple Library (recent cuts and stills) opens into preview, downloads and the watermark station.
+
+## Moving around (decided December 24, 2026)
+
+- Inside a cut (beat sheet, preview, export) no top tab is highlighted; the breadcrumb shows where you are. Opening a cut from the Library reopens it; New cut from an episode pre-fills that episode.
+- The collage maker has a source picker (series, season, episode).
+- Watermarked copies are saved next to each original, in a Watermarked folder.
+- Export's checks follow Settings (for example the hidden mark).
 
 ## Budget
 
