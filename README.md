@@ -35,7 +35,8 @@ The [full map](docs/user-flow.html) also lists all eleven screens, and what each
 ## Key decisions
 
 - **Four kinds of promo:** teaser (10–30 seconds), trailer (30–60 seconds), episode promo (under 10 seconds) and fan montage (10–25 seconds).
-- **AI does one job only:** it looks at each shot and matches it to the script. Everything else (finding shots, finding beats, sound, text, making the video) is ordinary code. The AI can't take actions on its own.
+- **AI reads and suggests, you decide:** it matches each shot to the script, proposes two or three creative angles for each promo, writes creative notes in the margin, and makes alternate takes to compare. Finding shots, beats, sound, text and making the video are ordinary code. The AI can't change anything on its own, and there's no chatbot.
+- **Notes like an editor would give:** blue-pencil notes on the beat sheet flag a weak first two seconds, text too quick to read, cuts off the beat or a shot that gives away the ending, each with a one-click fix. Creative suggestions follow the studio's own playbook and learn what you keep.
 - **The script protects the ending.** A script is required for teasers, trailers and promos. It's optional for fan montages, with a warning that the ending won't be protected. If the AI step fails, you can try again or cut without the script.
 - **Slow motion, smoothly:** slow any clip to half or quarter speed, or use a one-click speed ramp that lines up with the song's beats. The app fills in the missing frames so slowed clips don't stutter.
 - **Collages from preset layouts:** grids, a strip, a filmstrip and a contact sheet. Swap, crop and caption the frames, and size them for Stories, feed posts or carousels. Deliberately not a free-form canvas.

@@ -51,6 +51,8 @@ Railway was also compared; it's simpler but costs more for sustained compute. Su
 
 Ten episodes a month: about $3 to $6.
 
+**Creative help** (angles, creative notes, alternate takes; added December 24, 2026) sends text only: the script plus the shot notes from the step above, roughly 10,000–20,000 tokens in and 2,000–3,000 out. About 5–10¢ per cut on Opus 5.6. Ten cuts a month adds about $1, still well inside the $10 in-app cap.
+
 **Settings:** adaptive thinking, structured output (a fixed JSON shape: one entry per shot ID with characters, action, matching script line, charge 1 to 5, and whether it reveals the ending). One frame per shot, two or three for long shots.
 
 **Data note:** Opus 5.6 requires Anthropic's standard 30-day data retention for API requests. Frames of unreleased episodes would be held under that policy for 30 days.

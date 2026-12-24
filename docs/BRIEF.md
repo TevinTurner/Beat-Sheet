@@ -24,6 +24,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
 4. The app finds the shots, reads them against the script (the AI step), measures the song's beats, and leaves out the ending and the cliffhanger.
    - **A script is required** for teasers, trailers and promos, because keeping the ending out depends on it. **For fan montages it's optional**, with a reminder that the ending won't be protected. (decided December 23, 2026)
    - **If reading the script fails** (the AI service is down, or the script won't read), the app offers **"try again"** and **"cut without the script"**. Without it, the shots and beats are still found, you place the shots yourself, and the app says it can't keep the ending out. (decided December 23, 2026)
+   - **Pick an angle** (added December 24, 2026): the app proposes two or three one-line creative directions built from the episode's story (for example tension, character or mystery); pick one or write your own, and the first cut follows it.
 5. A first cut appears on the beat sheet.
 6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
@@ -53,6 +54,8 @@ One person and their own series. One account. No public sign-up, no demo mode.
 - No bouncing, spinning, 3D, rainbow colours or glowing outlines. Custom animation is for a later version.
 - Stays inside the safe area; warns if it would cover a face (plain-code face detection).
 - The AI can suggest the script line for a shot.
+- **Caption style** (added December 24, 2026): one preset for dialogue moments. Pick "caption" on a shot and the line comes from the script, set clean and readable at the bottom of the safe area. No speech recognition, no extra AI cost. Full auto-captioning stays with Higgsfield and the platforms.
+- **Upload caption-free episodes.** Burned-in captions get chopped when shots are trimmed, reordered or slowed, clash with text and the watermark, and spoil the clean master. Export a caption-free version from Higgsfield for Beat Sheet and keep the captioned one for posting the episode.
 
 ## Platform choice (at export)
 
@@ -111,6 +114,17 @@ Spending caps, so nothing can run away:
 - Scripts: plain text in Fountain screenplay format.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).
 
+## Editor's notes and creative help (added December 24, 2026)
+
+Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why it matters, and offers a one-click fix where there is one. Notes never change anything on their own; any note can be dismissed.
+
+- **Editor's notes (practical):** the hook in the first 2 seconds, text on screen long enough to read, cuts off the beat, long runs without a face, a shot that may give away the ending, length for the mode. Mostly plain rules on data the app already has (beats, faces, timing, text length): free and instant.
+- **Creative notes:** director-style suggestions such as "your strongest moment is buried at 0:12, open cold on it", "hold the silence before the title", "end on her reaction, not the action", "put the reveal on the drop", "one extreme close-up would make it intimate".
+- **Alternate takes:** "Another take" makes one or two different versions (another angle, structure or opening) to compare side by side.
+- **Grounded, not generic:** suggestions come from the episode's script and shots, follow the studio's own playbook and approved style (teaser, trailer and fan-edit rules), never invent slogans (text-card ideas come from script lines), and learn the owner's taste from which suggestions are kept or dismissed.
+- **Cost:** creative help uses the script and the AI's existing shot notes (text only, no new images), about 5–10¢ per cut, inside the monthly AI cap.
+- No chatbot and no agent. A short how-to guide behind the "?" button covers the rest.
+
 ## Guidance in the app
 
 - A short first-run walkthrough (four or five steps), skippable, replayable from a "?" button.
@@ -145,7 +159,7 @@ About $40 a month at most, on free plans during the build. Settings shows the ru
 - Rate limits on uploads and requests; each file's real type and size checked.
 - Private storage, short-lived signed download links, object paths set by the server.
 - Keys in environment variables, never in this public repo. No media in the repo, ever.
-- One AI model for one job, reading shots against the script. It sees frames and the script only, takes no actions, and its output is validated. No agents.
+- One AI model that reads and suggests: it reads shots against the script, proposes angles, writes creative notes and alternate takes. It sees frames, the script and the app's shot notes only, takes no actions, and its output is validated. No agents, no chatbot.
 
 ## How it's shipped
 
