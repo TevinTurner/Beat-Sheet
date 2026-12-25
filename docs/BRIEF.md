@@ -258,7 +258,7 @@ About $40 a month at most, on free plans during the build. Settings shows the ru
 
 1. Research (done: `RESEARCH.md`).
 2. User flow diagram (approved December 23, 2026: `user-flow.html`), then the design spec with clickable mockups of every screen and its states (empty, working, error), and the custom logo. Then a test of the mockups with a first-time editor, and fixes (the test was skipped by the owner's choice on December 25, 2026; it can run on the real app once the first screens work). Approved before code.
-3. Architecture diagram, approved before code (drafted December 25, 2026: `architecture.html`).
+3. Architecture diagram, approved before code (approved December 25, 2026: `architecture.html`). Then the build order (`BUILD-ORDER.md`): the watermark station works first, and doodles come right after the core cut.
 4. The build, on branches with pull requests; merges only on the owner's go-ahead.
 5. Delivery: build guide, downloadable ZIP, user guide and technical documentation, kept current with every change.
 

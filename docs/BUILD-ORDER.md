@@ -1,0 +1,110 @@
+# Build order
+
+The order Beat Sheet gets built in, decided December 25, 2026, after the architecture was approved (`architecture.html`). Each milestone ends with something you can use or check yourself. Each one goes on its own branches with pull requests, and nothing merges without your go-ahead.
+
+**Decided with you:** the watermark station is the first thing that works (small, useful right away, no AI cost, and it builds the sign-in, the vault, uploads and the lab the cutter needs anyway). Doodles come right after the core cut, once rendering is solid.
+
+Sizes are relative (S, M, L), not promises of dates.
+
+## At a glance
+
+| # | Milestone | You can… | Size | Adds to the monthly bill |
+|---|---|---|---|---|
+| 0 | Set-up | see the empty app running privately | S | $0 |
+| 1 | Sign-in and the vault | sign in, upload a batch, see it filed | M | $0 |
+| 2 | The lab and the watermark station | **watermark stills and finished episodes** | M | $0 (inside Modal's credit) |
+| 3 | Reading | see each episode's shots, beats and script match | M | Claude, a few dollars |
+| 4 | The core cut | make a teaser, edit it, export it | L | Supabase Pro, $25, once full episodes go in |
+| 5 | Doodles | add hand-drawn doodles that pop out on the beat | M | $0 |
+| 6 | Collages | make Instagram collages from an episode | S–M | $0 |
+| 7 | Finishing touches | the tour, the remaining options, the beginner test | M | $0 |
+
+## 0. Set-up
+
+**You do (I'll give click-by-click steps; keys go into each service's settings, never into chat or the repo):**
+- Create a Supabase project (Free plan).
+- Create a Google sign-in client in Google Cloud, and add it to Supabase.
+- Connect this repo to Vercel (Hobby plan).
+- Create a Modal account (Starter), and set the spend limit to about $5.
+
+**I build:**
+- The Next.js app and the Python worker folder, side by side in this repo.
+- Lint, type checks and tests that run on every pull request.
+- An example settings file listing every key by name only (`.env.example`), with real keys kept out of the repo.
+
+**Done when:** the empty app loads at its private Vercel address, and the checks pass on a pull request.
+
+## 1. Sign-in and the vault
+
+- Google sign-in with all three locks: sign-ups off, the one-address allowlist, row-level rules on every table.
+- The tables for series, seasons, episodes, files, folders and settings.
+- The Library screen (empty, full and error states) with folders.
+- Batch uploads straight to private storage, resumable, with each file's real type and size checked and rate limits.
+
+**Done when:** you sign in, drop a batch of files and see them filed by series, season and episode. A test proves that a second Google account is refused and can't see anything.
+
+## 2. The lab and the watermark station: the first real win
+
+- The Modal worker, started by Vercel with the shared secret, with live progress on the job (the Working state).
+- Face finding (YuNet), so the logo goes near the action and never over a face.
+- Settings → Watermarks: upload your logo; size, opacity and placement (near the action, centre, corner); several saved watermarks and a default.
+- The watermark station: one file or many, stills and finished episodes; a Watermarked folder next to each original; short-lived download links; the phone layout.
+- The hidden mark, tested for survival through TikTok's and Instagram's compression before it's promised.
+
+**Done when:** you drop 20 stills or a finished episode and download watermarked copies, with the logo clear of faces, on a computer or your phone.
+
+## 3. Reading
+
+- Shots (PySceneDetect), beats (Beat This!) and low-res preview copies, made on upload.
+- The script: the Fountain file split by plain code into episodes, scenes and lines, and each video matched to its episode ("This is Episode 3?").
+- Claude reads each episode once through the batch API and saves the story notes and shot notes. Every reply is checked against what the app found.
+- The AI cap and the Usage section of Settings. Every Claude call is recorded as it happens, and the app checks the cap first.
+
+**You do:** create an Anthropic API key with a spending limit in Anthropic's console, and add it to the worker's settings in Modal.
+
+**Done when:** an uploaded episode shows its shots, its song's beats and "script matched" in the library, and Usage shows what it cost.
+
+## 4. The core cut (the biggest step, built in two halves)
+
+**4a. First cut and the beat sheet**
+- Set up a cut: the four modes, what goes in, and More options (how much it may reveal, where it's going). Trailers can use several episodes.
+- Pick an angle, then the first cut, with spoilers guarded forward. Without a script, the ending marker is used instead.
+- The beat sheet: shots strip, script page, beat ruler, and each shot's basics (swap, sound switch, text). Undo, Back to the first cut and Another take.
+- The cut file and its versions. The instant preview in the browser from the low-res copies and the song.
+
+**4b. Make it yours, and export**
+- Under More: speed (slow motion, slow down then snap back) and the text effects.
+- Editor's notes with Show me how and Do it for me.
+- Export: the checks (text under the app's buttons, anything over a face), Fix it, and the three files (for posting, no text, clean master). The proof copy.
+
+**You do:** move Supabase to Pro ($25 a month) when full-length episodes start going in (the Free plan stops at 50 MB a file).
+
+**Done when:** you make a real teaser from Episode 1 of Production No. 001, change it, and post the exported file.
+
+## 5. Doodles
+
+- The doodle library (categories, search, ready-made bursts like First look and Heartbreak, your own drawings under Mine).
+- Popping out from a face on the beat, with the hand-drawn boil, in the default colours.
+- Drawn the same way in the preview and the final file.
+
+**Done when:** a doodle added on the beat sheet looks the same in the preview and in the exported file.
+
+## 6. Collages
+
+- Suggested frames, preset layouts, edge to edge by default with the space-between setting, and the watermark.
+
+**Done when:** you make and download a 4:5 collage from an episode.
+
+## 7. Finishing touches
+
+- The first-visit tour and the ? button.
+- Smart watermark switching and per-series watermarks.
+- The beginner test (skipped earlier by your choice), run on the real app, and fixes.
+
+**Done when:** the beginner test passes, or its fixes are in.
+
+## Along the way
+
+- **Documentation** grows with every milestone, as the brief asks: a build guide, a downloadable ZIP, a user guide and technical documentation.
+- **The portfolio** Beat Sheet page gets updated at milestones 2 and 4, with real screens replacing the mockups. The link to this repo goes on once there's real code, with your go-ahead.
+- **Security checks** on every pull request: no keys in the code, row-level rules on every new table, and a test that a stranger is refused.
