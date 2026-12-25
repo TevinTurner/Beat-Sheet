@@ -37,6 +37,13 @@ th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-top:1p
 th{color:var(--mute);font-weight:600;font-size:14px}
 td:first-child{font-family:"Courier Prime",monospace;font-weight:700;font-size:15.5px;white-space:nowrap}
 .open li{margin:0 0 8px}
+.story{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:0}
+.story li{counter-increment:s;display:grid;grid-template-columns:2.4em minmax(0,15em) minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.story li::before{content:counter(s);font:700 22px/1 "Courier Prime",monospace;color:var(--stampOnDark)}
+.story b{font-family:"Courier Prime",monospace;font-size:17px}
+.q .tech{font-size:13.5px;color:var(--mute);margin:0 0 10px;font-family:"Courier Prime",monospace}
+.eng{padding-top:64px;border-top:1px solid var(--line);margin-top:44px}
+@media(max-width:700px){.story li{grid-template-columns:2em minmax(0,1fr);gap:4px 12px}.story li span{grid-column:2}}
 footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 @media(max-width:640px){table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-top:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
 </style>
@@ -45,10 +52,101 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <div class="wrap">
 <header>
 <p class="kicker">Beat Sheet · architecture, for approval · December 25, 2026</p>
-<h1>Five pieces, one rule: secret keys stay in the worker</h1>
-<p class="lede">The browser does the editing and the previews. A small Next.js server on Vercel checks who you are and starts jobs. Supabase holds the sign-in, the data and the files. A Python worker on Modal does the heavy video work and is the only piece that talks to Claude. Nothing here is built yet; this is the plan the build follows once you approve it.</p>
+<h1>Five crew members, one rule: the keys stay in the lab</h1>
+<p class="lede">Beat Sheet is built from five pieces, and each does one job, like a crew on a film set. The plain version comes first; the detail for engineers is further down. Nothing here is built yet: this is the plan the build follows once you approve it.</p>
 </header>
 
+<figure>
+<p class="hint">Swipe sideways to see the whole crew.</p>
+<div class="sheet">
+<svg viewBox="0 0 1230 470" role="img" aria-label="The crew. The editing desk (your browser) asks the front desk (Vercel) for a cut and sends footage in and out of the vault (Supabase). The front desk passes the job to the lab (the Modal worker), which takes footage from the vault and returns results. The lab sends frames and the script to the script reader (Claude) and gets suggestions back. The keys are kept in the lab and only there.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a32e25"/></marker>
+<marker id="ars" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#a32e25"/></marker>
+</defs>
+<rect x="40" y="90" width="250" height="190" rx="6" fill="#f6f0e2" stroke="currentColor" stroke-width="1.6"/>
+<text x="58" y="124" font-size="19" font-weight="700" text-anchor="start">Editing desk</text>
+<text x="58" y="150" font-size="13.5" font-weight="400" text-anchor="start">Where you cut and watch.</text>
+<text x="58" y="170" font-size="13.5" font-weight="400" text-anchor="start">Shows your edits instantly.</text>
+<text x="58" y="264" font-size="11.5" font-weight="400" text-anchor="start" fill="#5e574b">your browser</text>
+<rect x="460" y="40" width="280" height="150" rx="6" fill="#f6f0e2" stroke="currentColor" stroke-width="1.6"/>
+<text x="478" y="74" font-size="19" font-weight="700" text-anchor="start">Front desk</text>
+<text x="478" y="100" font-size="13.5" font-weight="400" text-anchor="start">Checks it&#x27;s you,</text>
+<text x="478" y="120" font-size="13.5" font-weight="400" text-anchor="start">then passes jobs to the lab.</text>
+<text x="478" y="174" font-size="11.5" font-weight="400" text-anchor="start" fill="#5e574b">Vercel</text>
+<rect x="460" y="280" width="280" height="170" rx="6" fill="#f6f0e2" stroke="currentColor" stroke-width="1.6"/>
+<text x="478" y="314" font-size="19" font-weight="700" text-anchor="start">Vault</text>
+<text x="478" y="340" font-size="13.5" font-weight="400" text-anchor="start">Keeps the footage, scripts</text>
+<text x="478" y="360" font-size="13.5" font-weight="400" text-anchor="start">and every saved cut,</text>
+<text x="478" y="380" font-size="13.5" font-weight="400" text-anchor="start">locked to you.</text>
+<text x="478" y="434" font-size="11.5" font-weight="400" text-anchor="start" fill="#5e574b">Supabase</text>
+<rect x="896" y="24" width="300" height="196" rx="8" fill="none" stroke="#a32e25" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="1046" y="16" font-size="12.5" font-weight="700" text-anchor="middle" fill="#a32e25">the keys are kept here, and only here</text>
+<rect x="910" y="40" width="272" height="166" rx="6" fill="#f6f0e2" stroke="currentColor" stroke-width="1.6"/>
+<text x="928" y="74" font-size="19" font-weight="700" text-anchor="start">Lab</text>
+<text x="928" y="100" font-size="13.5" font-weight="400" text-anchor="start">Finds the shots and beats,</text>
+<text x="928" y="120" font-size="13.5" font-weight="400" text-anchor="start">makes the preview copies</text>
+<text x="928" y="140" font-size="13.5" font-weight="400" text-anchor="start">and the finished files.</text>
+<text x="928" y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="#5e574b">Modal worker</text>
+<rect x="910" y="300" width="272" height="150" rx="6" fill="#f6f0e2" stroke="currentColor" stroke-width="1.6"/>
+<text x="928" y="334" font-size="19" font-weight="700" text-anchor="start">Script reader</text>
+<text x="928" y="360" font-size="13.5" font-weight="400" text-anchor="start">Reads the story, suggests.</text>
+<text x="928" y="380" font-size="13.5" font-weight="400" text-anchor="start">Can&#x27;t change anything.</text>
+<text x="928" y="434" font-size="11.5" font-weight="400" text-anchor="start" fill="#5e574b">Claude</text>
+<polyline points="290,120 456,120" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="373" y="110" font-size="12.5" font-weight="400" text-anchor="middle">you ask for a cut</text>
+<polyline points="290,250 340,250 340,380 456,380" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#as)"/>
+<text x="398" y="356" font-size="12.5" font-weight="400" text-anchor="middle">footage</text>
+<text x="398" y="371" font-size="12.5" font-weight="400" text-anchor="middle">in and out</text>
+<polyline points="740,100 906,100" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="823" y="90" font-size="12.5" font-weight="400" text-anchor="middle">passes the job on</text>
+<polyline points="906,180 823,180 823,330 744,330" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#as)"/>
+<text x="832" y="250" font-size="12.5" font-weight="400" text-anchor="start">takes footage,</text>
+<text x="832" y="265" font-size="12.5" font-weight="400" text-anchor="start">returns results</text>
+<polyline points="1046,220 1046,296" fill="none" stroke="#a32e25" stroke-width="1.5" marker-end="url(#ar)" marker-start="url(#ars)"/>
+<text x="1058" y="256" font-size="12.5" font-weight="400" text-anchor="start">frames + script out,</text>
+<text x="1058" y="271" font-size="12.5" font-weight="400" text-anchor="start">suggestions back</text>
+</svg>
+</div>
+<figcaption><b>The crew.</b> Each piece does one job. The editing desk is what you see. The front desk only checks it's you and passes jobs on. The vault keeps everything, locked to you. The lab does the heavy video work, and it's the only one holding the keys that open everything. The script reader only reads and suggests.</figcaption>
+</figure>
+
+<section>
+<h2>One teaser, in five steps</h2>
+<ol class="story">
+<li><b>You upload</b><span>An episode, the series script and a song go straight into the vault.</span></li>
+<li><b>Homework, in the background</b><span>The lab finds the shots, beats and faces and makes quick preview copies. The script reader reads the story once and leaves notes. You don't wait for any of this.</span></li>
+<li><b>You start a cut</b><span>The script reader offers two or three angles from its notes. You pick one, and the first cut is ready in a minute or two.</span></li>
+<li><b>You edit</b><span>Every change shows instantly on the editing desk, and each one is saved, so you can always undo.</span></li>
+<li><b>You export</b><span>The lab makes the finished files with your watermark, and you download them.</span></li>
+</ol>
+</section>
+
+
+<section>
+<h2>Six decisions to approve</h2>
+<p class="intro">These are new choices about how the pieces connect. Each title says what it means in plain words; the technical reason follows.</p>
+<div class="qs">
+<div class="q"><h3>1. The script reader only ever talks to the lab.</h3><p class="tech">Technically: Claude is called from the worker, not from Vercel.</p><p>The worker already has the frames, and a batch read can take longer than one web request is allowed to run (Vercel's free plan stops a request after 5 minutes). The worker can wait as long as the batch needs.</p><p class="rec"><b>Proposed.</b> It also means the Claude key lives in one place only. No change to the plan or the cost: the research already put all video work on the worker.</p></div>
+<div class="q"><h3>2. The long reading happens once, when you upload, so you don't wait for it later.</h3><p class="tech">Technically: read each episode once, on upload; keep cut-time calls short.</p><p>The heavy read (frames plus the series script, about 28¢ an episode) goes through the batch API at half price as soon as an episode is uploaded. The calls made while you wait (angles, the first cut, notes, another take) use the normal API, a few cents each, so the Working screen takes a minute or two instead of however long a batch takes.</p><p class="rec"><b>Proposed.</b> Adds roughly a dollar a month over all-batch, inside the $10 AI cap. If you cut before the batch read is back, the app reads the episode on the spot at normal price and says so.</p></div>
+<div class="q"><h3>3. Your footage goes straight into the vault, never through the front desk.</h3><p class="tech">Technically: files go straight from your browser to storage.</p><p>Uploads use resumable, chunked transfers directly into Supabase Storage, through links Vercel signs with a path it chooses. Episodes never pass through Vercel, which can't carry big files.</p><p class="rec"><b>Proposed.</b> A dropped connection picks up where it left off.</p></div>
+<div class="q"><h3>4. What you preview is exactly what you'll export.</h3><p class="tech">Technically: one cut file drives both the preview and the final render.</p><p>A cut is a small description (which shot, from where to where, speed, sound switch, text, doodles, watermark). The browser plays it from low-res copies with the song; the worker renders the same description at full quality with ffmpeg.</p><p class="rec"><b>Proposed.</b> Edits feel instant, and what you preview is what you export. Every change saves a new version, which is how Undo and Back to the first cut work.</p></div>
+<div class="q"><h3>5. The front desk holds no master key, so a mistake there can't open anything.</h3><p class="tech">Technically: Vercel holds no key that bypasses security.</p><p>Vercel uses only the public Supabase key plus your signed-in session, so the row-level rules decide what it can touch. To start a job it calls the worker with a shared secret, and the worker checks the job belongs to you before doing anything.</p><p class="rec"><b>Proposed.</b> A bug in the web app can't reach another account's data, because there is none it can read.</p></div>
+<div class="q"><h3>6. The Working screen updates by itself; you can leave and come back.</h3><p class="tech">Technically: progress arrives live, not by refreshing.</p><p>The worker updates a job row as it goes ("Finding shots", "Reading the script"…). The browser listens to that row through Supabase Realtime, under the same row-level rules.</p><p class="rec"><b>Proposed.</b> The Working screen ticks along by itself, and you can leave it and come back.</p></div>
+</div>
+</section>
+
+<section>
+<h2>What it costs</h2>
+<p class="intro">Unchanged from the research: about $0 a month while building on free plans, then about $28 to $31 once real episodes go in (Supabase Pro $25, Claude about $3 to $6, Modal inside its $30 monthly credit, Vercel free), under the $40 cap.</p>
+</section>
+
+<section class="eng">
+<h2>For engineers: the detail</h2>
+<p class="intro">The same five pieces under their real names, with what crosses each connection, then every step of one teaser.</p>
+</section>
 <figure>
 <p class="hint">Swipe sideways to see the whole map.</p>
 <div class="sheet">
@@ -127,7 +225,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <text x="1058" y="404" font-size="12" font-weight="400" text-anchor="start">JSON out, checked</text>
 </svg>
 </div>
-<figcaption><b>The system map.</b> Arrows are labelled with what crosses them. The dashed red line marks the only place the secret keys exist: the Supabase service key (which bypasses the row-level rules) and the Claude key. The browser and Vercel only ever use the signed-in session, so the row-level rules apply to everything they do.</figcaption>
+<figcaption><b>The system map.</b> In plain words: the crew picture, with real names.  Arrows are labelled with what crosses them. The dashed red line marks the only place the secret keys exist: the Supabase service key (which bypasses the row-level rules) and the Claude key. The browser and Vercel only ever use the signed-in session, so the row-level rules apply to everything they do.</figcaption>
 </figure>
 
 <figure>
@@ -217,25 +315,12 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 <text x="360.0" y="1029" font-size="12" font-weight="400" text-anchor="middle">24  short-lived download links</text>
 </svg>
 </div>
-<figcaption><b>One teaser, start to finish.</b> Red arrows are the calls to Claude; dashed arrows are replies. The slow, expensive reading happens once, in the background, when an episode is uploaded, so making a cut later only needs two short calls. Editing never waits on a server.</figcaption>
+<figcaption><b>One teaser, start to finish.</b> In plain words: the five steps above, in full detail.  Red arrows are the calls to Claude; dashed arrows are replies. The slow, expensive reading happens once, in the background, when an episode is uploaded, so making a cut later only needs two short calls. Editing never waits on a server.</figcaption>
 </figure>
 
 <section>
-<h2>Six decisions to approve</h2>
-<p class="intro">These come from the approved plan and the research, but they're new choices about how the pieces connect. Each says what it means for you.</p>
-<div class="qs">
-<div class="q"><h3>1. Claude is called from the worker, not from Vercel</h3><p>The worker already has the frames, and a batch read can take longer than one web request is allowed to run (Vercel's free plan stops a request after 5 minutes). The worker can wait as long as the batch needs.</p><p class="rec"><b>Proposed.</b> It also means the Claude key lives in one place only. No change to the plan or the cost: the research already put all video work on the worker.</p></div>
-<div class="q"><h3>2. Read each episode once, on upload; keep cut-time calls short</h3><p>The heavy read (frames plus the series script, about 28¢ an episode) goes through the batch API at half price as soon as an episode is uploaded. The calls made while you wait (angles, the first cut, notes, another take) use the normal API, a few cents each, so the Working screen takes a minute or two instead of however long a batch takes.</p><p class="rec"><b>Proposed.</b> Adds roughly a dollar a month over all-batch, inside the $10 AI cap. If you cut before the batch read is back, the app reads the episode on the spot at normal price and says so.</p></div>
-<div class="q"><h3>3. Files go straight from your browser to storage</h3><p>Uploads use resumable, chunked transfers directly into Supabase Storage, through links Vercel signs with a path it chooses. Episodes never pass through Vercel, which can't carry big files.</p><p class="rec"><b>Proposed.</b> A dropped connection picks up where it left off.</p></div>
-<div class="q"><h3>4. One cut file drives both the preview and the final render</h3><p>A cut is a small description (which shot, from where to where, speed, sound switch, text, doodles, watermark). The browser plays it from low-res copies with the song; the worker renders the same description at full quality with ffmpeg.</p><p class="rec"><b>Proposed.</b> Edits feel instant, and what you preview is what you export. Every change saves a new version, which is how Undo and Back to the first cut work.</p></div>
-<div class="q"><h3>5. Vercel holds no key that bypasses security</h3><p>Vercel uses only the public Supabase key plus your signed-in session, so the row-level rules decide what it can touch. To start a job it calls the worker with a shared secret, and the worker checks the job belongs to you before doing anything.</p><p class="rec"><b>Proposed.</b> A bug in the web app can't reach another account's data, because there is none it can read.</p></div>
-<div class="q"><h3>6. Progress arrives live, not by refreshing</h3><p>The worker updates a job row as it goes ("Finding shots", "Reading the script"…). The browser listens to that row through Supabase Realtime, under the same row-level rules.</p><p class="rec"><b>Proposed.</b> The Working screen ticks along by itself, and you can leave it and come back.</p></div>
-</div>
-</section>
-
-<section>
 <h2>The data, table by table</h2>
-<p class="intro">Every table has an owner column and a row-level rule: only the signed-in owner can read or write a row. Files sit in private storage under a folder named for the owner.</p>
+<p class="intro">In plain words: what the vault keeps, drawer by drawer. Every table has an owner column and a row-level rule: only the signed-in owner can read or write a row. Files sit in private storage under a folder named for the owner.</p>
 <table class="stack">
 <thead><tr><th>Table</th><th>Holds</th></tr></thead>
 <tbody>
@@ -254,6 +339,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 
 <section>
 <h2>Where each risk is stopped</h2>
+<p class="intro">In plain words: what could go wrong, and what stops it.</p>
 <table class="stack">
 <thead><tr><th>Risk</th><th>Stopped by</th></tr></thead>
 <tbody>
@@ -268,10 +354,6 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
 </table>
 </section>
 
-<section>
-<h2>What it costs</h2>
-<p class="intro">Unchanged from the research: about $0 a month while building on free plans, then about $28 to $31 once real episodes go in (Supabase Pro $25, Claude about $3 to $6, Modal inside its $30 monthly credit, Vercel free), under the $40 cap.</p>
-</section>
 
 <section>
 <h2>Still to settle during the build</h2>
