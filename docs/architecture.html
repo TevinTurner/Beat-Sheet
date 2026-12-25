@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beat Sheet architecture</title>
+<meta name="claude:search" content="The architecture for Beat Sheet, a private web app that cuts teasers, trailers, promos, fan montages and collages from finished episodes. A system map and the life of one teaser across the browser, Vercel, Supabase, a Modal worker and Claude, with the decisions to approve, the data tables, security controls and costs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16140f;--band:#1f1c16;--ink:#ece4d2;--mute:#a59d8c;--paper:#ece4d2;--type:#1d1b17;--stamp:#a32e25;--stampOnDark:#ff6a4a;--line:#3a352b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:36px 0 18px}
+.kicker{color:var(--mute);font-size:14px;margin:0 0 8px}
+h1{font:700 clamp(32px,5vw,50px)/1.05 "Courier Prime",monospace;margin:0 0 14px;max-width:24ch}
+.lede{max-width:68ch;margin:0}
+figure{margin:22px 0 0;background:var(--paper);color:var(--type);border-radius:3px;padding:18px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.sheet{overflow-x:auto}
+.sheet svg{display:block;width:100%;min-width:900px;height:auto;font-family:"Courier Prime",monospace}
+.hint{display:none;margin:0 0 8px;font-size:13px;color:#4a443a}@media(max-width:900px){.hint{display:block}}
+figcaption{font-size:14px;line-height:1.5;color:#4a443a;margin-top:10px;max-width:92ch}
+figcaption b{color:var(--stamp)}
+section{padding:44px 0 8px}
+h2{font:700 clamp(24px,3vw,32px)/1.1 "Courier Prime",monospace;margin:0 0 16px}
+.intro{max-width:70ch;margin:0 0 18px;color:var(--ink)}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
+.q{background:var(--band);border-radius:3px;padding:20px}
+.q h3{font:700 18px/1.25 "Courier Prime",monospace;margin:0 0 8px}
+.q p{margin:0 0 10px}
+.q .rec{margin:0}
+.q .rec b{color:var(--stampOnDark)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:14px}
+td:first-child{font-family:"Courier Prime",monospace;font-weight:700;font-size:15.5px;white-space:nowrap}
+.open li{margin:0 0 8px}
+footer{padding:40px 0 60px;color:var(--mute);font-size:14px}
+@media(max-width:640px){table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-top:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<p class="kicker">Beat Sheet · architecture, for approval · December 25, 2026</p>
+<h1>Five pieces, one rule: secret keys stay in the worker</h1>
+<p class="lede">The browser does the editing and the previews. A small Next.js server on Vercel checks who you are and starts jobs. Supabase holds the sign-in, the data and the files. A Python worker on Modal does the heavy video work and is the only piece that talks to Claude. Nothing here is built yet; this is the plan the build follows once you approve it.</p>
+</header>
+
+<figure>
+<p class="hint">Swipe sideways to see the whole map.</p>
+<div class="sheet">
+<svg viewBox="0 0 1230 600" role="img" aria-label="System map. The browser talks to Vercel to sign in and start jobs, and to Supabase for its own rows, live progress and files through signed links. Vercel checks the session with Supabase and starts jobs on the Modal worker with a shared secret. The Modal worker reads files from and writes results to Supabase, and sends frames and script to Claude, getting checked JSON back. The secret keys live only in the worker.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a32e25"/></marker>
+<marker id="ars" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#a32e25"/></marker>
+</defs>
+<rect x="40" y="80" width="230" height="250" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="54" y="104" font-size="13" font-weight="700" text-anchor="start">YOUR BROWSER</text>
+<line x1="54" y1="114" x2="256" y2="114" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<text x="54" y="134" font-size="12.5" font-weight="400" text-anchor="start">Beat Sheet (Next.js)</text>
+<text x="54" y="153" font-size="12.5" font-weight="400" text-anchor="start">edits the cut file</text>
+<text x="54" y="172" font-size="12.5" font-weight="400" text-anchor="start">previews from low-res</text>
+<text x="54" y="191" font-size="12.5" font-weight="400" text-anchor="start">copies and the song</text>
+<text x="54" y="218" font-size="12.5" font-weight="700" text-anchor="start" fill="#a32e25">no secret keys</text>
+<rect x="450" y="60" width="300" height="150" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="464" y="84" font-size="13" font-weight="700" text-anchor="start">VERCEL · NEXT.JS SERVER</text>
+<line x1="464" y1="94" x2="736" y2="94" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<text x="464" y="114" font-size="12.5" font-weight="400" text-anchor="start">serves the app</text>
+<text x="464" y="133" font-size="12.5" font-weight="400" text-anchor="start">checks sign-in + allowlist</text>
+<text x="464" y="152" font-size="12.5" font-weight="400" text-anchor="start">signs upload links</text>
+<text x="464" y="171" font-size="12.5" font-weight="400" text-anchor="start">starts jobs</text>
+<rect x="450" y="300" width="300" height="280" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="464" y="324" font-size="13" font-weight="700" text-anchor="start">SUPABASE</text>
+<line x1="464" y1="334" x2="736" y2="334" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<text x="464" y="354" font-size="12.5" font-weight="700" text-anchor="start">Auth</text>
+<text x="464" y="373" font-size="12.5" font-weight="400" text-anchor="start">Google only, sign-ups off</text>
+<text x="464" y="392" font-size="12.5" font-weight="700" text-anchor="start">Postgres</text>
+<text x="464" y="411" font-size="12.5" font-weight="400" text-anchor="start">row-level rules on every table</text>
+<text x="464" y="430" font-size="12.5" font-weight="700" text-anchor="start">Storage</text>
+<text x="464" y="449" font-size="12.5" font-weight="400" text-anchor="start">private: originals, proxies,</text>
+<text x="464" y="468" font-size="12.5" font-weight="400" text-anchor="start">renders, watermarks</text>
+<text x="464" y="487" font-size="12.5" font-weight="700" text-anchor="start">Realtime</text>
+<text x="464" y="506" font-size="12.5" font-weight="400" text-anchor="start">job progress to the browser</text>
+<rect x="882" y="44" width="328" height="322" rx="6" fill="none" stroke="#a32e25" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="896" y="34" font-size="12.5" font-weight="700" text-anchor="start" fill="#a32e25">secret keys live only here</text>
+<rect x="896" y="60" width="300" height="292" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="910" y="84" font-size="13" font-weight="700" text-anchor="start">MODAL WORKER · PYTHON + FFMPEG</text>
+<line x1="910" y1="94" x2="1182" y2="94" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<text x="910" y="114" font-size="12.5" font-weight="400" text-anchor="start">shots · PySceneDetect</text>
+<text x="910" y="133" font-size="12.5" font-weight="400" text-anchor="start">beats · Beat This!</text>
+<text x="910" y="152" font-size="12.5" font-weight="400" text-anchor="start">faces · YuNet</text>
+<text x="910" y="171" font-size="12.5" font-weight="400" text-anchor="start">proxies and frames</text>
+<text x="910" y="190" font-size="12.5" font-weight="400" text-anchor="start">AI calls, checked against the cap</text>
+<text x="910" y="209" font-size="12.5" font-weight="400" text-anchor="start">render: text, doodles, speed</text>
+<text x="910" y="228" font-size="12.5" font-weight="400" text-anchor="start">watermark + hidden mark</text>
+<text x="910" y="255" font-size="12.5" font-weight="700" text-anchor="start" fill="#a32e25">Supabase service key, Claude key</text>
+<rect x="896" y="440" width="300" height="140" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="910" y="464" font-size="13" font-weight="700" text-anchor="start">CLAUDE · ANTHROPIC API</text>
+<line x1="910" y1="474" x2="1182" y2="474" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<text x="910" y="494" font-size="12.5" font-weight="400" text-anchor="start">batch: each episode read once</text>
+<text x="910" y="513" font-size="12.5" font-weight="400" text-anchor="start">standard: angles, notes, takes</text>
+<text x="910" y="532" font-size="12.5" font-weight="400" text-anchor="start">no tools · returns JSON only</text>
+<polyline points="270,120 446,120" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="358" y="110" font-size="12" font-weight="400" text-anchor="middle">sign in · start a job</text>
+<polyline points="270,240 330,240 330,370 446,370" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#as)"/>
+<text x="388" y="346" font-size="12" font-weight="400" text-anchor="middle">files, via</text>
+<text x="388" y="360" font-size="12" font-weight="400" text-anchor="middle">signed links</text>
+<polyline points="270,300 300,300 300,480 446,480" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#as)"/>
+<text x="373" y="456" font-size="12" font-weight="400" text-anchor="middle">its own rows</text>
+<text x="373" y="470" font-size="12" font-weight="400" text-anchor="middle">+ live progress</text>
+<polyline points="750,110 892,110" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="816" y="86" font-size="12" font-weight="400" text-anchor="middle">start a job</text>
+<text x="816" y="100" font-size="12" font-weight="400" text-anchor="middle">shared secret</text>
+<polyline points="600,210 600,296" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="612" y="250" font-size="12" font-weight="400" text-anchor="start">session check</text>
+<text x="612" y="264" font-size="12" font-weight="400" text-anchor="start">job row</text>
+<polyline points="892,330 754,330" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#as)"/>
+<text x="816" y="348" font-size="12" font-weight="400" text-anchor="middle">reads files,</text>
+<text x="816" y="362" font-size="12" font-weight="400" text-anchor="middle">writes results</text>
+<polyline points="1046,352 1046,436" fill="none" stroke="#a32e25" stroke-width="1.5" marker-end="url(#ar)" marker-start="url(#ars)"/>
+<text x="1058" y="390" font-size="12" font-weight="400" text-anchor="start">frames + script in</text>
+<text x="1058" y="404" font-size="12" font-weight="400" text-anchor="start">JSON out, checked</text>
+</svg>
+</div>
+<figcaption><b>The system map.</b> Arrows are labelled with what crosses them. The dashed red line marks the only place the secret keys exist: the Supabase service key (which bypasses the row-level rules) and the Claude key. The browser and Vercel only ever use the signed-in session, so the row-level rules apply to everything they do.</figcaption>
+</figure>
+
+<figure>
+<p class="hint">Swipe sideways to see the whole sequence.</p>
+<div class="sheet">
+<svg viewBox="0 0 1230 1076" role="img" aria-label="The life of one teaser in 24 steps across five lanes: browser, Vercel, Supabase, the Modal worker and Claude. On upload, files go straight to storage, the worker finds shots, beats and faces, makes low-res copies, and Claude reads the episode and series script once through the batch API. When a cut starts, the worker asks Claude for angles, then for the first cut, checks every reference and saves version 1. While editing there is no server work: changes edit the cut file and preview plays the low-res copies. On export the worker renders three files and the browser gets short-lived download links.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a32e25"/></marker>
+<marker id="ars" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#a32e25"/></marker>
+</defs>
+<rect x="40" y="20" width="140" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="110" y="42" font-size="13" font-weight="700" text-anchor="middle">Browser</text>
+<line x1="110" y1="54" x2="110" y2="1066" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+<rect x="290" y="20" width="140" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="360" y="42" font-size="13" font-weight="700" text-anchor="middle">Vercel</text>
+<line x1="360" y1="54" x2="360" y2="1066" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+<rect x="540" y="20" width="140" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="610" y="42" font-size="13" font-weight="700" text-anchor="middle">Supabase</text>
+<line x1="610" y1="54" x2="610" y2="1066" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+<rect x="790" y="20" width="140" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="860" y="42" font-size="13" font-weight="700" text-anchor="middle">Modal worker</text>
+<line x1="860" y1="54" x2="860" y2="1066" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+<rect x="1040" y="20" width="140" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="1110" y="42" font-size="13" font-weight="700" text-anchor="middle">Claude</text>
+<line x1="1110" y1="54" x2="1110" y2="1066" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+<line x1="20" y1="78" x2="1210" y2="78" stroke="#a32e25" stroke-width="1"/>
+<rect x="20" y="78" width="425.7" height="22" fill="#ece4d2"/>
+<text x="26" y="94" font-size="13" font-weight="700" fill="#a32e25">When you upload<tspan font-weight="400" fill="#4a443a">  runs in the background, once per file</tspan></text>
+<line x1="110" y1="122" x2="606" y2="122" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="360.0" y="115" font-size="12" font-weight="400" text-anchor="middle">1  episode, script, song: uploaded straight to storage</text>
+<line x1="110" y1="156" x2="356" y2="156" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="235.0" y="149" font-size="12" font-weight="400" text-anchor="middle">2  files are in</text>
+<line x1="360" y1="190" x2="856" y2="190" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="610.0" y="183" font-size="12" font-weight="400" text-anchor="middle">3  analyse</text>
+<line x1="860" y1="224" x2="614" y2="224" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="735.0" y="217" font-size="12" font-weight="400" text-anchor="middle">4  download the originals</text>
+<path d="M860,250 h34 v18 h-30" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="904" y="263" font-size="12" font-weight="400" text-anchor="start">5  shots, beats, faces, low-res proxies</text>
+<line x1="860" y1="292" x2="1106" y2="292" stroke="#a32e25" stroke-width="1.4" marker-end="url(#ar)"/>
+<text x="985.0" y="285" font-size="12" font-weight="400" text-anchor="middle">6  batch: episode + script</text>
+<line x1="1110" y1="326" x2="864" y2="326" stroke="#a32e25" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+<text x="985.0" y="319" font-size="12" font-weight="400" text-anchor="middle">7  notes (minutes later)</text>
+<line x1="860" y1="360" x2="614" y2="360" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="735.0" y="353" font-size="12" font-weight="400" text-anchor="middle">8  notes saved; job done</text>
+<line x1="20" y1="394" x2="1210" y2="394" stroke="#a32e25" stroke-width="1"/>
+<rect x="20" y="394" width="302.29999999999995" height="22" fill="#ece4d2"/>
+<text x="26" y="410" font-size="13" font-weight="700" fill="#a32e25">When you make a cut<tspan font-weight="400" fill="#4a443a">  a minute or two</tspan></text>
+<line x1="110" y1="438" x2="356" y2="438" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="235.0" y="431" font-size="12" font-weight="400" text-anchor="middle">9  start: teaser, Ep. 1</text>
+<line x1="360" y1="472" x2="856" y2="472" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="610.0" y="465" font-size="12" font-weight="400" text-anchor="middle">10  cut</text>
+<line x1="860" y1="506" x2="1106" y2="506" stroke="#a32e25" stroke-width="1.4" marker-end="url(#ar)"/>
+<text x="985.0" y="499" font-size="12" font-weight="400" text-anchor="middle">11  angles from the notes</text>
+<line x1="1110" y1="540" x2="864" y2="540" stroke="#a32e25" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+<text x="985.0" y="533" font-size="12" font-weight="400" text-anchor="middle">12  three angles</text>
+<line x1="860" y1="574" x2="614" y2="574" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="735.0" y="567" font-size="12" font-weight="400" text-anchor="middle">13  angles → job row (live)</text>
+<line x1="110" y1="608" x2="356" y2="608" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="235.0" y="601" font-size="12" font-weight="400" text-anchor="middle">14  you pick an angle</text>
+<line x1="360" y1="642" x2="856" y2="642" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="610.0" y="635" font-size="12" font-weight="400" text-anchor="middle">15  carry on with it</text>
+<line x1="860" y1="676" x2="1106" y2="676" stroke="#a32e25" stroke-width="1.4" marker-end="url(#ar)"/>
+<text x="985.0" y="669" font-size="12" font-weight="400" text-anchor="middle">16  first cut on the beats</text>
+<line x1="1110" y1="710" x2="864" y2="710" stroke="#a32e25" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+<text x="985.0" y="703" font-size="12" font-weight="400" text-anchor="middle">17  shot picks</text>
+<line x1="860" y1="744" x2="614" y2="744" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="735.0" y="737" font-size="12" font-weight="400" text-anchor="middle">18  checked; cut v1 saved</text>
+<line x1="20" y1="778" x2="1210" y2="778" stroke="#a32e25" stroke-width="1"/>
+<rect x="20" y="778" width="254.2" height="22" fill="#ece4d2"/>
+<text x="26" y="794" font-size="13" font-weight="700" fill="#a32e25">While you edit<tspan font-weight="400" fill="#4a443a">  no server work</tspan></text>
+<path d="M110,814 h34 v18 h-30" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="154" y="827" font-size="12" font-weight="400" text-anchor="start">19  each change edits the cut file; preview plays the proxies</text>
+<line x1="110" y1="856" x2="606" y2="856" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="360.0" y="849" font-size="12" font-weight="400" text-anchor="middle">20  each change saved as a new version (undo)</text>
+<line x1="20" y1="890" x2="1210" y2="890" stroke="#a32e25" stroke-width="1"/>
+<rect x="20" y="890" width="262.4" height="22" fill="#ece4d2"/>
+<text x="26" y="906" font-size="13" font-weight="700" fill="#a32e25">When you export<tspan font-weight="400" fill="#4a443a">  a minute or so</tspan></text>
+<line x1="110" y1="934" x2="356" y2="934" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="235.0" y="927" font-size="12" font-weight="400" text-anchor="middle">21  export for TikTok</text>
+<line x1="360" y1="968" x2="856" y2="968" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="610.0" y="961" font-size="12" font-weight="400" text-anchor="middle">22  render</text>
+<line x1="860" y1="1002" x2="614" y2="1002" stroke="currentColor" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="735.0" y="995" font-size="12" font-weight="400" text-anchor="middle">23  3 files saved</text>
+<line x1="610" y1="1036" x2="114" y2="1036" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="360.0" y="1029" font-size="12" font-weight="400" text-anchor="middle">24  short-lived download links</text>
+</svg>
+</div>
+<figcaption><b>One teaser, start to finish.</b> Red arrows are the calls to Claude; dashed arrows are replies. The slow, expensive reading happens once, in the background, when an episode is uploaded, so making a cut later only needs two short calls. Editing never waits on a server.</figcaption>
+</figure>
+
+<section>
+<h2>Six decisions to approve</h2>
+<p class="intro">These come from the approved plan and the research, but they're new choices about how the pieces connect. Each says what it means for you.</p>
+<div class="qs">
+<div class="q"><h3>1. Claude is called from the worker, not from Vercel</h3><p>Vercel's free plan cuts a request off after about a minute, and reading an episode takes longer. The worker already has the frames and can wait.</p><p class="rec"><b>Proposed.</b> It also means the Claude key lives in one place only.</p></div>
+<div class="q"><h3>2. Read each episode once, on upload; keep cut-time calls short</h3><p>The heavy read (frames plus the series script, about 28¢ an episode) goes through the batch API at half price as soon as an episode is uploaded. The calls made while you wait (angles, the first cut, notes, another take) use the normal API, a few cents each, so the Working screen takes a minute or two instead of however long a batch takes.</p><p class="rec"><b>Proposed.</b> Adds roughly a dollar a month over all-batch, inside the $10 AI cap. If you cut before the batch read is back, the app reads the episode on the spot at normal price and says so.</p></div>
+<div class="q"><h3>3. Files go straight from your browser to storage</h3><p>Uploads use resumable, chunked transfers directly into Supabase Storage, through links Vercel signs with a path it chooses. Episodes never pass through Vercel, which can't carry big files.</p><p class="rec"><b>Proposed.</b> A dropped connection picks up where it left off.</p></div>
+<div class="q"><h3>4. One cut file drives both the preview and the final render</h3><p>A cut is a small description (which shot, from where to where, speed, sound switch, text, doodles, watermark). The browser plays it from low-res copies with the song; the worker renders the same description at full quality with ffmpeg.</p><p class="rec"><b>Proposed.</b> Edits feel instant, and what you preview is what you export. Every change saves a new version, which is how Undo and Back to the first cut work.</p></div>
+<div class="q"><h3>5. Vercel holds no key that bypasses security</h3><p>Vercel uses only the public Supabase key plus your signed-in session, so the row-level rules decide what it can touch. To start a job it calls the worker with a shared secret, and the worker checks the job belongs to you before doing anything.</p><p class="rec"><b>Proposed.</b> A bug in the web app can't reach another account's data, because there is none it can read.</p></div>
+<div class="q"><h3>6. Progress arrives live, not by refreshing</h3><p>The worker updates a job row as it goes ("Finding shots", "Reading the script"…). The browser listens to that row through Supabase Realtime, under the same row-level rules.</p><p class="rec"><b>Proposed.</b> The Working screen ticks along by itself, and you can leave it and come back.</p></div>
+</div>
+</section>
+
+<section>
+<h2>The data, table by table</h2>
+<p class="intro">Every table has an owner column and a row-level rule: only the signed-in owner can read or write a row. Files sit in private storage under a folder named for the owner.</p>
+<table class="stack">
+<thead><tr><th>Table</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td>series, seasons, episodes</td><td>The structure the library is filed by, plus your own folders.</td></tr>
+<tr><td>files</td><td>Every upload: episode, script, song, still. Its storage path, real type, size and length.</td></tr>
+<tr><td>scripts, scenes, lines</td><td>The script split by plain code into episodes, scenes and lines. Nothing in it is ever run or treated as an instruction.</td></tr>
+<tr><td>story_notes</td><td>What Claude read, once per series: beats, the "don't show" list, strong lines, arcs.</td></tr>
+<tr><td>shots, beats, faces</td><td>What the worker found: each shot's start and end, the song's beats and downbeats, face boxes.</td></tr>
+<tr><td>cuts, cut_versions</td><td>Each cut's settings and its cut file, one row per change (Undo, Back to the first cut).</td></tr>
+<tr><td>jobs</td><td>Every piece of work the worker does, its stage and progress, and any error in plain words.</td></tr>
+<tr><td>watermarks, settings</td><td>Saved watermarks and their placement, series fonts, the AI cap.</td></tr>
+<tr><td>ai_usage</td><td>Tokens and cost of every Claude call, written as it happens. The worker checks it against the cap before each call.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>Where each risk is stopped</h2>
+<table class="stack">
+<thead><tr><th>Risk</th><th>Stopped by</th></tr></thead>
+<tbody>
+<tr><td>A stranger signs in</td><td>Sign-ups off in Supabase, then an allowlist of one address, then row-level rules. Any one is enough.</td></tr>
+<tr><td>A file link leaks</td><td>Private buckets, links that expire in minutes, paths chosen by the server.</td></tr>
+<tr><td>A huge or fake upload</td><td>Real type and size checked, rate limits on uploads and job starts.</td></tr>
+<tr><td>Words in a frame or the script try to steer the AI</td><td>Claude has no tools and can only return a fixed JSON shape; frames and script are labelled as material; every shot, time and line it names must match what the app found, or it's dropped. Nothing it returns is run as code, a query or a path.</td></tr>
+<tr><td>Costs run away</td><td>The app's monthly AI cap (from $10), a limit in Anthropic's console behind it, and Modal's spend limit of about $5.</td></tr>
+<tr><td>A key leaks</td><td>Keys exist only as worker secrets and Vercel environment settings, never in the repo or the page.</td></tr>
+<tr><td>Unreleased footage leaves the studio</td><td>Only downscaled frames go to Claude, kept 30 days under Anthropic's standard retention, then deleted. Full episodes never leave Supabase and the worker.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>What it costs</h2>
+<p class="intro">Unchanged from the research: about $0 a month while building on free plans, then about $28 to $31 once real episodes go in (Supabase Pro $25, Claude about $3 to $6, Modal inside its $30 monthly credit, Vercel free), under the $40 cap.</p>
+</section>
+
+<section>
+<h2>Still to settle during the build</h2>
+<ul class="open">
+<li><b>The hidden mark.</b> Planned: an invisible mark in the image (a frequency-domain method such as the open-source invisible-watermark library), plus a file ID kept in the data. It has to survive TikTok's and Instagram's re-compression; that gets tested on real uploads before it's promised.</li>
+<li><b>Safe areas</b> checked against each app's own overlay.</li>
+<li><b>Opus 5.6 or Sonnet 5.6</b> on one real episode, if cost ever matters. Your call.</li>
+<li><b>Supabase Free pausing</b> after a quiet week during the build: fine to let it pause and wake it.</li>
+<li><b>The beginner test</b> was skipped by your choice on December 25, 2026. It can run on the real app once the first screens work.</li>
+</ul>
+</section>
+
+<footer>Next, once this is approved: the build order, then the build on branches with pull requests.</footer>
+</div>
+</body>
+</html>
