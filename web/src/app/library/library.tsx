@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   KIND_LABEL,
   KINDS,
@@ -79,6 +79,7 @@ export function Library({
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [naming, setNaming] = useState<"series" | "folder" | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const seriesTitle = (id: string | null) => data.series.find((x) => x.id === id)?.title;
@@ -173,28 +174,18 @@ export function Library({
     void runAll(newJobs);
   }
 
-  async function newSeries() {
-    const title = window.prompt("Name of the series")?.trim();
-    if (!title) return;
-    try {
-      const made = await postJson<Series>("/api/series", { title });
-      setView({ type: "series", id: made.id });
-      router.refresh();
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't create the series.");
-    }
+  async function createSeries(title: string) {
+    const made = await postJson<Series>("/api/series", { title });
+    setNaming(null);
+    setView({ type: "series", id: made.id });
+    router.refresh();
   }
 
-  async function newFolder() {
-    const name = window.prompt("Name of the folder")?.trim();
-    if (!name) return;
-    try {
-      const made = await postJson<Folder>("/api/folders", { name });
-      setView({ type: "folder", id: made.id });
-      router.refresh();
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't create the folder.");
-    }
+  async function createFolder(name: string) {
+    const made = await postJson<Folder>("/api/folders", { name });
+    setNaming(null);
+    setView({ type: "folder", id: made.id });
+    router.refresh();
   }
 
   async function moveFile(id: string, folderId: string) {
@@ -244,7 +235,7 @@ export function Library({
 
         <div className={s.group}>
           <span className={s.groupLabel}>Series</span>
-          <button className={s.add} onClick={newSeries} aria-label="New series">
+          <button className={s.add} onClick={() => setNaming("series")} aria-label="New series">
             + New
           </button>
         </div>
@@ -261,7 +252,7 @@ export function Library({
 
         <div className={s.group}>
           <span className={s.groupLabel}>Folders</span>
-          <button className={s.add} onClick={newFolder} aria-label="New folder">
+          <button className={s.add} onClick={() => setNaming("folder")} aria-label="New folder">
             + New
           </button>
         </div>
@@ -396,6 +387,33 @@ export function Library({
 
         {dragging && <div className={s.dropHint}>Drop to add to the library</div>}
       </main>
+
+      {naming === "series" && (
+        <NameDialog
+          title="New series"
+          label="Series name"
+          placeholder="Production No. 001"
+          hint="Seasons and episodes are added as you upload."
+          maxLength={120}
+          taken={data.series.map((x) => x.title)}
+          action="Create series"
+          onCancel={() => setNaming(null)}
+          onSave={createSeries}
+        />
+      )}
+      {naming === "folder" && (
+        <NameDialog
+          title="New folder"
+          label="Folder name"
+          placeholder="Press stills"
+          hint="Folders hold anything you like, alongside the series it belongs to."
+          maxLength={80}
+          taken={data.folders.map((x) => x.name)}
+          action="Create folder"
+          onCancel={() => setNaming(null)}
+          onSave={createFolder}
+        />
+      )}
 
       {pending && (
         <Filing
@@ -687,6 +705,105 @@ function Filing({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function NameDialog({
+  title,
+  label,
+  placeholder,
+  hint,
+  maxLength,
+  taken,
+  action,
+  onCancel,
+  onSave,
+}: {
+  title: string;
+  label: string;
+  placeholder: string;
+  hint: string;
+  maxLength: number;
+  taken: string[];
+  action: string;
+  onCancel: () => void;
+  onSave: (name: string) => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const trimmed = name.trim();
+  const duplicate = taken.some((t) => t.trim().toLowerCase() === trimmed.toLowerCase());
+
+  useEffect(() => {
+    input.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!trimmed || duplicate || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(trimmed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className={s.scrim}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="name-dialog-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <form className={`${s.sheet} ${s.small}`} onSubmit={submit}>
+        <h2 id="name-dialog-title" className={s.h2}>
+          {title}
+        </h2>
+        <label className={s.field}>
+          <span>{label}</span>
+          <input
+            ref={input}
+            className={s.input}
+            value={name}
+            maxLength={maxLength}
+            placeholder={placeholder}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={duplicate || undefined}
+            aria-describedby="name-dialog-hint"
+          />
+        </label>
+        <p id="name-dialog-hint" className={duplicate ? s.bad : s.muted}>
+          {duplicate ? "You already have one with this name." : hint}
+        </p>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={s.actions}>
+          <button type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className={s.primary} disabled={!trimmed || duplicate || busy}>
+            {busy ? "Creating…" : action}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

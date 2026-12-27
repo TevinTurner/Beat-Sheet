@@ -69,6 +69,7 @@
 
 .primary, .ghost {
   padding: 9px 16px;
+  white-space: nowrap;
   border-radius: 6px;
   font: inherit;
   font-weight: 700;
@@ -135,6 +136,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+.small { width: min(440px, 100%); }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
 .field, .fieldSmall { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .field { flex: 1 1 200px; }
@@ -150,6 +152,8 @@
   .nav, .navOn { width: auto; }
   .group { width: 100%; margin: 8px 4px 0; }
   .main { padding: 18px 14px 48px; }
+  .top { gap: 10px; padding: 10px 14px; }
+  .mark { width: 120px; }
   .file { grid-template-columns: 64px minmax(0, 1fr) auto; }
   .file > :nth-child(3), .file > :nth-child(5) { display: none; }
   .job { grid-template-columns: minmax(0, 1fr) 90px auto; }
