@@ -38,6 +38,8 @@ Sizes are relative (S, M, L), not promises of dates.
 
 ## 1. Sign-in and the vault
 
+**Built December 27, 2026** (pull request #12): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes and folders, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database. Still to confirm: a real sign-in and upload by you on the live app.
+
 - Google sign-in with all three locks: sign-ups off, the one-address allowlist, row-level rules on every table.
 - The tables for series, seasons, episodes, files, folders and settings.
 - The Library screen (empty, full and error states) with folders.

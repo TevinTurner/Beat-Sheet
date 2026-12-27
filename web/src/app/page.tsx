@@ -1,8 +1,19 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
+import { getOwner } from "@/lib/auth";
 import styles from "./page.module.css";
 
-// Milestone 0: a holding page. Sign-in arrives in milestone 1 (docs/BUILD-ORDER.md).
-export default function Home() {
+const MESSAGES: Record<string, string> = {
+  "not-allowed": "That Google account isn't allowed into Beat Sheet.",
+  signin: "Sign-in didn't finish. Please try again.",
+  "signed-out": "You're signed out.",
+};
+
+export default async function SignIn({ searchParams }: PageProps<"/">) {
+  if (await getOwner()) redirect("/library");
+  const e = (await searchParams).e;
+  const message = typeof e === "string" ? MESSAGES[e] : undefined;
+
   return (
     <main className={styles.main}>
       <div className={styles.card}>
@@ -15,7 +26,14 @@ export default function Home() {
           priority
         />
         <p className={styles.lede}>A private editing tool for Small Hours Pictures.</p>
-        <p className={styles.status}>Being built. Sign-in comes next.</p>
+        {message && (
+          <p className={e === "signed-out" ? styles.note : styles.error} role="status">
+            {message}
+          </p>
+        )}
+        <a className={styles.google} href="/auth/signin">
+          Sign in with Google
+        </a>
       </div>
     </main>
   );

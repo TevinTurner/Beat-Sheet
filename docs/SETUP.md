@@ -25,6 +25,14 @@ You need: your Google account (the one address that will be allowed into Beat Sh
 5. In Supabase → **Authentication → Users → Add user → Create new user**, add your own Google address (long random password you'll never use, **Auto Confirm User** ticked). Do this first: once sign-ups are off, Supabase would refuse even you.
 6. Then in **Authentication → Sign In / Providers**, turn **off** "Allow new users to sign up". (Milestone 1 adds the allowlist and the row-level rules.)
 
+### Sign-in addresses (added in milestone 1)
+
+In Supabase → **Authentication → URL Configuration**:
+- **Site URL:** the app's Vercel address (`https://….vercel.app`).
+- **Redirect URLs:** add `https://….vercel.app/auth/callback` and `http://localhost:3000/auth/callback`.
+
+Supabase only sends you back to addresses on this list; anything else falls back to the Site URL.
+
 ## 3. Vercel (the front desk)
 
 1. Go to vercel.com, sign in with GitHub, plan **Hobby**.
