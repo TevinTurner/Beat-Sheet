@@ -15,6 +15,28 @@
   border-bottom: 1px solid var(--line);
 }
 .mark { width: 150px; height: auto; }
+.menuButton {
+  display: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.burger, .burger::before, .burger::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: var(--paper);
+  border-radius: 1px;
+  content: "";
+}
+.burger { position: relative; }
+.burger::before { position: absolute; top: -6px; }
+.burger::after { position: absolute; top: 6px; }
+.navScrim { display: none; }
 .where { padding-left: 14px; border-left: 1px solid var(--line); font-family: var(--font-type), monospace; font-weight: 700; font-size: 18px; }
 .signout { margin-left: auto; }
 
@@ -88,24 +110,45 @@
 .empty { margin-top: 40px; padding: 48px 24px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
 .emptyTitle { margin: 0 0 8px; font-family: var(--font-type), monospace; font-size: 20px; }
 
-.queue { margin-bottom: 24px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.queue { container-type: inline-size; margin-bottom: 24px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .job { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 12px; align-items: center; padding: 6px 0; }
+@container (max-width: 520px) {
+  .job { grid-template-columns: minmax(0, 1fr) auto; }
+  .jobName { grid-column: 1 / -1; }
+}
 .jobName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 6px; border-radius: 3px; background: #2f2a21; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--safelight); transition: width 0.2s; }
 
 .series { display: grid; gap: 28px; }
 .season { padding-top: 4px; }
-.files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* File rows adapt to the space they have (container queries), so nothing is ever hidden. */
+.files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; container-type: inline-size; }
 .file {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) 76px minmax(0, 200px) 140px auto;
+  grid-template-columns: 74px minmax(0, 1fr) auto auto;
   gap: 12px;
   align-items: center;
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+.meta { display: grid; grid-template-columns: 76px minmax(0, 200px) 140px; gap: 12px; align-items: center; }
+@container (max-width: 700px) {
+  .file { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 8px; }
+  .meta {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding-left: 2px;
+  }
+  .meta .select { margin-left: auto; }
+}
+@container (max-width: 380px) {
+  .meta .select { margin-left: 0; flex: 1 1 100%; }
 }
 .fileName { display: grid; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where2 { color: var(--muted); font-size: 12px; }
@@ -141,22 +184,44 @@
 .field, .fieldSmall { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .field { flex: 1 1 200px; }
 .fieldSmall { flex: 0 0 100px; }
-.pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; container-type: inline-size; }
 .pendingRow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 140px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .pendingRow .bad { grid-column: span 2; }
+@container (max-width: 520px) {
+  .pendingRow { grid-template-columns: 1fr 1fr; }
+  .pendingRow .fileName { grid-column: 1 / -1; }
+  .pendingRow .epInput { width: 100%; }
+}
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 
-@media (max-width: 760px) {
-  .app { grid-template-columns: 1fr; grid-template-areas: "top" "side" "main"; }
-  .side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
-  .nav, .navOn { width: auto; }
-  .group { width: 100%; margin: 8px 4px 0; }
-  .main { padding: 18px 14px 48px; }
+/* Narrow windows (a half-screen window, a small laptop, a phone): the side menu tucks
+   behind the menu button and slides in over the page. */
+@media (max-width: 1000px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "main"; }
+  .menuButton { display: grid; }
+  .side {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: min(300px, 86vw);
+    overflow-y: auto;
+    padding-top: 20px;
+    border-right: 1px solid var(--line);
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.4);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .sideOpen { transform: none; visibility: visible; transition: transform 0.2s ease; }
+  .navScrim { display: block; position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / 0.5); }
+}
+@media (max-width: 600px) {
   .top { gap: 10px; padding: 10px 14px; }
   .mark { width: 120px; }
-  .file { grid-template-columns: 64px minmax(0, 1fr) auto; }
-  .file > :nth-child(3), .file > :nth-child(5) { display: none; }
-  .job { grid-template-columns: minmax(0, 1fr) 90px auto; }
-  .pendingRow { grid-template-columns: 1fr 1fr; }
-  .pendingRow .fileName { grid-column: span 2; }
+  .where { display: none; }
+  .main { padding: 18px 14px 48px; }
+  .head { flex-wrap: wrap; }
+  .h1 { font-size: 22px; }
 }
