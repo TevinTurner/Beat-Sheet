@@ -37,7 +37,7 @@ type FileRow = {
 };
 export type LibraryData = { series: Series[]; seasons: Season[]; episodes: Episode[]; folders: Folder[]; files: FileRow[] };
 
-type View = { type: "all" } | { type: "unfiled" } | { type: "series"; id: string } | { type: "folder"; id: string };
+type View = { type: "all" } | { type: "logos" } | { type: "series"; id: string } | { type: "folder"; id: string };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
   key: string;
@@ -117,8 +117,8 @@ export function Library({
     switch (view.type) {
       case "all":
         return data.files;
-      case "unfiled":
-        return data.files.filter((f) => !f.series_id && !f.folder_id);
+      case "logos":
+        return data.files.filter((f) => f.kind === "logo");
       case "series":
         return data.files.filter((f) => f.series_id === view.id);
       case "folder":
@@ -234,12 +234,13 @@ export function Library({
   const title =
     view.type === "all"
       ? "All files"
-      : view.type === "unfiled"
-        ? "Unfiled"
+      : view.type === "logos"
+        ? "Logos"
         : view.type === "series"
           ? (seriesTitle(view.id) ?? "Series")
           : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
 
+  const logoCount = data.files.filter((f) => f.kind === "logo").length;
   const activeJobs = jobs.filter((j) => j.state !== "done");
   const doneCount = jobs.filter((j) => j.state === "done").length;
 
@@ -270,6 +271,12 @@ export function Library({
         <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => go({ type: "all" })}>
           All files <span className={s.count}>{data.files.length}</span>
         </button>
+        {/* Logos live outside any series; shown once there is one (the watermark station uses them in milestone 2). */}
+        {(logoCount > 0 || view.type === "logos") && (
+          <button className={view.type === "logos" ? s.navOn : s.nav} onClick={() => go({ type: "logos" })}>
+            Logos <span className={s.count}>{logoCount}</span>
+          </button>
+        )}
 
         <div className={s.group}>
           <span className={s.groupLabel}>Series</span>
@@ -305,9 +312,6 @@ export function Library({
           </button>
         ))}
 
-        <button className={view.type === "unfiled" ? s.navOn : s.nav} onClick={() => go({ type: "unfiled" })}>
-          Unfiled
-        </button>
       </nav>
 
       <main
