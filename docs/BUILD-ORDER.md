@@ -21,6 +21,8 @@ Sizes are relative (S, M, L), not promises of dates.
 
 ## 0. Set-up
 
+**Done, December 27, 2026** (pull request #10 and the accounts in `SETUP.md`).
+
 **You do (I'll give click-by-click steps; keys go into each service's settings, never into chat or the repo):**
 - Create a Supabase project (Free plan).
 - Create a Google sign-in client in Google Cloud, and add it to Supabase.

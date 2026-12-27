@@ -1,5 +1,7 @@
 # Setting up the accounts (milestone 0)
 
+**Status: done, December 27, 2026.** Supabase (Free, US East), Google sign-in (Testing, one test user), sign-ups off with the owner account created first, Vercel (Hobby, Root Directory `web`, holding page deployed), and Modal (Starter, $5 spend limit, the `beat-sheet` secret; `modal run` printed `{'ok': True, 'ffmpeg': True}`). The steps below stay as the record, and for setting it up again.
+
 What you do by hand, once. Keys go into each service's own settings, never into a chat, an email or this repo. Service menus move around, so if a button below has a slightly different name, look for the closest match, or ask.
 
 You need: your Google account (the one address that will be allowed into Beat Sheet) and a card for Modal (it isn't charged inside the free credit).
@@ -20,14 +22,15 @@ You need: your Google account (the one address that will be allowed into Beat Sh
 3. **Credentials → Create credentials → OAuth client ID:** type **Web application**.
    - **Authorized redirect URI:** copy it from Supabase → **Authentication → Sign In / Providers → Google** (it ends in `/auth/v1/callback`).
 4. Copy the **Client ID** and **Client secret** into that same Google panel in Supabase, and turn Google on.
-5. In Supabase → **Authentication → Sign In / Providers**, turn **off** "Allow new users to sign up". (Milestone 1 adds the allowlist and the row-level rules.)
+5. In Supabase → **Authentication → Users → Add user → Create new user**, add your own Google address (long random password you'll never use, **Auto Confirm User** ticked). Do this first: once sign-ups are off, Supabase would refuse even you.
+6. Then in **Authentication → Sign In / Providers**, turn **off** "Allow new users to sign up". (Milestone 1 adds the allowlist and the row-level rules.)
 
 ## 3. Vercel (the front desk)
 
 1. Go to vercel.com, sign in with GitHub, plan **Hobby**.
 2. **Add New → Project →** import `TevinTurner/Beat-Sheet`.
 3. **Root Directory:** `web`. Leave the framework as Next.js.
-4. **Environment Variables:** add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from step 1, and `OWNER_EMAIL` (your Google address). The rest arrive in milestone 2.
+4. **Environment Variables** (in newer Vercel: Settings → Environments → Production): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from step 1, and `OWNER_EMAIL` (your Google address). The rest arrive in milestone 2.
 5. **Deploy.** You get a private `….vercel.app` address showing the Beat Sheet holding page. It isn't linked from anywhere, and it tells search engines not to list it.
 
 ## 4. Modal (the lab)
@@ -38,7 +41,7 @@ You need: your Google account (the one address that will be allowed into Beat Sh
    - `SUPABASE_URL`: the Project URL from step 1;
    - `SUPABASE_SECRET_KEY`: the secret key from step 1.
    (`ANTHROPIC_API_KEY` is added in milestone 3, `WORKER_SHARED_SECRET` in milestone 2.)
-4. Nothing to deploy yet. In milestone 2 I'll walk you through the one command that deploys the worker from your Mac.
+4. Check it works, from your Mac, in `worker/`: `python3 -m venv .venv`, `source .venv/bin/activate`, `pip install -e .`, `modal setup`, then `modal run beat_sheet_worker/app.py`. It should print `{'ok': True, 'ffmpeg': True}`.
 
 ## When you're done
 
