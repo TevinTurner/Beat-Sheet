@@ -2,7 +2,7 @@
 
 A private web app for Small Hours Pictures that turns finished episodes into short promos (teasers, trailers, episode promos and fan montages), using each episode's own script, and puts the studio's watermark on everything it makes.
 
-**Status: in planning.** The plan, the research and the map of how it works are approved. The screen designs come next. No code yet.
+**Status: being built.** The plan, the research, the screen designs and the architecture are approved, and the build is under way, one milestone at a time ([build order](docs/BUILD-ORDER.md)). Working now: Google sign-in for the owner only, and the Library, where a season's episodes, script, songs, stills and logos upload in one go and file themselves by series, season and episode. Next: the watermark station.
 
 ## Why it exists
 
@@ -77,12 +77,17 @@ The [full map](docs/user-flow.html) also lists all eleven screens, and what each
 - [The plan](docs/BRIEF.md): what version 1 does and doesn't do.
 - [The research](docs/RESEARCH.md): costs, technical options and sources.
 - [The full map](docs/user-flow.html): every step and every screen. Download the file and open it in a browser.
+- [How it's built](docs/architecture.html): the parts and how they talk to each other, in plain words first, then for engineers. Download and open in a browser.
+- [The build order](docs/BUILD-ORDER.md): the milestones, what each one lets you do, and what's done.
+- [Setting up the accounts](docs/SETUP.md): Supabase, Google, Vercel and Modal, step by step.
+- [The database](supabase/README.md): the tables, the four locks and the stranger test.
 
-Screen designs, a setup guide and a user guide will be added as they're made.
+A user guide will be added once there's enough of the app to guide you through.
 
 ## Code
 
 - `web/`: the Next.js app (the editing desk and the front desk).
+- `supabase/`: the database tables, their locks and the stranger test.
 - `worker/`: the Python worker on Modal (the lab, and the only place secret keys live).
 - `.github/workflows/ci.yml`: the checks every pull request runs (a scan for keys, lint, types, tests, build).
 - `docs/SETUP.md`: setting up the accounts, step by step.

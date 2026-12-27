@@ -38,7 +38,7 @@ Sizes are relative (S, M, L), not promises of dates.
 
 ## 1. Sign-in and the vault
 
-**Built December 27, 2026** (pull request #12): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes and folders, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database. Still to confirm: a real sign-in and upload by you on the live app.
+**Built and confirmed December 27, 2026** (pull requests #12–#14): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes, folders and Logos, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database, and you signed in on the live app. After your first look: Beat Sheet's own pop-ups for New series and New folder, a menu button (☰) with a slide-in menu for narrow windows and phones, file rows that rearrange instead of hiding things, and "Unfiled" renamed "Logos". Still to confirm: a real upload by you.
 
 - Google sign-in with all three locks: sign-ups off, the one-address allowlist, row-level rules on every table.
 - The tables for series, seasons, episodes, files, folders and settings.
