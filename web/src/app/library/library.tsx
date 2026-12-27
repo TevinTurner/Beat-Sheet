@@ -80,6 +80,33 @@ export function Library({
   const [jobs, setJobs] = useState<Job[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [naming, setNaming] = useState<"series" | "folder" | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  // The side menu becomes a slide-in panel in narrow windows. Esc closes it; focus moves in and back.
+  useEffect(() => {
+    if (!menuOpen) return;
+    nav.current?.querySelector<HTMLElement>("button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  function go(next: View) {
+    setView(next);
+    setMenuOpen(false);
+  }
+
+  function startNaming(kind: "series" | "folder") {
+    setMenuOpen(false);
+    setNaming(kind);
+  }
   const picker = useRef<HTMLInputElement>(null);
 
   const seriesTitle = (id: string | null) => data.series.find((x) => x.id === id)?.title;
@@ -219,6 +246,16 @@ export function Library({
   return (
     <div className={s.app}>
       <header className={s.top}>
+        <button
+          ref={menuButton}
+          className={s.menuButton}
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          aria-controls="library-nav"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <span aria-hidden="true" className={s.burger} />
+        </button>
         <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet" width={150} height={39} className={s.mark} />
         <span className={s.where}>Library</span>
         <form action="/auth/signout" method="post" className={s.signout}>
@@ -228,14 +265,15 @@ export function Library({
         </form>
       </header>
 
-      <nav className={s.side} aria-label="Library">
-        <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => setView({ type: "all" })}>
+      {menuOpen && <div className={s.navScrim} onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+      <nav id="library-nav" ref={nav} className={`${s.side} ${menuOpen ? s.sideOpen : ""}`} aria-label="Library">
+        <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => go({ type: "all" })}>
           All files <span className={s.count}>{data.files.length}</span>
         </button>
 
         <div className={s.group}>
           <span className={s.groupLabel}>Series</span>
-          <button className={s.add} onClick={() => setNaming("series")} aria-label="New series">
+          <button className={s.add} onClick={() => startNaming("series")} aria-label="New series">
             + New
           </button>
         </div>
@@ -244,7 +282,7 @@ export function Library({
           <button
             key={x.id}
             className={view.type === "series" && view.id === x.id ? s.navOn : s.nav}
-            onClick={() => setView({ type: "series", id: x.id })}
+            onClick={() => go({ type: "series", id: x.id })}
           >
             {x.title} <span className={s.count}>{data.files.filter((f) => f.series_id === x.id).length}</span>
           </button>
@@ -252,7 +290,7 @@ export function Library({
 
         <div className={s.group}>
           <span className={s.groupLabel}>Folders</span>
-          <button className={s.add} onClick={() => setNaming("folder")} aria-label="New folder">
+          <button className={s.add} onClick={() => startNaming("folder")} aria-label="New folder">
             + New
           </button>
         </div>
@@ -261,13 +299,13 @@ export function Library({
           <button
             key={x.id}
             className={view.type === "folder" && view.id === x.id ? s.navOn : s.nav}
-            onClick={() => setView({ type: "folder", id: x.id })}
+            onClick={() => go({ type: "folder", id: x.id })}
           >
             {x.name} <span className={s.count}>{data.files.filter((f) => f.folder_id === x.id).length}</span>
           </button>
         ))}
 
-        <button className={view.type === "unfiled" ? s.navOn : s.nav} onClick={() => setView({ type: "unfiled" })}>
+        <button className={view.type === "unfiled" ? s.navOn : s.nav} onClick={() => go({ type: "unfiled" })}>
           Unfiled
         </button>
       </nav>
@@ -460,6 +498,7 @@ function FileList({
             {f.original_name}
             {describe && describe(f) && <span className={s.where2}>{describe(f)}</span>}
           </span>
+          <span className={s.meta}>
           <span className={s.muted}>{formatBytes(f.size_bytes)}</span>
           <span className={f.status === "ready" ? s.ok : f.status === "rejected" ? s.bad : s.muted}>
             {f.status === "ready" ? "Ready" : f.status === "rejected" ? (f.reject_reason ?? "Refused") : "Uploading"}
@@ -477,6 +516,7 @@ function FileList({
               </option>
             ))}
           </select>
+          </span>
           <button className={s.link} onClick={() => onDelete(f)} aria-label={`Delete ${f.original_name}`}>
             Delete
           </button>
