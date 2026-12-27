@@ -1,0 +1,33 @@
+/* Design tokens from docs/DESIGN.md: an editing room at 2 a.m. */
+:root {
+  color-scheme: dark;
+  --room: #14120e;
+  --panel: #1e1b16;
+  --paper: #ece4d2;
+  --ink: #1d1b17;
+  --safelight: #ff4b1f;
+  --stamp: #c42e0b;
+  --marker: #1d3fd6;
+  --marker-on-dark: #7b96ff;
+  --muted: #a59d8c;
+  --line: #3a352b;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--room);
+  color: var(--paper);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 3px solid var(--marker-on-dark); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

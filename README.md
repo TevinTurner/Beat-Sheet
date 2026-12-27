@@ -79,3 +79,10 @@ The [full map](docs/user-flow.html) also lists all eleven screens, and what each
 - [The full map](docs/user-flow.html): every step and every screen. Download the file and open it in a browser.
 
 Screen designs, a setup guide and a user guide will be added as they're made.
+
+## Code
+
+- `web/`: the Next.js app (the editing desk and the front desk).
+- `worker/`: the Python worker on Modal (the lab, and the only place secret keys live).
+- `.github/workflows/ci.yml`: the checks every pull request runs (a scan for keys, lint, types, tests, build).
+- `docs/SETUP.md`: setting up the accounts, step by step.
