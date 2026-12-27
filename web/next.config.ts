@@ -4,8 +4,9 @@ const isDev = process.env.NODE_ENV === "development";
 
 // Supabase is the only outside service the browser talks to directly (from milestone 1).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+// Uploads go straight to Supabase Storage's direct host (<ref>.storage.supabase.co).
 const supabaseOrigins = supabaseUrl
-  ? ` ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")}`
+  ? ` ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")} ${supabaseUrl.replace(".supabase.co", ".storage.supabase.co")}`
   : "";
 
 // Content Security Policy without nonces (see node_modules/next/dist/docs/app/guides/content-security-policy.md).
@@ -26,8 +27,7 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Off for now: every Beat Sheet page is private and per-request, so prerendering buys nothing.
   poweredByHeader: false,
   async headers() {
     return [

@@ -8,13 +8,23 @@
 .card { display: grid; justify-items: center; gap: 18px; text-align: center; max-width: 34em; }
 .logo { width: 220px; height: auto; }
 .lede { margin: 0; color: var(--muted); }
-.status {
+.google {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 12px 22px;
+  border-radius: 6px;
+  background: var(--safelight);
+  color: var(--room);
+  font-weight: 700;
+  text-decoration: none;
+}
+.google:hover { filter: brightness(1.08); }
+.error, .note {
   margin: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
   font-family: var(--font-type), monospace;
   font-size: 14px;
-  letter-spacing: 0.04em;
-  color: var(--paper);
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  padding: 8px 14px;
 }
+.error { border: 1px solid var(--safelight); color: var(--paper); }
+.note { border: 1px dashed var(--line); color: var(--muted); }

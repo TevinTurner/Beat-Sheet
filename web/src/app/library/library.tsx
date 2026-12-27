@@ -1,0 +1,692 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  KIND_LABEL,
+  KINDS,
+  MAX_BATCH,
+  MAX_FILE_BYTES,
+  formatBytes,
+  guessEpisode,
+  guessKind,
+  guessSeason,
+  mimeFromName,
+  type Kind,
+} from "@/lib/files";
+import { sendFile, type Prepared } from "./upload";
+import s from "./library.module.css";
+
+type Series = { id: string; title: string };
+type Season = { id: string; series_id: string; number: number };
+type Episode = { id: string; season_id: string; number: number; title: string | null };
+type Folder = { id: string; name: string };
+type FileRow = {
+  id: string;
+  kind: string;
+  series_id: string | null;
+  season_id: string | null;
+  episode_id: string | null;
+  folder_id: string | null;
+  original_name: string;
+  size_bytes: number;
+  status: string;
+  reject_reason: string | null;
+  created_at: string;
+};
+export type LibraryData = { series: Series[]; seasons: Season[]; episodes: Episode[]; folders: Folder[]; files: FileRow[] };
+
+type View = { type: "all" } | { type: "unfiled" } | { type: "series"; id: string } | { type: "folder"; id: string };
+type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
+type Job = {
+  key: string;
+  file: File;
+  prepared: Prepared;
+  progress: number;
+  state: "waiting" | "sending" | "checking" | "done" | "failed";
+  message?: string;
+};
+
+async function postJson<T>(url: string, body: unknown, method = "POST"): Promise<T> {
+  const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error ?? "Something went wrong. Please try again.");
+  return json as T;
+}
+
+function problemWith(file: File): string | null {
+  if (!mimeFromName(file.name)) return "Beat Sheet doesn't take this type of file.";
+  if (file.size === 0) return "This file is empty.";
+  if (file.size > MAX_FILE_BYTES) return `Over ${formatBytes(MAX_FILE_BYTES)}, the limit for now.`;
+  return null;
+}
+
+export function Library({
+  data,
+  loadError,
+  storageEndpoint,
+  publishableKey,
+}: {
+  data: LibraryData;
+  loadError: boolean;
+  storageEndpoint: string;
+  publishableKey: string;
+}) {
+  const router = useRouter();
+  const [view, setView] = useState<View>(data.series[0] ? { type: "series", id: data.series[0].id } : { type: "all" });
+  const [dragging, setDragging] = useState(false);
+  const [pending, setPending] = useState<Pending[] | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const seriesTitle = (id: string | null) => data.series.find((x) => x.id === id)?.title;
+  const seasonOf = (id: string | null) => data.seasons.find((x) => x.id === id);
+  const episodeOf = (id: string | null) => data.episodes.find((x) => x.id === id);
+
+  const visible = useMemo(() => {
+    switch (view.type) {
+      case "all":
+        return data.files;
+      case "unfiled":
+        return data.files.filter((f) => !f.series_id && !f.folder_id);
+      case "series":
+        return data.files.filter((f) => f.series_id === view.id);
+      case "folder":
+        return data.files.filter((f) => f.folder_id === view.id);
+    }
+  }, [data.files, view]);
+
+  function openFiling(list: FileList | File[]) {
+    const files = Array.from(list);
+    if (!files.length) return;
+    if (files.length > MAX_BATCH) {
+      setNotice(`Up to ${MAX_BATCH} files at a time. Try a smaller batch.`);
+      return;
+    }
+    setNotice(null);
+    setPending(
+      files.map((file) => ({
+        file,
+        kind: guessKind(file.name) ?? "",
+        episode: guessEpisode(file.name)?.toString() ?? "",
+        problem: problemWith(file),
+      })),
+    );
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    openFiling(e.dataTransfer.files);
+  }
+
+  async function runJob(job: Job) {
+    const update = (patch: Partial<Job>) => setJobs((all) => all.map((j) => (j.key === job.key ? { ...j, ...patch } : j)));
+    try {
+      update({ state: "sending", message: undefined });
+      await sendFile(job.file, job.prepared, storageEndpoint, publishableKey, (p) => update({ progress: p }));
+      update({ state: "checking", progress: 1 });
+      const result = await postJson<{ status: string; reason?: string }>(`/api/uploads/${job.prepared.id}/complete`, {});
+      if (result.status === "ready") update({ state: "done" });
+      else update({ state: "failed", message: result.reason ?? "The file was refused." });
+    } catch (err) {
+      update({ state: "failed", message: err instanceof Error ? friendly(err.message) : "The upload stopped." });
+    }
+  }
+
+  async function runAll(list: Job[]) {
+    const queue = [...list];
+    const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+      while (queue.length) await runJob(queue.shift()!);
+    });
+    await Promise.all(workers);
+    router.refresh();
+  }
+
+  async function startUpload(form: { seriesId: string; newTitle: string; season: string; folderId: string }) {
+    if (!pending) return;
+    const usable = pending.filter((p) => !p.problem);
+    let seriesId = form.seriesId;
+    if (seriesId === "new") {
+      const made = await postJson<Series>("/api/series", { title: form.newTitle });
+      seriesId = made.id;
+      setView({ type: "series", id: made.id });
+    }
+    const prepared = await postJson<{ items: Prepared[] }>("/api/uploads", {
+      seriesId: seriesId || null,
+      season: form.season || null,
+      folderId: form.folderId || null,
+      items: usable.map((p) => ({ name: p.file.name, size: p.file.size, kind: p.kind, episode: p.episode || null })),
+    });
+    const newJobs: Job[] = prepared.items.map((item, i) => ({
+      key: item.id,
+      file: usable[i].file,
+      prepared: item,
+      progress: 0,
+      state: "waiting",
+    }));
+    setPending(null);
+    setJobs((all) => [...newJobs, ...all.filter((j) => j.state !== "done")]);
+    router.refresh();
+    void runAll(newJobs);
+  }
+
+  async function newSeries() {
+    const title = window.prompt("Name of the series")?.trim();
+    if (!title) return;
+    try {
+      const made = await postJson<Series>("/api/series", { title });
+      setView({ type: "series", id: made.id });
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't create the series.");
+    }
+  }
+
+  async function newFolder() {
+    const name = window.prompt("Name of the folder")?.trim();
+    if (!name) return;
+    try {
+      const made = await postJson<Folder>("/api/folders", { name });
+      setView({ type: "folder", id: made.id });
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't create the folder.");
+    }
+  }
+
+  async function moveFile(id: string, folderId: string) {
+    try {
+      await postJson(`/api/files/${id}`, { folderId: folderId || null }, "PATCH");
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't move the file.");
+    }
+  }
+
+  async function deleteFile(f: FileRow) {
+    if (!window.confirm(`Delete ${f.original_name}? This can't be undone.`)) return;
+    const res = await fetch(`/api/files/${f.id}`, { method: "DELETE" });
+    if (!res.ok) setNotice("Couldn't delete the file.");
+    router.refresh();
+  }
+
+  const title =
+    view.type === "all"
+      ? "All files"
+      : view.type === "unfiled"
+        ? "Unfiled"
+        : view.type === "series"
+          ? (seriesTitle(view.id) ?? "Series")
+          : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
+
+  const activeJobs = jobs.filter((j) => j.state !== "done");
+  const doneCount = jobs.filter((j) => j.state === "done").length;
+
+  return (
+    <div className={s.app}>
+      <header className={s.top}>
+        <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet" width={150} height={39} className={s.mark} />
+        <span className={s.where}>Library</span>
+        <form action="/auth/signout" method="post" className={s.signout}>
+          <button type="submit" className={s.ghost}>
+            Sign out
+          </button>
+        </form>
+      </header>
+
+      <nav className={s.side} aria-label="Library">
+        <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => setView({ type: "all" })}>
+          All files <span className={s.count}>{data.files.length}</span>
+        </button>
+
+        <div className={s.group}>
+          <span className={s.groupLabel}>Series</span>
+          <button className={s.add} onClick={newSeries} aria-label="New series">
+            + New
+          </button>
+        </div>
+        {data.series.length === 0 && <p className={s.hint}>No series yet.</p>}
+        {data.series.map((x) => (
+          <button
+            key={x.id}
+            className={view.type === "series" && view.id === x.id ? s.navOn : s.nav}
+            onClick={() => setView({ type: "series", id: x.id })}
+          >
+            {x.title} <span className={s.count}>{data.files.filter((f) => f.series_id === x.id).length}</span>
+          </button>
+        ))}
+
+        <div className={s.group}>
+          <span className={s.groupLabel}>Folders</span>
+          <button className={s.add} onClick={newFolder} aria-label="New folder">
+            + New
+          </button>
+        </div>
+        {data.folders.length === 0 && <p className={s.hint}>No folders yet.</p>}
+        {data.folders.map((x) => (
+          <button
+            key={x.id}
+            className={view.type === "folder" && view.id === x.id ? s.navOn : s.nav}
+            onClick={() => setView({ type: "folder", id: x.id })}
+          >
+            {x.name} <span className={s.count}>{data.files.filter((f) => f.folder_id === x.id).length}</span>
+          </button>
+        ))}
+
+        <button className={view.type === "unfiled" ? s.navOn : s.nav} onClick={() => setView({ type: "unfiled" })}>
+          Unfiled
+        </button>
+      </nav>
+
+      <main
+        className={`${s.main} ${dragging ? s.dragging : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) setDragging(false);
+        }}
+        onDrop={onDrop}
+      >
+        <div className={s.head}>
+          <h1 className={s.h1}>{title}</h1>
+          <button className={s.primary} onClick={() => picker.current?.click()}>
+            Add files
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            accept=".mp4,.m4v,.mov,.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac,.fountain,.txt"
+            onChange={(e) => {
+              if (e.target.files) openFiling(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+
+        {loadError && (
+          <p className={s.error} role="alert">
+            The library didn&apos;t load completely. Refresh the page to try again.
+          </p>
+        )}
+        {notice && (
+          <p className={s.error} role="alert">
+            {notice}{" "}
+            <button className={s.link} onClick={() => setNotice(null)}>
+              Dismiss
+            </button>
+          </p>
+        )}
+
+        {(activeJobs.length > 0 || doneCount > 0) && (
+          <section className={s.queue} aria-live="polite" aria-label="Uploads">
+            <h2 className={s.h2}>
+              Uploads {doneCount > 0 && <span className={s.muted}>· {doneCount} filed</span>}
+            </h2>
+            {activeJobs.map((j) => (
+              <div key={j.key} className={s.job}>
+                <span className={s.jobName}>{j.file.name}</span>
+                {j.state === "failed" ? (
+                  <>
+                    <span className={s.bad}>{j.message}</span>
+                    <button className={s.link} onClick={() => void runJob(j).then(() => router.refresh())}>
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className={s.bar}>
+                      <span style={{ width: `${Math.round(j.progress * 100)}%` }} />
+                    </span>
+                    <span className={s.muted}>
+                      {j.state === "waiting"
+                        ? "Waiting"
+                        : j.state === "checking"
+                          ? "Checking"
+                          : `${Math.round(j.progress * 100)}%`}
+                    </span>
+                  </>
+                )}
+              </div>
+            ))}
+            {activeJobs.length === 0 && (
+              <button className={s.link} onClick={() => setJobs([])}>
+                Clear
+              </button>
+            )}
+          </section>
+        )}
+
+        {visible.length === 0 ? (
+          <div className={s.empty}>
+            <p className={s.emptyTitle}>Nothing here yet.</p>
+            <p className={s.muted}>
+              Drop episodes, the season script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up to{" "}
+              {MAX_BATCH} at a time, {formatBytes(MAX_FILE_BYTES)} each for now.
+            </p>
+          </div>
+        ) : view.type === "series" ? (
+          <SeriesView
+            files={visible}
+            seasons={data.seasons.filter((x) => x.series_id === view.id)}
+            episodes={data.episodes}
+            folders={data.folders}
+            onMove={moveFile}
+            onDelete={deleteFile}
+          />
+        ) : (
+          <FileList
+            files={visible}
+            folders={data.folders}
+            describe={(f) =>
+              [seriesTitle(f.series_id), seasonOf(f.season_id) && `S${seasonOf(f.season_id)!.number}`, episodeOf(f.episode_id) && `E${episodeOf(f.episode_id)!.number}`]
+                .filter(Boolean)
+                .join(" · ")
+            }
+            onMove={moveFile}
+            onDelete={deleteFile}
+          />
+        )}
+
+        {dragging && <div className={s.dropHint}>Drop to add to the library</div>}
+      </main>
+
+      {pending && (
+        <Filing
+          pending={pending}
+          setPending={setPending}
+          series={data.series}
+          folders={data.folders}
+          defaultSeriesId={view.type === "series" ? view.id : (data.series[0]?.id ?? "new")}
+          defaultFolderId={view.type === "folder" ? view.id : ""}
+          onCancel={() => setPending(null)}
+          onUpload={startUpload}
+        />
+      )}
+    </div>
+  );
+}
+
+function friendly(message: string): string {
+  if (/413|too large|exceeded/i.test(message)) return "The file is too large.";
+  if (/401|403|signature|jwt|expired/i.test(message)) return "The upload link ran out. Add the file again.";
+  if (/network|failed to fetch|offline/i.test(message)) return "The connection dropped. Try again when you're back online.";
+  return "The upload stopped. Try again.";
+}
+
+function FileList({
+  files,
+  folders,
+  describe,
+  onMove,
+  onDelete,
+}: {
+  files: FileRow[];
+  folders: Folder[];
+  describe?: (f: FileRow) => string;
+  onMove: (id: string, folderId: string) => void;
+  onDelete: (f: FileRow) => void;
+}) {
+  return (
+    <ul className={s.files}>
+      {files.map((f) => (
+        <li key={f.id} className={s.file}>
+          <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
+          <span className={s.fileName} title={f.original_name}>
+            {f.original_name}
+            {describe && describe(f) && <span className={s.where2}>{describe(f)}</span>}
+          </span>
+          <span className={s.muted}>{formatBytes(f.size_bytes)}</span>
+          <span className={f.status === "ready" ? s.ok : f.status === "rejected" ? s.bad : s.muted}>
+            {f.status === "ready" ? "Ready" : f.status === "rejected" ? (f.reject_reason ?? "Refused") : "Uploading"}
+          </span>
+          <select
+            className={s.select}
+            aria-label={`Folder for ${f.original_name}`}
+            value={f.folder_id ?? ""}
+            onChange={(e) => onMove(f.id, e.target.value)}
+          >
+            <option value="">No folder</option>
+            {folders.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <button className={s.link} onClick={() => onDelete(f)} aria-label={`Delete ${f.original_name}`}>
+            Delete
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SeriesView({
+  files,
+  seasons,
+  episodes,
+  folders,
+  onMove,
+  onDelete,
+}: {
+  files: FileRow[];
+  seasons: Season[];
+  episodes: Episode[];
+  folders: Folder[];
+  onMove: (id: string, folderId: string) => void;
+  onDelete: (f: FileRow) => void;
+}) {
+  const seriesWide = files.filter((f) => !f.season_id);
+  return (
+    <div className={s.series}>
+      {seasons.map((season) => {
+        const inSeason = files.filter((f) => f.season_id === season.id);
+        if (!inSeason.length) return null;
+        const eps = episodes.filter((e) => e.season_id === season.id);
+        const seasonWide = inSeason.filter((f) => !f.episode_id);
+        return (
+          <section key={season.id} className={s.season}>
+            <h2 className={s.h2}>Season {season.number}</h2>
+            {seasonWide.length > 0 && (
+              <>
+                <h3 className={s.h3}>For the whole season</h3>
+                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} />
+              </>
+            )}
+            {eps.map((ep) => {
+              const inEp = inSeason.filter((f) => f.episode_id === ep.id);
+              if (!inEp.length) return null;
+              return (
+                <div key={ep.id}>
+                  <h3 className={s.h3}>Episode {ep.number}</h3>
+                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} />
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      {seriesWide.length > 0 && (
+        <section className={s.season}>
+          <h2 className={s.h2}>For the whole series</h2>
+          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Filing({
+  pending,
+  setPending,
+  series,
+  folders,
+  defaultSeriesId,
+  defaultFolderId,
+  onCancel,
+  onUpload,
+}: {
+  pending: Pending[];
+  setPending: (p: Pending[]) => void;
+  series: Series[];
+  folders: Folder[];
+  defaultSeriesId: string;
+  defaultFolderId: string;
+  onCancel: () => void;
+  onUpload: (form: { seriesId: string; newTitle: string; season: string; folderId: string }) => Promise<void>;
+}) {
+  const guessedSeason = pending.map((p) => guessSeason(p.file.name)).find((n) => n !== null);
+  const [seriesId, setSeriesId] = useState(defaultSeriesId);
+  const [newTitle, setNewTitle] = useState("");
+  const [season, setSeason] = useState(String(guessedSeason ?? 1));
+  const [folderId, setFolderId] = useState(defaultFolderId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const usable = pending.filter((p) => !p.problem);
+  const onlyLogos = usable.length > 0 && usable.every((p) => p.kind === "logo");
+  const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
+  const ready = usable.length > 0 && !missing && (onlyLogos || seriesId !== "new" || newTitle.trim().length > 0);
+
+  const set = (i: number, patch: Partial<Pending>) => setPending(pending.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onUpload({ seriesId: onlyLogos ? "" : seriesId, newTitle, season: onlyLogos ? "" : season, folderId });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't start the upload.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={s.scrim} role="dialog" aria-modal="true" aria-labelledby="filing-title">
+      <div className={s.sheet}>
+        <h2 id="filing-title" className={s.h2}>
+          File {pending.length} {pending.length === 1 ? "file" : "files"}
+        </h2>
+
+        {!onlyLogos && (
+          <div className={s.row}>
+            <label className={s.field}>
+              <span>Series</span>
+              <select className={s.select} value={seriesId} onChange={(e) => setSeriesId(e.target.value)}>
+                {series.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title}
+                  </option>
+                ))}
+                <option value="new">New series…</option>
+              </select>
+            </label>
+            {seriesId === "new" && (
+              <label className={s.field}>
+                <span>Name</span>
+                <input
+                  className={s.input}
+                  value={newTitle}
+                  maxLength={120}
+                  placeholder="Production No. 001"
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  autoFocus
+                />
+              </label>
+            )}
+            <label className={s.fieldSmall}>
+              <span>Season</span>
+              <input
+                className={s.input}
+                type="number"
+                min={1}
+                max={99}
+                value={season}
+                onChange={(e) => setSeason(e.target.value)}
+              />
+            </label>
+          </div>
+        )}
+
+        <label className={s.field}>
+          <span>Folder (optional)</span>
+          <select className={s.select} value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+            <option value="">No folder</option>
+            {folders.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <ul className={s.pending}>
+          {pending.map((p, i) => (
+            <li key={i} className={s.pendingRow}>
+              <span className={s.fileName} title={p.file.name}>
+                {p.file.name}
+                <span className={s.where2}>{formatBytes(p.file.size)}</span>
+              </span>
+              {p.problem ? (
+                <span className={s.bad}>{p.problem} It will be skipped.</span>
+              ) : (
+                <>
+                  <select
+                    className={s.select}
+                    aria-label={`What ${p.file.name} is`}
+                    value={p.kind}
+                    onChange={(e) => set(i, { kind: e.target.value as Kind })}
+                  >
+                    <option value="">What is it?</option>
+                    {KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {KIND_LABEL[k]}
+                      </option>
+                    ))}
+                  </select>
+                  {p.kind !== "logo" && p.kind !== "script" ? (
+                    <input
+                      className={s.epInput}
+                      type="number"
+                      min={1}
+                      max={999}
+                      placeholder={p.kind === "episode" ? "Ep #" : "Ep # (optional)"}
+                      aria-label={`Episode number for ${p.file.name}`}
+                      value={p.episode}
+                      onChange={(e) => set(i, { episode: e.target.value })}
+                    />
+                  ) : (
+                    <span className={s.muted}>{p.kind === "script" ? "Whole season" : "Settings"}</span>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        {missing && <p className={s.muted}>Choose what each file is, and an episode number for each episode.</p>}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className={s.actions}>
+          <button className={s.ghost} onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button className={s.primary} onClick={submit} disabled={!ready || busy}>
+            {busy ? "Starting…" : `Upload ${usable.length}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

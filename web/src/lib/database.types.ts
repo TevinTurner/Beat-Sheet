@@ -1,0 +1,53 @@
+// Generated from the database schema (Supabase type generator), trimmed to the public schema.
+// Regenerate after each migration.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      series: {
+        Row: { id: string; owner_id: string; title: string; created_at: string };
+        Insert: { id?: string; owner_id?: string; title: string; created_at?: string };
+        Update: { id?: string; owner_id?: string; title?: string; created_at?: string };
+        Relationships: [];
+      };
+      seasons: {
+        Row: { id: string; owner_id: string; series_id: string; number: number; created_at: string };
+        Insert: { id?: string; owner_id?: string; series_id: string; number: number; created_at?: string };
+        Update: { id?: string; owner_id?: string; series_id?: string; number?: number; created_at?: string };
+        Relationships: [];
+      };
+      episodes: {
+        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; created_at?: string };
+        Relationships: [];
+      };
+      folders: {
+        Row: { id: string; owner_id: string; name: string; created_at: string };
+        Insert: { id?: string; owner_id?: string; name: string; created_at?: string };
+        Update: { id?: string; owner_id?: string; name?: string; created_at?: string };
+        Relationships: [];
+      };
+      files: {
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null };
+        Relationships: [];
+      };
+      settings: {
+        Row: { owner_id: string; data: Json; updated_at: string };
+        Insert: { owner_id?: string; data?: Json; updated_at?: string };
+        Update: { owner_id?: string; data?: Json; updated_at?: string };
+        Relationships: [];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+export type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
