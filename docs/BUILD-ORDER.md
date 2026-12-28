@@ -40,7 +40,7 @@ Sizes are relative (S, M, L), not promises of dates.
 
 **Built and confirmed December 27, 2026** (pull requests #12–#14): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes, folders and Logos, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database, and you signed in on the live app. After your first look: Beat Sheet's own pop-ups for New series and New folder, a menu button (☰) with a slide-in menu for narrow windows and phones, file rows that rearrange instead of hiding things, and "Unfiled" renamed "Logos". Still to confirm: a real upload by you.
 
-- Google sign-in with all three locks: sign-ups off, the one-address allowlist, row-level rules on every table.
+- Google sign-in with all four locks: Google lets in one test account, sign-ups off, the one-address allowlist, row-level rules on every table.
 - The tables for series, seasons, episodes, files, folders and settings.
 - The Library screen (empty, full and error states) with folders.
 - Batch uploads straight to private storage, resumable, with each file's real type and size checked and rate limits.
@@ -74,14 +74,21 @@ Sizes are relative (S, M, L), not promises of dates.
 - Set up a cut: the four modes, what goes in, and More options (how much it may reveal, where it's going). Trailers can use several episodes.
 - Pick an angle, then the first cut, with spoilers guarded forward. Without a script, the ending marker is used instead.
 - The beat sheet: shots strip, script page, beat ruler, and each shot's basics (swap, sound switch, text). Undo, Back to the first cut and Another take.
+- Text on a shot: type any line (dialogue, a caption, "Episode 3"), shown for the whole shot or between set in and out times, in a few preset positions inside the safe area.
+- Black text cards: a plain black screen with text ("THIS FRIDAY", a release date), dropped anywhere in the cut.
+- The caption preset: pick "caption" on a shot and the line comes from the script, set clean at the bottom of the safe area. No speech recognition, no extra AI cost.
+- Settings → Series fonts (added December 28, 2026): for each series, a title font and a plain companion font, picked from Google Fonts or uploaded as a font file (.ttf, .otf or .woff2). The file is kept in private storage, so the browser preview and the worker's export use the same font. A series with no fonts set falls back to one default plain font. Uploads show a reminder that a bought font's license must allow use in posted video.
 - The cut file and its versions. The instant preview in the browser from the low-res copies and the song.
 
 **4b. Make it yours, and export**
-- Under More: speed (slow motion, slow down then snap back) and the text effects.
+- Under More: speed (slow motion, slow down then snap back) and the six text effects, shared by text on a shot and black cards.
 - Editor's notes with Show me how and Do it for me.
 - Export: the checks (text under the app's buttons, anything over a face), Fix it, and the three files (for posting, no text, clean master). The proof copy.
 
-**You do:** move Supabase to Pro ($25 a month) when full-length episodes start going in (the Free plan stops at 50 MB a file).
+**You do:**
+- Move Supabase to Pro ($25 a month) when full-length episodes start going in (the Free plan stops at 50 MB a file).
+- Choose each series' fonts, from its title treatment, before making its first cut.
+- Export caption-free episodes from Higgsfield for Beat Sheet (burned-in captions get chopped when shots are trimmed or reordered).
 
 **Done when:** you make a real teaser from Episode 1 of Production No. 001, change it, and post the exported file.
 
@@ -110,5 +117,5 @@ Sizes are relative (S, M, L), not promises of dates.
 ## Along the way
 
 - **Documentation** grows with every milestone, as the brief asks: a build guide, a downloadable ZIP, a user guide and technical documentation.
-- **The portfolio** Beat Sheet page gets updated at milestones 2 and 4, with real screens replacing the mockups. The link to this repo goes on once there's real code, with your go-ahead.
+- **The portfolio** Beat Sheet page gets updated at milestones 2 and 4, with real screens replacing the mockups. The link to this repo went on December 27, 2026, with your go-ahead.
 - **Security checks** on every pull request: no keys in the code, row-level rules on every new table, and a test that a stranger is refused.
