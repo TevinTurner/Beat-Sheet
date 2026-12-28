@@ -16,7 +16,7 @@ Sizes are relative (S, M, L), not promises of dates.
 | 3 | Reading | see each episode's shots, beats and script match | M | Claude, a few dollars |
 | 4 | The core cut | make a teaser, edit it, export it | L | Supabase Pro, $25, once full episodes go in |
 | 5 | Doodles | add hand-drawn doodles that pop out on the beat | M | $0 |
-| 6 | Collages | make Instagram collages from an episode | S–M | $0 |
+| 6 | Collages and posters | make Instagram collages and character posters from an episode | M | $0 |
 | 7 | Finishing touches | the tour, the remaining options, the beginner test | M | $0 |
 
 ## 0. Set-up
@@ -100,11 +100,20 @@ Sizes are relative (S, M, L), not promises of dates.
 
 **Done when:** a doodle added on the beat sheet looks the same in the preview and in the exported file.
 
-## 6. Collages
+## 6. Collages and posters
 
-- Suggested frames, preset layouts, edge to edge by default with the space-between setting, and the watermark.
+- Collages: suggested frames, preset layouts, edge to edge by default with the space-between setting, and the watermark.
+- Posters (added December 28, 2026), with the recipes in `POSTER-PRESETS.md`:
+  - Four genre presets to start: 90's, Coming of Age, Romcom and Dark Academia. Each is a fixed design recipe (frame choice, colour grade, title and tagline setting, texture), not AI. A series defaults to the preset matching its Short Drama Studio look; tweaked posters can be saved as the series' own preset.
+  - The main characters on every poster: each series' main characters are added with their approved character images, and plain-code face matching labels the faces in every shot on upload (no AI cost). Frames with the leads rank first; a two-frame layout joins one frame of each lead when no single frame has both.
+  - Text placed automatically and anywhere, the middle included, but never on a face: a buffer around each face, calm areas preferred, contrast checked (soft shadow or gradient when needed), and draggable.
+  - Taglines suggested from the script's real lines, with nothing past the spoiler point.
+  - 2:3 poster, 4:5 post, 9:16 Story and thumbnail, each laid out on its own, all watermarked.
+- Hero key art is not made here. One staged poster a season is made in Higgsfield by composite (the cast cut out of real frames or approved character images, only the empty setting generated, about 5–10 credits), then uploaded to the library, where it's watermarked and filed.
 
-**Done when:** you make and download a 4:5 collage from an episode.
+**You do:** approve one sample poster per preset, made from Episode 1's real frames, before this milestone is built.
+
+**Done when:** you make and download a 4:5 collage and a character poster from an episode.
 
 ## 7. Finishing touches
 

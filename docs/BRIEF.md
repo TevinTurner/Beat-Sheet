@@ -117,6 +117,13 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
   - sizes: Story (9:16), feed or carousel (4:5), square; split one wide collage into seamless carousel slides;
   - save a layout as a template; the watermark goes on automatically.
 
+## Posters (added December 28, 2026)
+
+- Character posters made from the episode's own frames, in four genre presets to start (90's, Coming of Age, Romcom, Dark Academia), recipes in `POSTER-PRESETS.md`. No image generation in the app: the AI only reads.
+- The main characters are on every poster, found by matching faces against each series' approved character images.
+- Text goes anywhere, the middle included, never on a face.
+- Hero key art, once a season, is made in Higgsfield by composite (real faces, generated setting) and uploaded to the library.
+
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
