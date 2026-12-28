@@ -117,6 +117,13 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
   - sizes: Story (9:16), feed or carousel (4:5), square; split one wide collage into seamless carousel slides;
   - save a layout as a template; the watermark goes on automatically.
 
+## Posters (added December 28, 2026)
+
+- Character posters made from the episode's own frames, in four genre presets to start (90's, Coming of Age, Romcom, Dark Academia), recipes in `POSTER-PRESETS.md`. No image generation in the app: the AI only reads.
+- The main characters are on every poster, found by matching faces against each series' approved character images.
+- Text goes anywhere, the middle included, never on a face.
+- Hero key art, once a season, is made in Higgsfield by composite (real faces, generated setting) and uploaded to the library.
+
 ## Watermark station
 
 - Upload a finished episode, a collage or a still; download it watermarked. No cutting.
@@ -145,7 +152,7 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
 
 One Settings screen with three sections:
 - **Watermark:** upload the logo; set size, opacity and position, with a live preview.
-- **Series fonts:** each series' title fonts and the plain companion font.
+- **Series fonts:** each series' title font and the plain companion font, picked from Google Fonts or uploaded as a font file (.ttf, .otf or .woff2; decided December 28, 2026). Kept in private storage so the preview and the export use the same file; a series with none set falls back to a default plain font. A bought font's license must allow use in posted video.
 - **Usage:** this month's AI spend and what each cut cost (e.g. "Teaser, Episode 3: 31¢"), Modal processing time against its free monthly credit, and storage used against the Supabase plan. The app records each AI call's token use as it happens. Figures are labelled as estimates; each service's own bill is the final word.
 
 Spending caps, so nothing can run away:
