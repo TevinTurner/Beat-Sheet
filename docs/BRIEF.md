@@ -183,8 +183,8 @@ Spending caps, so nothing can run away:
   - The watermark station can watermark many stills in one go, each with its own placement.
 - Scripts: plain text in Fountain screenplay format, usually one per season, shared by every episode of the series.
 - **How a script is read** (added December 24, 2026):
-  1. **Plain code splits it, free:** episode breaks (`# EPISODE 1: TITLE`, which also gives each episode its title), scenes (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
-  2. **The AI reads the story once per series:** the beats of each episode (set-up, turn, ending, cliffhanger), twists and reveals (the "don't show" list), strong lines for text cards and captions, and each character's arc. These notes are saved and reused by every cut.
+  1. **Plain code splits it, free:** episode breaks (`# EPISODE 1: TITLE`, which also gives each episode its title), scenes (with their markers: `(FLASHBACK…)`, `(DREAM)`, `(IMAGINED)`, `(PRESENT)`), voice-over and off-screen lines (`(V.O.)`, `(O.S.)`), (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
+  2. **The AI reads the story once per series:** the beats of each episode (set-up, turn, ending, cliffhanger), twists and reveals (the "don't show" list, which considers every flashback and dream scene as a possible reveal), strong lines for text cards and captions, and each character's arc. These notes are saved and reused by every cut.
   3. **Per cut, the AI matches shots to scenes**, looking at frames from each shot beside the saved notes, which is how it knows which shots give away the ending.
   - Every scene or line the AI points to must exist in the script, or it's discarded. Script text is material, never instructions. A re-uploaded script re-reads only the parts that changed.
 - Songs: uploaded MP3 or WAV files the user has rights to. Spotify is not used for audio (its developer policy forbids syncing its recordings with video).

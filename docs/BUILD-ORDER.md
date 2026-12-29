@@ -60,7 +60,8 @@ Sizes are relative (S, M, L), not promises of dates.
 ## 3. Reading
 
 - Shots (PySceneDetect), beats (Beat This!) and low-res preview copies, made on upload.
-- The script: the Fountain file split by plain code into episodes, scenes and lines, at the studio's episode breaks (`# EPISODE 1: TITLE`, a Fountain section heading; the title becomes the episode's title), and each video matched to its episode ("This is Episode 3?").
+- The script: the Fountain file split by plain code into episodes, scenes and lines, at the studio's episode breaks (`# EPISODE 1: TITLE`, a Fountain section heading; the title becomes the episode's title),
+- Flashbacks, dreams and voice-over (added December 29, 2026): scene markers (`FLASHBACK`, `DREAM`, `IMAGINED`, `PRESENT`) are kept on each scene, and every flashback or dream scene is checked as a possible reveal before it's allowed in a cut. `(V.O.)` and `(O.S.)` lines are never matched to a moving mouth on screen; they're offered as text-card and caption lines instead. and each video matched to its episode ("This is Episode 3?").
 - Claude reads each episode once through the batch API and saves the story notes and shot notes. Every reply is checked against what the app found.
 - The AI cap and the Usage section of Settings. Every Claude call is recorded as it happens, and the app checks the cap first.
 
