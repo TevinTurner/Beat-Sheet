@@ -60,7 +60,8 @@ Sizes are relative (S, M, L), not promises of dates.
 ## 3. Reading
 
 - Shots (PySceneDetect), beats (Beat This!) and low-res preview copies, made on upload.
-- The script: the Fountain file split by plain code into episodes, scenes and lines, and each video matched to its episode ("This is Episode 3?").
+- The script: the Fountain file split by plain code into episodes, scenes and lines, at the studio's episode breaks (`# EPISODE 1: TITLE`, a Fountain section heading; the title becomes the episode's title),
+- Flashbacks, dreams and voice-over (added December 29, 2026): scene markers (`FLASHBACK`, `DREAM`, `IMAGINED`, `PRESENT`) are kept on each scene, and every flashback or dream scene is checked as a possible reveal before it's allowed in a cut. `(V.O.)` and `(O.S.)` lines are never matched to a moving mouth on screen; they're offered as text-card and caption lines instead. and each video matched to its episode ("This is Episode 3?").
 - Claude reads each episode once through the batch API and saves the story notes and shot notes. Every reply is checked against what the app found.
 - The AI cap and the Usage section of Settings. Every Claude call is recorded as it happens, and the app checks the cap first.
 
@@ -78,6 +79,7 @@ Sizes are relative (S, M, L), not promises of dates.
 - Black text cards: a plain black screen with text ("THIS FRIDAY", a release date), dropped anywhere in the cut.
 - The caption preset: pick "caption" on a shot and the line comes from the script, set clean at the bottom of the safe area. No speech recognition, no extra AI cost.
 - Settings → Series fonts (added December 28, 2026): for each series, a title font and a plain companion font, picked from Google Fonts or uploaded as a font file (.ttf, .otf or .woff2). The file is kept in private storage, so the browser preview and the worker's export use the same font. A series with no fonts set falls back to one default plain font. Uploads show a reminder that a bought font's license must allow use in posted video.
+- The series kit (added December 29, 2026; format in `SERIES-KIT.md`): upload one file made from the studio's series record, check it, preview it, and apply it to set up a series in one step: title, look and poster preset, accent colour, fonts, and the characters with their images and roles (stored now, used from Milestone 6). Nothing changes until you press Apply.
 - The cut file and its versions. The instant preview in the browser from the low-res copies and the song.
 
 **4b. Make it yours, and export**
@@ -87,7 +89,7 @@ Sizes are relative (S, M, L), not promises of dates.
 
 **You do:**
 - Move Supabase to Pro ($25 a month) when full-length episodes start going in (the Free plan stops at 50 MB a file).
-- Choose each series' fonts, from its title treatment, before making its first cut.
+- Choose each series' fonts, from its title treatment, before making its first cut, or upload the series kit, which carries them.
 - Export caption-free episodes from Higgsfield for Beat Sheet (burned-in captions get chopped when shots are trimmed or reordered).
 
 **Done when:** you make a real teaser from Episode 1 of Production No. 001, change it, and post the exported file.
@@ -105,11 +107,11 @@ Sizes are relative (S, M, L), not promises of dates.
 - Collages: suggested frames, preset layouts, edge to edge by default with the space-between setting, and the watermark.
 - Posters (added December 28, 2026), with the recipes in `POSTER-PRESETS.md`:
   - Four genre presets to start: 90's, Coming of Age, Romcom and Dark Academia. Each is a fixed design recipe (frame choice, colour grade, title and tagline setting, texture), not AI. A series defaults to the preset matching its Short Drama Studio look; tweaked posters can be saved as the series' own preset.
-  - The main characters on every poster: each series' main characters are added with their approved character images, and plain-code face matching labels the faces in every shot on upload (no AI cost). Frames with the leads rank first; a two-frame layout joins one frame of each lead when no single frame has both.
+  - The leads on every poster: each series' characters are added with their approved character images and a role (lead, supporting or minor, as in the studio's series record), and plain-code face matching labels the faces in every shot on upload (no AI cost). Frames with the leads rank first; a two-frame layout joins one frame of each lead when no single frame has both. Leads only by default; you can add a supporting character, never a minor one.
   - Text placed automatically and anywhere, the middle included, but never on a face: a buffer around each face, calm areas preferred, contrast checked (soft shadow or gradient when needed), and draggable.
   - Taglines suggested from the script's real lines, with nothing past the spoiler point.
-  - 2:3 poster, 4:5 post, 9:16 Story and thumbnail, each laid out on its own, all watermarked.
-- Hero key art is not made here. One staged poster a season is made in Higgsfield by composite (the cast cut out of real frames or approved character images, only the empty setting generated, about 5–10 credits), then uploaded to the library, where it's watermarked and filed.
+  - 2:3 poster, 4:5 post, 3:4 grid cover, 9:16 Story and thumbnail, each laid out on its own, all watermarked, each passing the thumbnail test (faces and title readable at about 150 pixels wide).
+- Hero key art is not made here. The series poster is made before any episode, once the cast and title are approved, and sets the series' look; later season posters follow it. Each is made in Higgsfield by composite (the cast cut out of real frames or approved character images, only the empty setting generated, about 5–10 credits), then uploaded to the library, where it's watermarked and filed.
 
 **You do:** approve one sample poster per preset, made from Episode 1's real frames, before this milestone is built.
 

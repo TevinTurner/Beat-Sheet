@@ -2,14 +2,21 @@
 
 Drafts, written December 28, 2026. Each preset is a fixed design recipe that Beat Sheet applies the same way every time; no AI decides the style. These recipes are taken from what makes each genre's posters work (principles, never a copy of any one poster). They become final only after you approve sample posters made from real frames of your episodes, and they change whenever a poster teaches us something.
 
+## Where these come from (December 29, 2026)
+
+The presets follow the studio's poster-design guide (researched short-drama covers and film-poster craft), so the everyday posters made here and the series poster made in Higgsfield share one approach. The series poster is made before any episode, once the cast and title are approved; it sets the series' look, and each series' preset is tuned to match it.
+
 ## Rules every preset follows
 
-- **The main characters are on the poster.** Frames are ranked by the series' main characters (matched against their approved character images), faces clear, eyes open, a strong expression. For two leads, frames with both rank first; if none has both, the two-frame layout joins one frame of each.
+- **The leads are on the poster.** Each series' characters are listed with their approved character images and a role, the same roles as the studio's series record: **lead**, **supporting** or **minor**. Frames are ranked by the leads (matched against their character images), faces clear, eyes open, a strong expression. For two leads, frames with both rank first; if none has both, the two-frame layout joins one frame of each.
+- **Who's on it is your choice.** Leads only by default. A supporting character can be added (for example behind the leads, as the conflict); minor characters never appear.
 - **Text can go anywhere, the middle included, but never on a face.** Each face has a buffer around it that text can't enter. If text would touch a face, it shrinks, breaks onto two lines, or slides to the nearest clear space.
 - **Readable:** light text on dark areas and dark on light; a soft shadow or gradient when contrast is weak.
-- **Every size laid out separately:** 2:3 poster, 4:5 post, 9:16 Story (clear of the app's buttons) and a thumbnail.
+- **Every size laid out separately:** 2:3 poster, 4:5 post, 3:4 grid cover, 9:16 Story (clear of the app's buttons) and a thumbnail.
+- **The thumbnail test:** before export, the poster is checked shrunk to about 150 pixels wide; the faces and the title must still read, or the app suggests a bigger crop or larger title.
 - **Series fonts:** the title in the series' title font, the tagline in its companion font. The type notes below describe how the preset sets them (size, case, spacing), not which font.
-- **Taglines are real lines from the script,** never invented, and nothing after the spoiler point.
+- **Taglines are real lines from the script,** never invented, and nothing after the spoiler point. Suggestions favour lines that raise a question over lines that explain.
+- **No clichés by default:** layouts avoid the back-to-back pose on a white background, floating giant heads and the everyone-crammed-in collage.
 - **Watermarked,** like every export.
 - **Matches the series' look:** a series made in a Short Drama Studio look defaults to the preset of the same name. You can switch it, and save any tweaked poster as the series' own preset.
 
@@ -23,7 +30,7 @@ The glossy studio romcom and drama poster of the 1990s: bright, confident, built
 | Grade | Warm and glossy, rich skin tones, slightly heightened colour, gentle bloom on highlights |
 | Title | Large, centred, often across the middle between or just below the leads; generous letter spacing |
 | Tagline | One line above the title or at the top, small capitals |
-| Credit block | Optional billing block at the bottom in condensed type (Small Hours Pictures, the series name) |
+| Credit block | Optional billing block at the bottom in condensed type (Small Hours Pictures, the series name); only real credits, never invented ones |
 | Texture | Fine 35 mm grain |
 | Space | Faces big, a full frame |
 
