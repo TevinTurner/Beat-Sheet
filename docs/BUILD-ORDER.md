@@ -78,6 +78,7 @@ Sizes are relative (S, M, L), not promises of dates.
 - Black text cards: a plain black screen with text ("THIS FRIDAY", a release date), dropped anywhere in the cut.
 - The caption preset: pick "caption" on a shot and the line comes from the script, set clean at the bottom of the safe area. No speech recognition, no extra AI cost.
 - Settings → Series fonts (added December 28, 2026): for each series, a title font and a plain companion font, picked from Google Fonts or uploaded as a font file (.ttf, .otf or .woff2). The file is kept in private storage, so the browser preview and the worker's export use the same font. A series with no fonts set falls back to one default plain font. Uploads show a reminder that a bought font's license must allow use in posted video.
+- The series kit (added December 29, 2026; format in `SERIES-KIT.md`): upload one file made from the studio's series record, check it, preview it, and apply it to set up a series in one step: title, look and poster preset, accent colour, fonts, and the characters with their images and roles (stored now, used from Milestone 6). Nothing changes until you press Apply.
 - The cut file and its versions. The instant preview in the browser from the low-res copies and the song.
 
 **4b. Make it yours, and export**
@@ -87,7 +88,7 @@ Sizes are relative (S, M, L), not promises of dates.
 
 **You do:**
 - Move Supabase to Pro ($25 a month) when full-length episodes start going in (the Free plan stops at 50 MB a file).
-- Choose each series' fonts, from its title treatment, before making its first cut.
+- Choose each series' fonts, from its title treatment, before making its first cut, or upload the series kit, which carries them.
 - Export caption-free episodes from Higgsfield for Beat Sheet (burned-in captions get chopped when shots are trimmed or reordered).
 
 **Done when:** you make a real teaser from Episode 1 of Production No. 001, change it, and post the exported file.

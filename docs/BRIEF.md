@@ -149,6 +149,11 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
 - No visible watermark is removal-proof (AI erasing tools exist); smart placement makes removal much harder and messier. It's a deterrent and a credit, not a lock.
 - Everything posted carries it; clean masters stay private and downloadable.
 
+## Series kit (added December 29, 2026)
+
+- One file, made by Claude from the studio's series record, sets up a series in one step: title, look and poster preset, accent colour, fonts, and the characters with their approved images and roles. Format in `SERIES-KIT.md`.
+- You upload it; Beat Sheet checks it, previews it and applies it only when you press Apply. No connection between Beat Sheet and Claude: it's a file you choose to upload.
+
 ## Settings, and what it's costing (added December 24, 2026)
 
 One Settings screen with three sections:
