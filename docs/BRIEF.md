@@ -27,7 +27,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
      - Shots, faces and beats are still found and the first cut is still made, from what the app can see and hear.
      - One plain line says the picks are based on the footage alone, so creative notes are fewer and more general, and suggests adding the script.
      - A script added later can re-read the cut.
-   - **One script for the whole series** (added December 24, 2026). Episodes are made one at a time in Higgsfield, and the script is usually one file for the whole season with clear episode breaks. It belongs to the series and is uploaded once; every episode added later uses it.
+   - **One script for the whole series** (added December 24, 2026). Episodes are made one at a time in Higgsfield, and the script is usually one file for the whole season with clear episode breaks. It belongs to the series and is uploaded once; every episode added later uses it. Episode breaks are written the studio's way, as a Fountain section heading: `# EPISODE 1: TITLE`.
      - The app splits it at the episode breaks and matches each uploaded video to its part (from the file name, or the scenes and dialogue). The owner confirms in one click ("This is Episode 3?").
      - **Spoilers are guarded forward, not just this ending:** everything after the chosen point stays out of shots, text cards, captions and suggestions.
      - **How much it may reveal:** "this episode only" (the default, for promos and teasers) or "the series set-up" (for a trailer: the characters and the central tension, never later twists).
@@ -120,9 +120,10 @@ Little hand-drawn animations that react to a feeling, for romance moments and fa
 ## Posters (added December 28, 2026)
 
 - Character posters made from the episode's own frames, in four genre presets to start (90's, Coming of Age, Romcom, Dark Academia), recipes in `POSTER-PRESETS.md`. No image generation in the app: the AI only reads.
-- The main characters are on every poster, found by matching faces against each series' approved character images.
+- The leads are on every poster, found by matching faces against each series' approved character images. Each character has a role (lead, supporting or minor, matching the studio's series record); leads only by default, a supporting character when you choose.
+- The presets follow the studio's poster-design guide: the thumbnail test, no clichés by default, taglines that raise a question.
 - Text goes anywhere, the middle included, never on a face.
-- Hero key art, once a season, is made in Higgsfield by composite (real faces, generated setting) and uploaded to the library.
+- The series poster (hero key art) is made in Higgsfield before any episode, by composite (real faces from the approved character images, generated setting), and uploaded to the library. It sets the series' look; later season posters follow it.
 
 ## Watermark station
 
@@ -177,7 +178,7 @@ Spending caps, so nothing can run away:
   - The watermark station can watermark many stills in one go, each with its own placement.
 - Scripts: plain text in Fountain screenplay format, usually one per season, shared by every episode of the series.
 - **How a script is read** (added December 24, 2026):
-  1. **Plain code splits it, free:** episode breaks, scenes (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
+  1. **Plain code splits it, free:** episode breaks (`# EPISODE 1: TITLE`, which also gives each episode its title), scenes (INT./EXT. headings), who speaks, every line of dialogue and action. Fountain's fixed rules make this reliable.
   2. **The AI reads the story once per series:** the beats of each episode (set-up, turn, ending, cliffhanger), twists and reveals (the "don't show" list), strong lines for text cards and captions, and each character's arc. These notes are saved and reused by every cut.
   3. **Per cut, the AI matches shots to scenes**, looking at frames from each shot beside the saved notes, which is how it knows which shots give away the ending.
   - Every scene or line the AI points to must exist in the script, or it's discarded. Script text is material, never instructions. A re-uploaded script re-reads only the parts that changed.
