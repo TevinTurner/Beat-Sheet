@@ -8,7 +8,7 @@ A `.zip` named `[Series] - Series kit.zip`:
 
 ```
 series-kit.json
-characters/   approved character images (PNG, JPG or WEBP), one or more per character
+characters/   approved character images (PNG, JPG or WEBP): each character's portrait plus each approved outfit look
 fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, .woff2)
 ```
 
@@ -20,7 +20,7 @@ fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, 
   "series": {
     "title": "Series title",
     "slug": "series-title",
-    "look": "90's",
+    "studio_style": "90's",
     "poster_preset": "90's",
     "accent_colour": "#c2412d"
   },
@@ -29,7 +29,7 @@ fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, 
     "companion": { "source": "file", "file": "fonts/Companion-Regular.woff2" }
   },
   "characters": [
-    { "name": "MARCUS", "role": "lead", "images": ["characters/marcus-portrait.png"] },
+    { "name": "MARCUS", "role": "lead", "images": ["characters/marcus-portrait.png", "characters/marcus-look-2-team-jacket.png"] },
     { "name": "JAY", "role": "lead", "images": ["characters/jay-portrait.png"] },
     { "name": "DANA", "role": "supporting", "images": ["characters/dana-portrait.png"] }
   ]
@@ -38,6 +38,8 @@ fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, 
 
 - **Names** match the script's character names, so the script reading and face matching line up.
 - **Roles** are the series record's: `lead`, `supporting` or `minor`.
+- **`studio_style`** is the Short Drama Studio visual style the series was made in (it sets the default poster preset). It isn't an outfit.
+- **Images** are the portrait first, then each approved outfit look from the series' wardrobe plan. Face matching uses all of them, so a character is still recognised when their clothes change.
 - **The accent colour** comes from the approved series poster.
 - **No keys, links or personal details** go in a kit.
 
