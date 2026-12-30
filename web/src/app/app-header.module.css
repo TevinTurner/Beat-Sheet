@@ -1,0 +1,16 @@
+.top { display: flex; align-items: center; gap: 22px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.mark { width: 150px; height: auto; }
+.signout { margin-left: auto; }
+.phoneMenu { display: none; position: relative; margin-left: auto; }
+.phoneMenu > button { display: grid; }
+.menuPanel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 12; min-width: 180px; padding: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+}
+.menuPanel button { width: 100%; }
+@media (max-width: 640px) {
+  .top { gap: 10px; padding: 10px 14px; }
+  .mark { width: 110px; }
+  .signout { display: none; }
+  .phoneMenu { display: block; }
+}

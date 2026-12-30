@@ -1,23 +1,38 @@
 import "server-only";
 
-/**
- * Asks the worker (Modal) to make a file's thumbnail. Fire and forget: the worker answers at once
- * and the picture appears on the next refresh. Until WORKER_URL and WORKER_SHARED_SECRET are set,
- * this does nothing and files keep their plain tiles.
- */
-export async function requestThumbnail(fileId: string): Promise<void> {
+/** True when the worker's address and shared secret are set (in Vercel → Environment Variables). */
+export function workerReady(): boolean {
+  return Boolean(process.env.WORKER_URL?.trim() && process.env.WORKER_SHARED_SECRET?.trim());
+}
+
+/** Sends one request to the worker (Modal). The worker answers at once and does the work in the background. */
+async function callWorker(path: string, body: Record<string, string>): Promise<boolean> {
   const url = process.env.WORKER_URL?.trim();
   const secret = process.env.WORKER_SHARED_SECRET?.trim();
-  if (!url || !secret) return;
+  if (!url || !secret) return false;
   try {
-    await fetch(`${url.replace(/\/$/, "")}/thumbnail`, {
+    const res = await fetch(`${url.replace(/\/$/, "")}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-worker-secret": secret },
-      body: JSON.stringify({ fileId }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
+    return res.ok;
   } catch {
-    // The worker being down never blocks an upload; the backfill picks up anything missed.
+    return false;
   }
+}
+
+/**
+ * Asks the worker to make a file's thumbnail. Fire and forget: the picture appears on the next
+ * refresh. Until the worker is set up, files keep their plain tiles; the backfill picks up anything missed.
+ */
+export async function requestThumbnail(fileId: string): Promise<void> {
+  await callWorker("/thumbnail", { fileId });
+}
+
+/** Asks the worker to run one watermark job. Returns false if the worker couldn't be reached. */
+export function requestWatermark(jobId: string): Promise<boolean> {
+  return callWorker("/watermark", { jobId });
 }

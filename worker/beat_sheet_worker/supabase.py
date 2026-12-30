@@ -1,9 +1,10 @@
 """The few Supabase calls the worker makes, with the secret key from Modal → Secrets.
 
-The secret key bypasses row-level rules, so every call here names one file by id and
-writes only that file's thumbnail.
+The secret key bypasses row-level rules, so every call here names one row by id: a file's
+thumbnail, one watermark job, or the one watermarked copy that job makes.
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -21,11 +22,36 @@ class Supabase:
     def file(self, file_id: str) -> dict | None:
         res = self.http.get(
             f"{self.url}/rest/v1/files",
-            params={"id": f"eq.{file_id}", "select": "id,kind,status,storage_path,thumb_path"},
+            params={"id": f"eq.{file_id}", "select": "*"},
         )
         res.raise_for_status()
         rows = res.json()
         return rows[0] if rows else None
+
+    def _one(self, table: str, row_id: str) -> dict | None:
+        res = self.http.get(f"{self.url}/rest/v1/{table}", params={"id": f"eq.{row_id}", "select": "*"})
+        res.raise_for_status()
+        rows = res.json()
+        return rows[0] if rows else None
+
+    def job(self, job_id: str) -> dict | None:
+        return self._one("watermark_jobs", job_id)
+
+    def watermark(self, watermark_id: str) -> dict | None:
+        return self._one("watermarks", watermark_id)
+
+    def update_job(self, job_id: str, fields: dict) -> None:
+        res = self.http.patch(
+            f"{self.url}/rest/v1/watermark_jobs",
+            params={"id": f"eq.{job_id}"},
+            json={**fields, "updated_at": datetime.now(UTC).isoformat()},
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
+    def insert_file(self, row: dict) -> None:
+        res = self.http.post(f"{self.url}/rest/v1/files", json=row, headers={"prefer": "return=minimal"})
+        res.raise_for_status()
 
     def missing_thumbnails(self, kinds: frozenset[str]) -> list[str]:
         res = self.http.get(
@@ -49,12 +75,19 @@ class Supabase:
                     out.write(chunk)
         return dst
 
-    def upload(self, path: str, src: Path) -> None:
-        res = self.http.post(
-            f"{self.url}/storage/v1/object/{BUCKET}/{path}",
-            content=src.read_bytes(),
-            headers={"content-type": "image/jpeg", "x-upsert": "true", "cache-control": "3600"},
-        )
+    def upload(self, path: str, src: Path, content_type: str = "image/jpeg") -> None:
+        with src.open("rb") as body:
+            res = self.http.post(
+                f"{self.url}/storage/v1/object/{BUCKET}/{path}",
+                content=body,
+                headers={
+                    "content-type": content_type,
+                    "content-length": str(src.stat().st_size),
+                    "x-upsert": "true",
+                    "cache-control": "3600",
+                },
+                timeout=600,
+            )
         res.raise_for_status()
 
     def set_thumb(self, file_id: str, path: str) -> None:

@@ -6,7 +6,7 @@ import s from "./library.module.css";
 type Folder = { id: string; name: string };
 
 /**
- * The ⋯ menu on each file: Open, Edit details, Move to folder, Download, Delete.
+ * The ⋯ menu on each file: Open, Edit details, Move to folder, Download, Watermark (stills and episodes), Delete.
  * A small popover on a computer (it opens upward near the bottom of the window); a sheet that
  * slides up from the bottom on a phone. Arrow keys move between items, Esc closes it.
  */
@@ -20,6 +20,7 @@ export function FileMenu({
   onEdit,
   onMove,
   onDownload,
+  onWatermark,
   onDelete,
 }: {
   name: string;
@@ -31,6 +32,7 @@ export function FileMenu({
   onEdit: () => void;
   onMove: (folderId: string) => void;
   onDownload: () => void;
+  onWatermark?: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -149,6 +151,11 @@ export function FileMenu({
                 {canOpen && (
                   <button role="menuitem" className={s.menuItem} onClick={() => pick(onDownload)}>
                     Download
+                  </button>
+                )}
+                {onWatermark && (
+                  <button role="menuitem" className={s.menuItem} onClick={() => pick(onWatermark)}>
+                    Watermark
                   </button>
                 )}
                 <hr className={s.menuRule} />

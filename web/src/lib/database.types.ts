@@ -31,9 +31,21 @@ export type Database = {
         Relationships: [];
       };
       files: {
-        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null };
-        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null };
-        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null };
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; source_file_id: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null };
+        Relationships: [];
+      };
+      watermarks: {
+        Row: { id: string; owner_id: string; name: string; storage_path: string | null; width_px: number | null; height_px: number | null; size_pct: number; opacity_pct: number; placement: string; is_default: boolean; created_at: string };
+        Insert: { id?: string; owner_id?: string; name: string; storage_path?: string | null; width_px?: number | null; height_px?: number | null; size_pct?: number; opacity_pct?: number; placement?: string; is_default?: boolean; created_at?: string };
+        Update: { id?: string; owner_id?: string; name?: string; storage_path?: string | null; width_px?: number | null; height_px?: number | null; size_pct?: number; opacity_pct?: number; placement?: string; is_default?: boolean; created_at?: string };
+        Relationships: [];
+      };
+      watermark_jobs: {
+        Row: { id: string; owner_id: string; file_id: string; watermark_id: string | null; size_pct: number; opacity_pct: number; placement: string; status: string; error: string | null; result_file_id: string | null; layout: Json | null; created_at: string; updated_at: string };
+        Insert: { id?: string; owner_id?: string; file_id: string; watermark_id?: string | null; size_pct: number; opacity_pct: number; placement: string; status?: string; error?: string | null; result_file_id?: string | null; layout?: Json | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; watermark_id?: string | null; size_pct?: number; opacity_pct?: number; placement?: string; status?: string; error?: string | null; result_file_id?: string | null; layout?: Json | null; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       settings: {

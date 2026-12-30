@@ -41,6 +41,7 @@ type FileRow = {
   reject_reason: string | null;
   note: string | null;
   thumb_url?: string | null;
+  source_file_id?: string | null;
   created_at: string;
 };
 export type LibraryData = {
@@ -306,6 +307,7 @@ export function Library({
       void downloadFile(f.id).catch((err) =>
         setNotice(err instanceof Error ? err.message : "Couldn't download the file."),
       ),
+    onWatermark: (f) => router.push(`/watermark?files=${f.id}`),
   };
 
   const logoCount = data.files.filter((f) => f.kind === "logo").length;
@@ -603,6 +605,7 @@ type RowActions = {
   onOpen: (f: FileRow, list: FileRow[]) => void;
   onEdit: (f: FileRow) => void;
   onDownload: (f: FileRow) => void;
+  onWatermark: (f: FileRow) => void;
 };
 
 // The list/grid choice is remembered on this device.
@@ -651,7 +654,25 @@ function Status({ f }: { f: FileRow }) {
   );
 }
 
-function FileList({ files, describe, ...a }: RowActions & { files: FileRow[]; describe?: (f: FileRow) => string }) {
+type ListProps = RowActions & { files: FileRow[]; describe?: (f: FileRow) => string };
+
+/** Watermarked copies sit in their own small group under the originals they came from. */
+function FileList({ files, ...rest }: ListProps) {
+  const originals = files.filter((f) => !f.source_file_id);
+  const copies = files.filter((f) => f.source_file_id);
+  if (!copies.length) return <FileRows files={files} {...rest} />;
+  return (
+    <>
+      {originals.length > 0 && <FileRows files={originals} {...rest} />}
+      <h4 className={s.copies}>
+        <span aria-hidden="true">◩</span> Watermarked <span className={s.count}>{copies.length}</span>
+      </h4>
+      <FileRows files={copies} {...rest} />
+    </>
+  );
+}
+
+function FileRows({ files, describe, ...a }: ListProps) {
   const menu = (f: FileRow, className?: string) => (
     <FileMenu
       name={f.original_name}
@@ -663,6 +684,11 @@ function FileList({ files, describe, ...a }: RowActions & { files: FileRow[]; de
       onEdit={() => a.onEdit(f)}
       onMove={(id) => a.onMove(f.id, id)}
       onDownload={() => a.onDownload(f)}
+      onWatermark={
+        f.status === "ready" && !f.source_file_id && (f.kind === "still" || f.kind === "episode")
+          ? () => a.onWatermark(f)
+          : undefined
+      }
       onDelete={() => a.onDelete(f)}
     />
   );

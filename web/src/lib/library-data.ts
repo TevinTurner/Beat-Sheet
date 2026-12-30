@@ -13,7 +13,7 @@ export async function loadLibrary() {
     supabase
       .from("files")
       .select(
-        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, thumb_path, created_at",
+        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(1000),
