@@ -339,3 +339,31 @@
   .mark { width: 96px; }
   .signout button { padding: 7px 10px; font-size: 14px; }
 }
+
+/* Phones: logo on the left, the menu button on the right; the menu slides in from the right
+   and holds series, folders and Sign out. The main sections are in the bottom tab bar. */
+.navSignout { display: none; }
+@media (max-width: 640px) {
+  .menuButton { order: 3; margin-left: auto; }
+  .top .signout { display: none; }
+  .navSignout { display: block; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+  .navSignout button { width: 100%; }
+  .side {
+    left: auto;
+    right: 0;
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 0.4);
+    transform: translateX(100%);
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .sideOpen { transform: none; }
+}
+/* Phone viewer: the name gets its own line, with the buttons in a row underneath. */
+@media (max-width: 640px) {
+  .viewerScrim { --bar: 104px; }
+  .viewerBar { flex-wrap: wrap; align-content: center; row-gap: 8px; padding: 8px 12px; }
+  .viewerTitle { flex: 1 1 100%; }
+  .viewerActions { flex: 1 1 100%; }
+  .viewerActions button { flex: 1; padding: 8px 6px; font-size: 14px; }
+}

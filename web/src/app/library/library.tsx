@@ -345,6 +345,12 @@ export function Library({
           </button>
         ))}
 
+        {/* On a phone, Sign out lives here instead of the top bar. */}
+        <form action="/auth/signout" method="post" className={s.navSignout}>
+          <button type="submit" className={s.ghost}>
+            Sign out
+          </button>
+        </form>
       </nav>
 
       <main

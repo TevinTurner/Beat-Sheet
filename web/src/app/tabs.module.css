@@ -16,3 +16,38 @@
 .tab[aria-current="page"] { color: var(--paper); border-bottom-color: var(--safelight); }
 .tab:focus-visible { outline: 2px solid var(--safelight); outline-offset: -2px; border-radius: 3px; }
 @media (max-width: 640px) { .tab { padding: 0 8px; font-size: 15px; } }
+
+/* Phones: a bottom tab bar replaces the top tabs. It sits under popups and the viewer. */
+.bottom { display: none; }
+@media (max-width: 640px) {
+  .tabs { display: none; }
+  .bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .bottomTab {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 8px 0 7px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    border-top: 2px solid transparent;
+    margin-top: -1px;
+  }
+  .bottomTab[aria-current="page"] { color: var(--paper); border-top-color: var(--safelight); }
+  .bottomTab:focus-visible { outline: 2px solid var(--safelight); outline-offset: -3px; }
+  .icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .bottomTab[aria-current="page"] .icon { fill: rgb(255 75 31 / 0.18); }
+}
