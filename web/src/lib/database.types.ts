@@ -7,9 +7,9 @@ export type Database = {
   public: {
     Tables: {
       series: {
-        Row: { id: string; owner_id: string; title: string; created_at: string };
-        Insert: { id?: string; owner_id?: string; title: string; created_at?: string };
-        Update: { id?: string; owner_id?: string; title?: string; created_at?: string };
+        Row: { id: string; owner_id: string; title: string; description: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; title: string; description?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; title?: string; description?: string | null; created_at?: string };
         Relationships: [];
       };
       seasons: {
@@ -19,9 +19,9 @@ export type Database = {
         Relationships: [];
       };
       episodes: {
-        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; created_at: string };
-        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; created_at?: string };
-        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; created_at?: string };
+        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; created_at?: string };
         Relationships: [];
       };
       folders: {
@@ -31,9 +31,9 @@ export type Database = {
         Relationships: [];
       };
       files: {
-        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null };
-        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null };
-        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null };
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null };
         Relationships: [];
       };
       settings: {

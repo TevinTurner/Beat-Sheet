@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanText,
   guessEpisode,
   guessKind,
   guessSeason,
   isAllowed,
   mimeFromName,
+  renamedFile,
   safeName,
   signedUploadEndpoint,
   sniff,
@@ -128,5 +130,27 @@ describe("viewAs", () => {
   it("falls back to the file type", () => {
     expect(viewAs("other", "clip.mp4")).toBe("video");
     expect(viewAs("other", "mystery.bin")).toBeNull();
+  });
+});
+
+describe("cleanText", () => {
+  it("trims, turns empty into null and refuses what's too long", () => {
+    expect(cleanText("  hi \r\n there ", 20)).toBe("hi \n there");
+    expect(cleanText("   ", 20)).toBeNull();
+    expect(cleanText(null, 20)).toBeNull();
+    expect(cleanText("x".repeat(21), 20)).toBeUndefined();
+    expect(cleanText(5, 20)).toBeUndefined();
+  });
+});
+
+describe("renamedFile", () => {
+  it("keeps the extension and refuses unsafe names", () => {
+    expect(renamedFile("Dax Stone Video - Preggo.mp4", " Episode 1 - The Call.mp4 ")).toBe("Episode 1 - The Call.mp4");
+    expect(renamedFile("a.MP4", "b.mp4")).toBe("b.mp4");
+    expect(renamedFile("a.mp4", "b.mov")).toBeNull();
+    expect(renamedFile("a.mp4", "b")).toBeNull();
+    expect(renamedFile("a.mp4", ".mp4")).toBeNull();
+    expect(renamedFile("a.mp4", "../b.mp4")).toBeNull();
+    expect(renamedFile("a.mp4", "")).toBeNull();
   });
 });
