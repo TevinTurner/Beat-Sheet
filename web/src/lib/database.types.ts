@@ -24,12 +24,6 @@ export type Database = {
         Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
         Relationships: [];
       };
-      folders: {
-        Row: { id: string; owner_id: string; name: string; created_at: string };
-        Insert: { id?: string; owner_id?: string; name: string; created_at?: string };
-        Update: { id?: string; owner_id?: string; name?: string; created_at?: string };
-        Relationships: [];
-      };
       collections: {
         Row: { id: string; owner_id: string; name: string; created_at: string };
         Insert: { id?: string; owner_id?: string; name: string; created_at?: string };
@@ -43,9 +37,9 @@ export type Database = {
         Relationships: [];
       };
       files: {
-        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; source_file_id: string | null; deleted_at: string | null; replaces_id: string | null; content_hash: string | null };
-        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
-        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; source_file_id: string | null; deleted_at: string | null; replaces_id: string | null; content_hash: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
         Relationships: [];
       };
       watermarks: {
