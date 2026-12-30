@@ -30,7 +30,15 @@ export type JobView = {
   result: { id: string; name: string; thumb_url: string | null; url: string | null } | null;
 };
 
-export type Candidate = { id: string; name: string; kind: string; series: string | null; thumb_url: string | null };
+export type Candidate = {
+  id: string;
+  name: string;
+  kind: string;
+  series: string | null;
+  /** The series' own default watermark, if it has one. */
+  mark?: string | null;
+  thumb_url: string | null;
+};
 
 /** Signs many private paths at once. A path that fails just gets no link. */
 async function sign(supabase: Client, paths: (string | null | undefined)[], seconds: number) {
@@ -142,9 +150,10 @@ export async function loadStation() {
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500),
-    supabase.from("series").select("id, title"),
+    supabase.from("series").select("id, title, default_watermark_id"),
   ]);
   const titles = new Map((series.data ?? []).map((s) => [s.id, s.title]));
+  const marks = new Map((series.data ?? []).map((s) => [s.id, s.default_watermark_id]));
   const thumbs = await sign(
     supabase,
     (files.data ?? []).map((f) => f.thumb_path),
@@ -159,6 +168,7 @@ export async function loadStation() {
       name: f.original_name,
       kind: f.kind,
       series: f.series_id ? (titles.get(f.series_id) ?? null) : null,
+      mark: f.series_id ? (marks.get(f.series_id) ?? null) : null,
       thumb_url: f.thumb_path ? (thumbs.get(f.thumb_path) ?? null) : null,
     }));
   return { watermarks, jobs, candidates, failed: Boolean(files.error || series.error) };

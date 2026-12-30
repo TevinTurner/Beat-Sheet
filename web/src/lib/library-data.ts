@@ -7,10 +7,13 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files] = await Promise.all([
-    supabase.from("series").select("id, title, description").order("created_at"),
+  const [series, seasons, episodes, collections, members, files, watermarks] = await Promise.all([
+    supabase.from("series").select("id, title, description, default_watermark_id").order("created_at"),
     supabase.from("seasons").select("id, series_id, number").order("number"),
-    supabase.from("episodes").select("id, season_id, number, title, synopsis").order("number"),
+    supabase
+      .from("episodes")
+      .select("id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram")
+      .order("number"),
     supabase.from("collections").select("id, name").order("name"),
     supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
     supabase
@@ -20,6 +23,8 @@ export async function loadLibrary() {
       )
       .order("created_at", { ascending: false })
       .limit(1000),
+    // Names only, for choosing a series' default watermark.
+    supabase.from("watermarks").select("id, name, is_default").order("created_at"),
   ]);
   // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
   const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
@@ -47,6 +52,7 @@ export async function loadLibrary() {
       files: live.files,
       earlier: live.earlier,
       storage: { used: used ?? 0, limit: STORAGE_LIMIT_BYTES },
+      watermarks: watermarks.data ?? [],
       deleted: withThumbs.filter((f) => f.deleted_at),
     },
   };
