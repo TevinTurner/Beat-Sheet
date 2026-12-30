@@ -79,9 +79,13 @@
 }
 .more {
   margin-left: auto;
-  color: var(--marker-on-dark);
+  color: var(--muted);
   font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s;
 }
+.more:hover { color: var(--paper); }
 
 .series {
   display: grid;

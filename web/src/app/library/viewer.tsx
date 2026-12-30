@@ -19,6 +19,17 @@ async function linkFor(id: string, download = false): Promise<string> {
   return json.url as string;
 }
 
+/** Downloads a file under its current name, through a fresh short-lived link. */
+export async function downloadFile(id: string) {
+  const signed = await linkFor(id, true);
+  const a = document.createElement("a");
+  a.href = signed;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /**
  * Opens one file in a popup over the Library (full screen on a phone): stills full size, videos and songs in a player, scripts as typed text.
  * Arrows step through the list it was opened from. Every view and download asks for a fresh short-lived link.
@@ -79,13 +90,7 @@ export function Viewer({
     if (!file) return;
     setDownloading(true);
     try {
-      const signed = await linkFor(file.id, true);
-      const a = document.createElement("a");
-      a.href = signed;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      await downloadFile(file.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't download the file.");
     } finally {

@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import s from "./library.module.css";
+
+type Folder = { id: string; name: string };
+
+/**
+ * The ⋯ menu on each file: Open, Edit details, Move to folder, Download, Delete.
+ * A small popover on a computer (it opens upward near the bottom of the window); a sheet that
+ * slides up from the bottom on a phone. Arrow keys move between items, Esc closes it.
+ */
+export function FileMenu({
+  name,
+  folderId,
+  folders,
+  canOpen,
+  className,
+  onOpen,
+  onEdit,
+  onMove,
+  onDownload,
+  onDelete,
+}: {
+  name: string;
+  folderId: string | null;
+  folders: Folder[];
+  canOpen: boolean;
+  className?: string;
+  onOpen: () => void;
+  onEdit: () => void;
+  onMove: (folderId: string) => void;
+  onDownload: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<"main" | "folders">("main");
+  const [up, setUp] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  function items() {
+    return Array.from(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not([disabled])") ?? []);
+  }
+
+  function close(returnFocus = true) {
+    setOpen(false);
+    setPage("main");
+    if (returnFocus) button.current?.focus();
+  }
+
+  function toggle() {
+    if (open) return close();
+    const r = button.current?.getBoundingClientRect();
+    setUp(!!r && window.innerHeight - r.bottom < 300);
+    setPage("main");
+    setOpen(true);
+  }
+
+  // Focus the first item whenever the menu opens or changes page; close on a click outside.
+  useEffect(() => {
+    if (!open) return;
+    items()[0]?.focus();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!menu.current?.contains(t) && !button.current?.contains(t)) {
+        setOpen(false);
+        setPage("main");
+      }
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open, page]);
+
+  function onKey(e: KeyboardEvent) {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => list[(n + list.length) % list.length]?.focus();
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(list.length - 1);
+    else if (e.key === "Escape") {
+      e.stopPropagation();
+      if (page === "folders") setPage("main");
+      else close();
+    } else if (e.key === "ArrowLeft" && page === "folders") setPage("main");
+    else if (e.key === "Tab") return close(false);
+    else return;
+    e.preventDefault();
+  }
+
+  function pick(action: () => void) {
+    close();
+    action();
+  }
+
+  return (
+    <div className={`${s.menuWrap} ${className ?? ""}`}>
+      <button
+        ref={button}
+        className={s.more}
+        aria-label={`More for ${name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={toggle}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.7" />
+          <circle cx="12" cy="12" r="1.7" />
+          <circle cx="19" cy="12" r="1.7" />
+        </svg>
+      </button>
+      {open && (
+        <>
+          <div className={s.menuScrim} aria-hidden="true" />
+          <div
+            ref={menu}
+            role="menu"
+            aria-label={name}
+            className={`${s.fileMenu} ${up ? s.menuUp : ""}`}
+            onKeyDown={onKey}
+          >
+            <p className={s.menuTitle}>{name}</p>
+            {page === "main" ? (
+              <>
+                {canOpen && (
+                  <button role="menuitem" className={s.menuItem} onClick={() => pick(onOpen)}>
+                    Open
+                  </button>
+                )}
+                <button role="menuitem" className={s.menuItem} onClick={() => pick(onEdit)}>
+                  Edit details
+                </button>
+                <button
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  className={s.menuItem}
+                  onClick={() => setPage("folders")}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      setPage("folders");
+                    }
+                  }}
+                >
+                  Move to folder <span aria-hidden="true">›</span>
+                </button>
+                {canOpen && (
+                  <button role="menuitem" className={s.menuItem} onClick={() => pick(onDownload)}>
+                    Download
+                  </button>
+                )}
+                <hr className={s.menuRule} />
+                <button role="menuitem" className={`${s.menuItem} ${s.menuDanger}`} onClick={() => pick(onDelete)}>
+                  Delete…
+                </button>
+              </>
+            ) : (
+              <>
+                <button role="menuitem" className={`${s.menuItem} ${s.menuBack}`} onClick={() => setPage("main")}>
+                  <span aria-hidden="true">‹</span> Back
+                </button>
+                <hr className={s.menuRule} />
+                {[{ id: "", name: "No folder" }, ...folders].map((f) => (
+                  <button
+                    key={f.id}
+                    role="menuitemradio"
+                    aria-checked={(folderId ?? "") === f.id}
+                    className={s.menuItem}
+                    onClick={() => pick(() => (folderId ?? "") !== f.id && onMove(f.id))}
+                  >
+                    {f.name}
+                    {(folderId ?? "") === f.id && <span aria-hidden="true">✓</span>}
+                  </button>
+                ))}
+                {folders.length === 0 && (
+                  <p className={s.menuEmpty}>No folders yet. Make one with + New in the sidebar.</p>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

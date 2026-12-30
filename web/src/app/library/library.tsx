@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import {
   KIND_LABEL,
   KINDS,
@@ -20,7 +20,8 @@ import { sendFile, type Prepared } from "./upload";
 import { Tabs } from "../tabs";
 import { IdleGuard } from "./idle-guard";
 import { EditDialog } from "./edit-dialog";
-import { Viewer } from "./viewer";
+import { Viewer, downloadFile } from "./viewer";
+import { FileMenu } from "./file-menu";
 import s from "./library.module.css";
 
 type Series = { id: string; title: string; description: string | null };
@@ -41,10 +42,20 @@ type FileRow = {
   note: string | null;
   created_at: string;
 };
-export type LibraryData = { series: Series[]; seasons: Season[]; episodes: Episode[]; folders: Folder[]; files: FileRow[] };
+export type LibraryData = {
+  series: Series[];
+  seasons: Season[];
+  episodes: Episode[];
+  folders: Folder[];
+  files: FileRow[];
+};
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
-export type View = { type: "all" } | { type: "logos" } | { type: "series"; id: string } | { type: "folder"; id: string };
+export type View =
+  | { type: "all" }
+  | { type: "logos" }
+  | { type: "series"; id: string }
+  | { type: "folder"; id: string };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
   key: string;
@@ -85,7 +96,9 @@ export function Library({
   publishableKey: string;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<View>(start ?? (data.series[0] ? { type: "series", id: data.series[0].id } : { type: "all" }));
+  const [view, setView] = useState<View>(
+    start ?? (data.series[0] ? { type: "series", id: data.series[0].id } : { type: "all" }),
+  );
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -173,12 +186,16 @@ export function Library({
   }
 
   async function runJob(job: Job) {
-    const update = (patch: Partial<Job>) => setJobs((all) => all.map((j) => (j.key === job.key ? { ...j, ...patch } : j)));
+    const update = (patch: Partial<Job>) =>
+      setJobs((all) => all.map((j) => (j.key === job.key ? { ...j, ...patch } : j)));
     try {
       update({ state: "sending", message: undefined });
       await sendFile(job.file, job.prepared, storageEndpoint, publishableKey, (p) => update({ progress: p }));
       update({ state: "checking", progress: 1 });
-      const result = await postJson<{ status: string; reason?: string }>(`/api/uploads/${job.prepared.id}/complete`, {});
+      const result = await postJson<{ status: string; reason?: string }>(
+        `/api/uploads/${job.prepared.id}/complete`,
+        {},
+      );
       if (result.status === "ready") update({ state: "done" });
       else update({ state: "failed", message: result.reason ?? "The file was refused." });
     } catch (err) {
@@ -273,6 +290,20 @@ export function Library({
           ? (seriesTitle(view.id) ?? "Series")
           : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
 
+  const layout = useSyncExternalStore(subscribeLayout, readLayout, () => "list" as Layout);
+  const rowActions: RowActions = {
+    folders: data.folders,
+    layout,
+    onMove: moveFile,
+    onDelete: deleteFile,
+    onOpen: openFile,
+    onEdit: (f) => setEditing({ type: "file", id: f.id }),
+    onDownload: (f) =>
+      void downloadFile(f.id).catch((err) =>
+        setNotice(err instanceof Error ? err.message : "Couldn't download the file."),
+      ),
+  };
+
   const logoCount = data.files.filter((f) => f.kind === "logo").length;
   const activeJobs = jobs.filter((j) => j.state !== "done");
   const doneCount = jobs.filter((j) => j.state === "done").length;
@@ -365,17 +396,39 @@ export function Library({
         onDrop={onDrop}
       >
         <div className={s.head}>
-          <div className={s.titleRow}>
-            <h1 className={s.h1}>{title}</h1>
-            {view.type === "series" && (
-              <button className={s.edit} onClick={() => setEditing({ type: "series", id: view.id })}>
-                Edit
-              </button>
+          <div className={s.headText}>
+            <div className={s.titleRow}>
+              <h1 className={s.h1}>{title}</h1>
+              {view.type === "series" && (
+                <EditButton onClick={() => setEditing({ type: "series", id: view.id })} label="Edit series" />
+              )}
+            </div>
+            {view.type === "series" && data.series.find((x) => x.id === view.id)?.description && (
+              <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
             )}
           </div>
-          <button className={s.primary} onClick={() => picker.current?.click()}>
-            Add files
-          </button>
+          <div className={s.tools}>
+            <div className={s.seg} role="group" aria-label="Show files as">
+              <button aria-pressed={layout === "list"} onClick={() => writeLayout("list")} title="List">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+                <span className={s.srOnly}>List</span>
+              </button>
+              <button aria-pressed={layout === "grid"} onClick={() => writeLayout("grid")} title="Grid">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <rect x="4" y="4" width="7" height="7" rx="1" />
+                  <rect x="13" y="4" width="7" height="7" rx="1" />
+                  <rect x="4" y="13" width="7" height="7" rx="1" />
+                  <rect x="13" y="13" width="7" height="7" rx="1" />
+                </svg>
+                <span className={s.srOnly}>Grid</span>
+              </button>
+            </div>
+            <button className={s.primary} onClick={() => picker.current?.click()}>
+              Add files
+            </button>
+          </div>
           <input
             ref={picker}
             type="file"
@@ -388,9 +441,6 @@ export function Library({
             }}
           />
         </div>
-        {view.type === "series" && data.series.find((x) => x.id === view.id)?.description && (
-          <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
-        )}
 
         {loadError && (
           <p className={s.error} role="alert">
@@ -408,9 +458,7 @@ export function Library({
 
         {(activeJobs.length > 0 || doneCount > 0) && (
           <section className={s.queue} aria-live="polite" aria-label="Uploads">
-            <h2 className={s.h2}>
-              Uploads {doneCount > 0 && <span className={s.muted}>· {doneCount} filed</span>}
-            </h2>
+            <h2 className={s.h2}>Uploads {doneCount > 0 && <span className={s.muted}>· {doneCount} filed</span>}</h2>
             {activeJobs.map((j) => (
               <div key={j.key} className={s.job}>
                 <span className={s.jobName}>{j.file.name}</span>
@@ -449,8 +497,8 @@ export function Library({
           <div className={s.empty}>
             <p className={s.emptyTitle}>Nothing here yet.</p>
             <p className={s.muted}>
-              Drop episodes, the season script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up to{" "}
-              {MAX_BATCH} at a time, {formatBytes(MAX_FILE_BYTES)} each for now.
+              Drop episodes, the season script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up
+              to {MAX_BATCH} at a time, {formatBytes(MAX_FILE_BYTES)} each for now.
             </p>
           </div>
         ) : view.type === "series" ? (
@@ -458,26 +506,22 @@ export function Library({
             files={visible}
             seasons={data.seasons.filter((x) => x.series_id === view.id)}
             episodes={data.episodes}
-            folders={data.folders}
-            onMove={moveFile}
-            onDelete={deleteFile}
-            onOpen={openFile}
-            onEdit={(f) => setEditing({ type: "file", id: f.id })}
+            {...rowActions}
             onEditEpisode={(ep) => setEditing({ type: "episode", id: ep.id })}
           />
         ) : (
           <FileList
             files={visible}
-            folders={data.folders}
             describe={(f) =>
-              [seriesTitle(f.series_id), seasonOf(f.season_id) && `S${seasonOf(f.season_id)!.number}`, episodeOf(f.episode_id) && `E${episodeOf(f.episode_id)!.number}`]
+              [
+                seriesTitle(f.series_id),
+                seasonOf(f.season_id) && `S${seasonOf(f.season_id)!.number}`,
+                episodeOf(f.episode_id) && `E${episodeOf(f.episode_id)!.number}`,
+              ]
                 .filter(Boolean)
                 .join(" · ")
             }
-            onMove={moveFile}
-            onDelete={deleteFile}
-            onOpen={openFile}
-            onEdit={(f) => setEditing({ type: "file", id: f.id })}
+            {...rowActions}
           />
         )}
 
@@ -541,74 +585,149 @@ export function Library({
 function friendly(message: string): string {
   if (/413|too large|exceeded/i.test(message)) return "The file is too large.";
   if (/401|403|signature|jwt|expired/i.test(message)) return "The upload link ran out. Add the file again.";
-  if (/network|failed to fetch|offline/i.test(message)) return "The connection dropped. Try again when you're back online.";
+  if (/network|failed to fetch|offline/i.test(message))
+    return "The connection dropped. Try again when you're back online.";
   return "The upload stopped. Try again.";
 }
 
-function FileList({
-  files,
-  folders,
-  describe,
-  onMove,
-  onDelete,
-  onOpen,
-  onEdit,
-}: {
-  files: FileRow[];
+type Layout = "list" | "grid";
+type RowActions = {
   folders: Folder[];
-  describe?: (f: FileRow) => string;
+  layout: Layout;
   onMove: (id: string, folderId: string) => void;
   onDelete: (f: FileRow) => void;
   onOpen: (f: FileRow, list: FileRow[]) => void;
   onEdit: (f: FileRow) => void;
-}) {
+  onDownload: (f: FileRow) => void;
+};
+
+// The list/grid choice is remembered on this device.
+const LAYOUT_KEY = "beat-sheet:layout";
+const layoutListeners = new Set<() => void>();
+function subscribeLayout(fn: () => void) {
+  layoutListeners.add(fn);
+  window.addEventListener("storage", fn);
+  return () => {
+    layoutListeners.delete(fn);
+    window.removeEventListener("storage", fn);
+  };
+}
+function readLayout(): Layout {
+  return localStorage.getItem(LAYOUT_KEY) === "grid" ? "grid" : "list";
+}
+function writeLayout(next: Layout) {
+  localStorage.setItem(LAYOUT_KEY, next);
+  layoutListeners.forEach((fn) => fn());
+}
+
+/** A stand-in tile until the worker makes real thumbnails (milestone 2). */
+function Tile({ kind, big = false }: { kind: string; big?: boolean }) {
+  const glyph = kind === "episode" ? "▶" : kind === "song" ? "♪" : kind === "script" ? "¶" : kind === "logo" ? "◆" : "";
+  return (
+    <span className={`${big ? s.tileBig : s.tile} ${s[`t_${kind}`] ?? ""}`} aria-hidden="true">
+      {glyph}
+    </span>
+  );
+}
+
+/** Status shows only when a file isn't ready. */
+function Status({ f }: { f: FileRow }) {
+  if (f.status === "ready") return null;
+  return f.status === "rejected" ? (
+    <span className={`${s.status} ${s.statusBad}`}>{f.reject_reason ?? "Refused"}</span>
+  ) : (
+    <span className={`${s.status} ${s.statusBusy}`}>Uploading</span>
+  );
+}
+
+function FileList({ files, describe, ...a }: RowActions & { files: FileRow[]; describe?: (f: FileRow) => string }) {
+  const menu = (f: FileRow, className?: string) => (
+    <FileMenu
+      name={f.original_name}
+      folderId={f.folder_id}
+      folders={a.folders}
+      canOpen={f.status === "ready"}
+      className={className}
+      onOpen={() => a.onOpen(f, files)}
+      onEdit={() => a.onEdit(f)}
+      onMove={(id) => a.onMove(f.id, id)}
+      onDownload={() => a.onDownload(f)}
+      onDelete={() => a.onDelete(f)}
+    />
+  );
+  const name = (f: FileRow) =>
+    f.status === "ready" ? (
+      <button className={s.open} onClick={() => a.onOpen(f, files)}>
+        {f.original_name}
+      </button>
+    ) : (
+      f.original_name
+    );
+  const label = (f: FileRow) => (
+    <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
+  );
+
+  if (a.layout === "grid") {
+    return (
+      <ul className={s.grid}>
+        {files.map((f) => (
+          <li key={f.id} className={s.card}>
+            <div className={s.cardTile}>
+              {f.status === "ready" ? (
+                <button
+                  className={s.tileButton}
+                  onClick={() => a.onOpen(f, files)}
+                  aria-label={`Open ${f.original_name}`}
+                >
+                  <Tile kind={f.kind} big />
+                </button>
+              ) : (
+                <Tile kind={f.kind} big />
+              )}
+              <span className={s.cardKind}>{label(f)}</span>
+              {menu(f, s.cardMenu)}
+              {f.note && <span className={s.noteDot} title={`Note: ${f.note}`} />}
+              {f.status !== "ready" && (
+                <span className={s.cardStatus}>
+                  <Status f={f} />
+                </span>
+              )}
+            </div>
+            <span className={s.cardName} title={f.original_name}>
+              {f.original_name}
+            </span>
+            <span className={s.sub}>
+              {formatBytes(f.size_bytes)}
+              {describe && describe(f) && <> · {describe(f)}</>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <ul className={s.files}>
       {files.map((f) => (
         <li key={f.id} className={s.file}>
-          <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
-          <span className={s.fileName} title={f.original_name}>
-            {f.status === "ready" ? (
-              <button className={s.open} onClick={() => onOpen(f, files)}>
-                {f.original_name}
-              </button>
-            ) : (
-              f.original_name
-            )}
-            {describe && describe(f) && <span className={s.where2}>{describe(f)}</span>}
-            {f.note && (
-              <span className={s.note} title={f.note}>
-                Note: {f.note}
-              </span>
-            )}
+          <Tile kind={f.kind} />
+          <span className={s.fileMain}>
+            <span className={s.fileName} title={f.original_name}>
+              {name(f)}
+            </span>
+            <span className={s.sub}>
+              {label(f)}
+              {describe && describe(f) && <span>{describe(f)}</span>}
+              <Status f={f} />
+              {f.note && (
+                <span className={s.note} title={f.note}>
+                  {f.note}
+                </span>
+              )}
+            </span>
           </span>
-          <span className={s.meta}>
-          <span className={s.muted}>{formatBytes(f.size_bytes)}</span>
-          <span className={f.status === "ready" ? s.ok : f.status === "rejected" ? s.bad : s.muted}>
-            {f.status === "ready" ? "Ready" : f.status === "rejected" ? (f.reject_reason ?? "Refused") : "Uploading"}
-          </span>
-          <select
-            className={s.select}
-            aria-label={`Folder for ${f.original_name}`}
-            value={f.folder_id ?? ""}
-            onChange={(e) => onMove(f.id, e.target.value)}
-          >
-            <option value="">No folder</option>
-            {folders.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-          </span>
-          <span className={s.rowActions}>
-            <button className={s.link} onClick={() => onEdit(f)} aria-label={`Edit details of ${f.original_name}`}>
-              Edit
-            </button>
-            <button className={s.link} onClick={() => onDelete(f)} aria-label={`Delete ${f.original_name}`}>
-              Delete
-            </button>
-          </span>
+          <span className={s.size}>{formatBytes(f.size_bytes)}</span>
+          {menu(f)}
         </li>
       ))}
     </ul>
@@ -619,21 +738,12 @@ function SeriesView({
   files,
   seasons,
   episodes,
-  folders,
-  onMove,
-  onDelete,
-  onOpen,
-  onEdit,
   onEditEpisode,
-}: {
+  ...actions
+}: RowActions & {
   files: FileRow[];
   seasons: Season[];
   episodes: Episode[];
-  folders: Folder[];
-  onMove: (id: string, folderId: string) => void;
-  onDelete: (f: FileRow) => void;
-  onOpen: (f: FileRow, list: FileRow[]) => void;
-  onEdit: (f: FileRow) => void;
   onEditEpisode: (ep: Episode) => void;
 }) {
   const seriesWide = files.filter((f) => !f.season_id);
@@ -650,7 +760,7 @@ function SeriesView({
             {seasonWide.length > 0 && (
               <>
                 <h3 className={s.h3}>For the whole season</h3>
-                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
+                <FileList files={seasonWide} {...actions} />
               </>
             )}
             {eps.map((ep) => {
@@ -663,12 +773,10 @@ function SeriesView({
                       Episode {ep.number}
                       {ep.title && <span className={s.epTitle}>: {ep.title}</span>}
                     </h3>
-                    <button className={s.edit} onClick={() => onEditEpisode(ep)} aria-label={`Edit episode ${ep.number}`}>
-                      Edit
-                    </button>
+                    <EditButton onClick={() => onEditEpisode(ep)} label={`Edit episode ${ep.number}`} />
                   </div>
                   {ep.synopsis && <p className={s.synopsis}>{ep.synopsis}</p>}
-                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
+                  <FileList files={inEp} {...actions} />
                 </div>
               );
             })}
@@ -678,7 +786,7 @@ function SeriesView({
       {seriesWide.length > 0 && (
         <section className={s.season}>
           <h2 className={s.h2}>For the whole series</h2>
-          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
+          <FileList files={seriesWide} {...actions} />
         </section>
       )}
     </div>
@@ -717,7 +825,8 @@ function Filing({
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
   const ready = usable.length > 0 && !missing && (onlyLogos || seriesId !== "new" || newTitle.trim().length > 0);
 
-  const set = (i: number, patch: Partial<Pending>) => setPending(pending.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const set = (i: number, patch: Partial<Pending>) =>
+    setPending(pending.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   async function submit() {
     setBusy(true);
@@ -1033,7 +1142,11 @@ function DeleteDialog({
 }
 
 async function patch(url: string, body: Record<string, string>) {
-  const res = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? "Couldn't save. Try again.");
 }
@@ -1060,7 +1173,14 @@ function Editor({ editing, data, onDone }: { editing: Editing; data: LibraryData
       <EditDialog
         title="Edit series"
         fields={[
-          { key: "title", label: "Title", kind: "line", max: LIMITS.seriesTitle, initial: initial.title, required: true },
+          {
+            key: "title",
+            label: "Title",
+            kind: "line",
+            max: LIMITS.seriesTitle,
+            initial: initial.title,
+            required: true,
+          },
           {
             key: "description",
             label: "Description",
@@ -1131,5 +1251,17 @@ function Editor({ editing, data, onDone }: { editing: Editing; data: LibraryData
       onSave={save(`/api/files/${file.id}`, initial)}
       onCancel={onDone}
     />
+  );
+}
+
+/** The small pencil button beside series and episode titles. */
+function EditButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button className={s.edit} onClick={onClick} aria-label={label}>
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+      </svg>
+      Edit
+    </button>
   );
 }
