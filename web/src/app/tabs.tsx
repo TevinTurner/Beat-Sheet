@@ -16,13 +16,27 @@ const TABS: Tab[] = [
       <path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.4l2 2H19A1.5 1.5 0 0 1 20.5 9v9A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" />
     ),
   },
+  {
+    href: "/watermark",
+    label: "Watermark",
+    icon: (
+      <path d="M6 3.5h12A1.5 1.5 0 0 1 19.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM8 15.5h8" />
+    ),
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: <path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4" />,
+  },
 ];
+
+export type Section = "Home" | "Library" | "Watermark" | "Settings";
 
 /**
  * The main sections. Across the top on a computer; a bar along the bottom on a phone, within
- * reach of a thumb. Watermark and Settings join as they're built.
+ * reach of a thumb.
  */
-export function Tabs({ current }: { current: "Home" | "Library" }) {
+export function Tabs({ current }: { current: Section }) {
   return (
     <>
       <nav className={s.tabs} aria-label="Beat Sheet">

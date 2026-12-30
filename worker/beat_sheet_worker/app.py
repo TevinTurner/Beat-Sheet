@@ -1,16 +1,31 @@
-"""The Modal app: the ping from milestone 0, and thumbnails (milestone 2).
+"""The Modal app: the ping from milestone 0, then thumbnails and the watermark station (milestone 2).
 
-The web app calls POST /thumbnail with a file id and the shared secret; the worker answers at
-once and makes the thumbnail in the background. Watermarking, shots and beats come next
-(docs/BUILD-ORDER.md).
+The web app calls POST /thumbnail with a file id, or POST /watermark with a job id, plus the
+shared secret; the worker answers at once and does the work in the background. Shots and beats
+come next (docs/BUILD-ORDER.md).
 """
 
 import modal
 
+from beat_sheet_worker.faces import MODEL, MODEL_SHA256, MODEL_URL
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("ffmpeg")
-    .pip_install("fastapi[standard]==0.170.4", "httpx==0.29.0")
+    .apt_install("ffmpeg", "curl")
+    .pip_install(
+        "fastapi[standard]==0.170.4",
+        "httpx==0.29.0",
+        "pillow==13.0.0",
+        "numpy==2.6.0",
+        "opencv-python-headless==5.1.0.95",
+    )
+    # The face finder's model: downloaded once when the image is built, and refused unless it
+    # matches the checksum we tested with.
+    .run_commands(
+        f"mkdir -p {MODEL.parent}",
+        f"curl -fsSL -o {MODEL} {MODEL_URL}",
+        f"echo '{MODEL_SHA256}  {MODEL}' | sha256sum -c -",
+    )
     .add_local_python_source("beat_sheet_worker")
 )
 
@@ -49,10 +64,22 @@ def thumbnail(file_id: str) -> str:
     return "made"
 
 
+@app.function(secrets=secrets, timeout=1800, retries=0, cpu=4.0, memory=4096)
+def watermark(job_id: str) -> str:
+    """Runs one watermark job: finds faces, stamps the logo, saves the copy next to the original."""
+    import os
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.watermark import run_job
+
+    return run_job(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), job_id)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
-    """Entry point for the web app: POST /thumbnail {"fileId"} with the x-worker-secret header.
+    """Entry point for the web app, with the x-worker-secret header:
+    POST /thumbnail {"fileId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
     """
@@ -74,6 +101,16 @@ def web():
         if not UUID.match(file_id):
             return JSONResponse({"error": "unknown file"}, status_code=400)
         thumbnail.spawn(file_id)
+        return {"queued": True}
+
+    @api.post("/watermark")
+    def request_watermark(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        if not shared_secret_ok(x_worker_secret, os.environ.get("WORKER_SHARED_SECRET")):
+            return JSONResponse({"error": "not allowed"}, status_code=401)
+        job_id = str(body.get("jobId", ""))
+        if not UUID.match(job_id):
+            return JSONResponse({"error": "unknown job"}, status_code=400)
+        watermark.spawn(job_id)
         return {"queued": True}
 
     return api

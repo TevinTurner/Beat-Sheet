@@ -486,3 +486,7 @@
   width: 2.2em; height: 2.2em; border-radius: 50%; background: rgb(0 0 0 / 0.55); font-size: 0.7em; color: var(--paper);
 }
 .tileBig .tilePlay { font-size: 14px; }
+
+/* Watermarked copies: a small group under the originals in the same place. */
+.copies { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.copies .count { margin-left: 0; }

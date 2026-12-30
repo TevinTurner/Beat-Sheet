@@ -6,7 +6,7 @@ The lab from `../docs/architecture.html`: a Python worker on Modal that does the
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 ruff check .
-pytest                                  # the thumbnail tests use ffmpeg if it's installed
+pytest                                  # ffmpeg tests run if it's installed; face tests need YUNET_MODEL
 modal run -m beat_sheet_worker.app      # needs a Modal account; prints {"ok": true, "ffmpeg": true}
 ```
 
@@ -29,3 +29,24 @@ Scripts and songs get no thumbnail. If the worker is down, uploads still work; r
 2. Deploy: `modal deploy -m beat_sheet_worker.app`. Modal prints the web address of `beat-sheet-worker`.
 3. In Vercel → Environment Variables, set `WORKER_URL` to that address and `WORKER_SHARED_SECRET` to the same value as in Modal, then redeploy.
 4. Make thumbnails for files uploaded before this, from the `worker` folder: `modal run -m beat_sheet_worker.app::catch_up`. It waits until they're all made and prints counts, for example `{'found': 5, 'made': 5, 'skipped': 0, 'failed': 0}`.
+
+## The watermark station (milestone 2)
+
+The web app makes one `watermark_jobs` row per file and sends `POST /watermark {"jobId"}` with the `x-worker-secret` header. The worker checks the secret, answers at once, and in the background (`beat_sheet_worker/watermark.py`):
+
+1. marks the job working, then downloads the original and the chosen logo from the private `vault` bucket;
+2. finds faces with YuNet (`faces.py`): once on a still; on an episode, about one frame a second (at most 60), each face weighted by how much of the episode it's in;
+3. chooses the logo's box (`placement.py`): Near the action (close to the people, off every face, inside the area TikTok's and Instagram's buttons don't cover), Centre (the middle third, moved off faces) or Corner;
+4. stamps the logo (`stamp.py`): Pillow for stills; ffmpeg for episodes, re-encoded with H.264 and the sound copied untouched, trying a smaller encode once if the result is over 50 MB;
+5. saves the copy at `<owner>/<new id>/watermarked.<ext>` with a thumbnail, adds a `files` row next to the original (`source_file_id` points back to it), and marks the job done with the box and faces, so the station can show them.
+
+If anything fails, the job is marked failed with a short reason, and the station offers Try again.
+
+The face model is downloaded when the image is built, from OpenCV's model zoo, and the build stops unless it matches `MODEL_SHA256` in `faces.py`. It is never kept in this repo. To run the face tests locally, download it and set `YUNET_MODEL=/path/to/face_detection_yunet_2023mar.onnx`.
+
+### Setting it up (once)
+
+1. Apply the database change in `supabase/migrations/20261230040000_m2_watermarks.sql`.
+2. Redeploy the worker from the `worker` folder: `modal deploy -m beat_sheet_worker.app`. The first build takes a few minutes longer (OpenCV and the face model).
+3. Nothing changes in Vercel: the station uses the same `WORKER_URL` and `WORKER_SHARED_SECRET`.
+4. In Beat Sheet, open Settings → Watermarks and add your logo as a see-through PNG.
