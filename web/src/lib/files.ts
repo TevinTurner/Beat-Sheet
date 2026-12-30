@@ -206,3 +206,12 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
   return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
+
+/**
+ * Where the browser sends a signed, resumable (TUS) upload. Uploads that carry a signed token in
+ * `x-signature` must go to the `/sign` route; the plain `/upload/resumable` route expects a signed-in
+ * session and refuses them. Uses the direct storage hostname, which Supabase recommends for large files.
+ */
+export function signedUploadEndpoint(projectUrl: string): string {
+  return `${projectUrl.replace(/\/+$/, "").replace(".supabase.co", ".storage.supabase.co")}/storage/v1/upload/resumable/sign`;
+}
