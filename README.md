@@ -2,7 +2,7 @@
 
 A private web app for Small Hours Pictures that turns finished episodes into short promos (teasers, trailers, episode promos and fan montages), using each episode's own script, and puts the studio's watermark on everything it makes.
 
-**Status: being built.** The plan, the research, the screen designs and the architecture are approved, and the build is under way, one milestone at a time ([build order](docs/BUILD-ORDER.md)). Working now: Google sign-in for the owner only, and the Library, where a season's episodes, script, songs, stills and logos upload in one go and file themselves by series, season and episode. Next: the watermark station.
+**Status: being built.** The plan, the research, the screen designs and the architecture are approved, and the build is under way, one milestone at a time ([build order](docs/BUILD-ORDER.md)). Working now: Google sign-in for the owner only; the Library, where a season's episodes, script, songs and stills upload in one go and file themselves by series, season and episode, with collections, versions, Recently deleted and a storage meter; each episode's progress from upload to posted; and the watermark station, which puts the studio's logo on stills and episodes and keeps it clear of faces. Next: reading each episode's shots, beats and script (Milestone 3).
 
 ## Why it exists
 
@@ -39,7 +39,7 @@ The [full map](docs/user-flow.html) also lists all eleven screens, and what each
 - **Notes like an editor would give:** blue-pencil notes on the beat sheet flag a weak first two seconds, text too quick to read, cuts off the beat or a shot that gives away the ending, each with a one-click fix. Creative suggestions follow the studio's own playbook and learn what you keep.
 - **The script protects the ending, and it's optional.** With a script, the app knows the story and keeps the ending out. Without one, it holds back the last part of the episode by default and you drag the marker to where the ending starts; the cut is made from the footage alone. If the AI step fails, you can try again or cut without AI help.
 - **Scripts read in three steps:** plain code splits the script into episodes, scenes and lines; the AI reads the story once per series (beats, twists, strong lines) and saves its notes; each cut then matches shots to scenes. Everything the AI points to is checked against the script.
-- **Folders, filed for you:** series, season, episode, with each episode's cuts, frames and collages inside, plus your own folders for gathering things.
+- **Filed for you:** series, season, episode, with each episode's cuts, frames and collages inside, plus your own collections for gathering things from anywhere (a file can be in several).
 - **Upload a batch at once.** Drop a season's episodes, scripts, songs and stills together; the app sorts them, pairs scripts with episodes for you to confirm, and keeps uploading while you work.
 - **One script for the whole series.** Episodes are uploaded one at a time as they're made, against a season script uploaded once. The app matches each episode to its part of the script, keeps everything after it out of the cut, and lets a trailer reveal the series set-up but never the later twists.
 - **Slow motion, smoothly:** slow any clip to half or quarter speed, or use a one-click speed ramp that lines up with the song's beats. The app fills in the missing frames so slowed clips don't stutter.
