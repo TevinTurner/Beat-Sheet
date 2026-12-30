@@ -134,12 +134,23 @@ export function Station({
     setJobs((all) => [...all.filter((j) => !fresh.some((f) => f.id === j.id)), ...fresh]);
 
   async function add(fileIds: string[]) {
-    const settings = job ? effective(job) : base;
-    if (!settings) return;
+    const current = job ? effective(job) : base;
+    if (!current) return;
+    // A file from a series with its own default watermark starts with that one's settings;
+    // the rest start with the settings on screen.
+    const groups = new Map<string, { settings: Settings; ids: string[] }>();
+    for (const id of fileIds) {
+      const own = watermarks.find((w) => w.id === candidates.find((c) => c.id === id)?.mark);
+      const settings = own ? settingsOf(own) : current;
+      const key = own ? own.id : "";
+      groups.set(key, { settings, ids: [...(groups.get(key)?.ids ?? []), id] });
+    }
     setBusy(true);
     setError(null);
     try {
-      const { jobs: made } = await send<{ jobs: JobView[] }>("/api/watermark-jobs", { fileIds, ...settings });
+      const made: JobView[] = [];
+      for (const g of groups.values())
+        made.push(...(await send<{ jobs: JobView[] }>("/api/watermark-jobs", { fileIds: g.ids, ...g.settings })).jobs);
       merge(made);
       setSelected(made[0]?.id ?? null);
       setPicking(false);
@@ -458,7 +469,8 @@ export function Station({
             </p>
           )}
           <span className={s.grow} />
-          {canMakeThis && (
+          {/* Only when several are waiting: with one, the main button already makes it. */}
+          {canMakeThis && toMake.length > 1 && (
             <button className={lib.ghost} onClick={() => make([current])} disabled={busy}>
               {current.status === "done" ? "Make this copy again" : "Make only this copy"}
             </button>
@@ -470,7 +482,13 @@ export function Station({
           )}
           {toMake.length > 0 ? (
             <button className={lib.primary} onClick={() => make(toMake)} disabled={busy}>
-              {busy ? "Starting…" : toMake.length === 1 ? "Make the copy" : `Make all ${toMake.length} copies`}
+              {busy
+                ? "Starting…"
+                : toMake.length === 1
+                  ? toMake[0].status === "done"
+                    ? "Make the copy again"
+                    : "Make the copy"
+                  : `Make all ${toMake.length} copies`}
             </button>
           ) : (
             <button className={lib.primary} disabled={!done.length || running.length > 0} onClick={downloadAll}>

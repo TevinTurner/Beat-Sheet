@@ -9,6 +9,8 @@ import { KIND_LABEL, formatBytes, type Kind } from "@/lib/files";
 import { IdleGuard } from "../library/idle-guard";
 import type { LibraryData } from "../library/library";
 import { Viewer } from "../library/viewer";
+import { StageTrack } from "../library/stage-track";
+import { episodeProgress, formatDay } from "@/lib/stages";
 import { Tabs } from "../tabs";
 import lib from "../library/library.module.css";
 import s from "./home.module.css";
@@ -25,6 +27,13 @@ function when(iso: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** "2 of 3 episodes posted · last Dec 28, 2026" */
+function postedLine(days: (string | null)[]): string {
+  const posted = days.filter((d): d is string => Boolean(d)).sort();
+  const base = `${posted.length} of ${days.length} ${days.length === 1 ? "episode" : "episodes"} posted`;
+  return posted.length ? `${base} · last ${formatDay(posted[posted.length - 1])}` : base;
+}
+
 /** The first screen after sign-in: series, recent files, storage, and anything that needs fixing. */
 export function Home({ data, loadError, items }: { data: LibraryData; loadError: boolean; items: Attention[] }) {
   const [viewing, setViewing] = useState<string | null>(null);
@@ -32,6 +41,18 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
   const recent = ready.slice(0, 5);
   const used = data.storage?.used ?? storedBytes(data.files);
   const share = used / STORAGE_LIMIT_BYTES;
+
+  // Every episode with files, in series, season and episode order, with where it is.
+  const eps = data.series.flatMap((series) =>
+    data.seasons
+      .filter((x) => x.series_id === series.id)
+      .flatMap((season) =>
+        data.episodes
+          .filter((e) => e.season_id === season.id && data.files.some((f) => f.episode_id === e.id))
+          .map((episode) => ({ series, season, episode, progress: episodeProgress(episode, data.files) })),
+      ),
+  );
+  const upNext = eps.filter((e) => e.progress.at !== "done").slice(0, 5);
 
   const cards = data.series.map((series) => {
     const files = data.files.filter((f) => f.series_id === series.id && f.status !== "rejected");
@@ -46,6 +67,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
       bytes: files.reduce((sum, f) => sum + f.size_bytes, 0),
       latest: files[0]?.created_at ?? null,
       frames: files.slice(0, 4).map((f) => ({ kind: f.kind, url: f.thumb_url ?? null })),
+      episodes: eps.filter((e) => e.series.id === series.id),
     };
   });
 
@@ -86,7 +108,34 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
 
         <div className={s.grid}>
           <div className={s.col}>
-            <section aria-labelledby="series-h">
+            {upNext.length > 0 && (
+              <section aria-labelledby="next-h" className={s.oNext}>
+                <div className={s.sectionHead}>
+                  <h2 id="next-h" className={s.h2}>
+                    Up next
+                  </h2>
+                </div>
+                <ul className={s.next}>
+                  {upNext.map(({ series, season, episode, progress }) => (
+                    <li key={episode.id}>
+                      <Link href={`/library?episode=${episode.id}`} className={s.nextRow}>
+                        <span className={s.nextName}>
+                          <b>
+                            Episode {episode.number}
+                            {episode.title ? `: ${episode.title}` : ""}
+                          </b>
+                          <span className={lib.muted}>
+                            {series.title} · Season {season.number}
+                          </span>
+                        </span>
+                        <StageTrack progress={progress} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section aria-labelledby="series-h" className={s.oSeries}>
               <div className={s.sectionHead}>
                 <h2 id="series-h" className={s.h2}>
                   Your series
@@ -122,6 +171,11 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
+                      {c.episodes.length > 0 && (
+                        <span className={s.posted}>
+                          {postedLine(c.episodes.map((e) => e.episode.posted_on ?? null))}
+                        </span>
+                      )}
                       <span className={s.chips}>
                         {COUNTED.map((k) => (
                           <span key={k} className={s.chip}>
@@ -139,7 +193,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
               </div>
             </section>
 
-            <section aria-labelledby="recent-h">
+            <section aria-labelledby="recent-h" className={s.oRecent}>
               <div className={s.sectionHead}>
                 <h2 id="recent-h" className={s.h2}>
                   Recently added
@@ -185,7 +239,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
 
           <aside className={s.side}>
             {items.length > 0 && <NeedsAttention items={items} />}
-            <section className={s.panel} aria-labelledby="storage-h">
+            <section className={`${s.panel} ${s.oStorage}`} aria-labelledby="storage-h">
               <h2 id="storage-h" className={s.h2}>
                 Storage
               </h2>

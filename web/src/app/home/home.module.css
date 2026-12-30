@@ -334,13 +334,23 @@
   padding: 6px 12px;
 }
 
+/* One column: what to do first (up next, then anything that needs fixing), then your series. */
 @media (max-width: 900px) {
   .grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
   }
+  .col,
   .side {
-    order: -1;
+    display: contents;
   }
+  .oNext { order: 1; }
+  .attention { order: 2; }
+  .oSeries { order: 3; }
+  .oRecent { order: 4; }
+  .oStorage { order: 5; }
 }
 @media (max-width: 640px) {
   .top {
@@ -399,3 +409,15 @@
 .frame { position: relative; overflow: hidden; }
 .frameImg, .thumbImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .thumb { overflow: hidden; }
+
+/* Up next: episodes not posted yet, each with its stage. */
+.next { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.next li + li { border-top: 1px solid var(--line); }
+.nextRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; color: inherit; text-decoration: none; }
+.nextRow:hover { background: #25211b; }
+.nextName { display: grid; gap: 2px; min-width: 0; }
+.nextName b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.posted { color: #9ccfa5; font-size: 13px; }
+@media (max-width: 640px) {
+  .nextRow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes, viewAs } from "@/lib/files";
 import s from "./library.module.css";
+import { ZoomImage } from "./zoom-image";
 
 export type Viewable = {
   id: string;
@@ -195,10 +196,7 @@ function Stage({ file }: { file: Viewable }) {
         {loaded.text}
       </pre>
     );
-  if (as === "image")
-    // A signed, short-lived link: next/image can't optimise or cache it, so a plain img is right here.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className={s.viewerImage} src={loaded.url} alt={file.original_name} />;
+  if (as === "image") return <ZoomImage src={loaded.url} alt={file.original_name} />;
   if (as === "video")
     return playError ? (
       <p className={s.muted}>This browser can&apos;t play this video. Download it to watch.</p>

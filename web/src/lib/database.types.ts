@@ -7,9 +7,9 @@ export type Database = {
   public: {
     Tables: {
       series: {
-        Row: { id: string; owner_id: string; title: string; description: string | null; created_at: string };
-        Insert: { id?: string; owner_id?: string; title: string; description?: string | null; created_at?: string };
-        Update: { id?: string; owner_id?: string; title?: string; description?: string | null; created_at?: string };
+        Row: { id: string; owner_id: string; title: string; description: string | null; default_watermark_id: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; title: string; description?: string | null; default_watermark_id?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; title?: string; description?: string | null; default_watermark_id?: string | null; created_at?: string };
         Relationships: [];
       };
       seasons: {
@@ -19,9 +19,9 @@ export type Database = {
         Relationships: [];
       };
       episodes: {
-        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; created_at: string };
-        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; created_at?: string };
-        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; created_at?: string };
+        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; ready_at: string | null; posted_on: string | null; posted_tiktok: boolean; posted_instagram: boolean; created_at: string };
+        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
+        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
         Relationships: [];
       };
       folders: {

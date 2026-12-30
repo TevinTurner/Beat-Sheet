@@ -606,3 +606,49 @@
   .navClose button:hover { background: #2a261f; }
 }
 .statusStopped { color: #f0b25c; }
+
+/* Episode cards on the series page, and the episode page. */
+.epCard { display: grid; gap: 10px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 12px; background: #1a1713; }
+.epCard + .epCard { margin-top: 12px; }
+.season > .epCard:first-of-type { margin-top: 4px; }
+.epCard .files { background: var(--panel); }
+.epHead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.epName { margin: 0; font-size: 16px; font-weight: 700; }
+.epOpen { padding: 0; border: 0; background: none; color: var(--paper); font: inherit; cursor: pointer; text-align: left; }
+.epOpen:hover { text-decoration: underline; text-underline-offset: 3px; }
+.grow { flex: 1; }
+.ghostSmall { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--paper); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ghostSmall:hover { background: #2a261f; }
+.crumbs { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.crumbs .link { font-size: 13px; }
+.navSubOn { color: var(--paper) !important; background: #25211b; box-shadow: inset 2px 0 0 var(--safelight); }
+
+.steps2 { list-style: none; margin: 0; padding: 0; display: grid; }
+.steps2 li { position: relative; display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 44px; padding: 8px 0 8px 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.steps2 li:first-child { border-top: 0; }
+.steps2 li::before { content: ""; position: absolute; left: 4px; top: 50%; width: 10px; height: 10px; margin-top: -6px; border: 1px solid #5d554a; border-radius: 50%; }
+.steps2 li b { color: var(--paper); font-size: 14px; }
+.steps2 li.stepDone::before { border-color: #7fbf8a; background: #7fbf8a; }
+.steps2 li.stepNow::before { border-color: var(--safelight); background: var(--safelight); box-shadow: 0 0 0 3px rgb(255 77 31 / 0.18); }
+.steps2 li.stepNow b { color: var(--safelight); }
+.steps2 li.stepLater b { color: var(--muted); font-weight: 600; }
+.postForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.postForm .fieldSmall { flex: 0 0 160px; }
+@media (max-width: 640px) {
+  .steps2 li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .steps2 li::before { top: 15px; margin-top: 0; }
+  .epHead { gap: 8px 12px; }
+}
+
+/* Zooming a still in the viewer. */
+.zoom { position: relative; display: grid; place-items: center; }
+.zoomArea { display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; }
+.zoomArea img { transform-origin: center; will-change: transform; }
+.zoomed { cursor: grab; }
+.zoomed:active { cursor: grabbing; }
+.zoomBar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgb(20 18 15 / 0.88); backdrop-filter: blur(6px); }
+.zoomBar button { min-width: 34px; height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--paper); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.zoomBar button:hover:not(:disabled) { background: #2f2a22; }
+.zoomBar button:disabled { opacity: 0.4; cursor: default; }
+.zoomBar button[aria-pressed="true"] { background: #2f2a22; }
+.zoomLevel { min-width: 48px; text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

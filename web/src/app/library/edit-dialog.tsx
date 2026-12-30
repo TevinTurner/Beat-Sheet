@@ -6,8 +6,9 @@ import s from "./library.module.css";
 export type Field = {
   key: string;
   label: string;
-  /** "line" is one line of text; "text" is a few lines (descriptions, synopses, notes). */
-  kind: "line" | "text";
+  /** "line" is one line of text; "text" is a few lines (descriptions, synopses, notes); "choice" picks from options. */
+  kind: "line" | "text" | "choice";
+  options?: { value: string; label: string }[];
   max: number;
   initial: string;
   hint?: string;
@@ -35,7 +36,7 @@ export function EditDialog({
 
   useEffect(() => {
     const returnTo = document.activeElement as HTMLElement | null;
-    form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    form.current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
     return () => returnTo?.focus?.();
   }, []);
 
@@ -110,7 +111,21 @@ export function EditDialog({
                   </span>
                 )}
               </span>
-              {f.kind === "line" ? (
+              {f.kind === "choice" ? (
+                <select
+                  id={id}
+                  className={s.select}
+                  value={value}
+                  aria-describedby={f.hint ? hintId : undefined}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                >
+                  {(f.options ?? []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.kind === "line" ? (
                 <input {...common} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
               ) : (
                 <textarea
