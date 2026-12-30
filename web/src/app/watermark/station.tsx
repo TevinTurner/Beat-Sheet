@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { Candidate, JobView, WatermarkView } from "@/lib/watermark-data";
-import { OPACITY, PLACEMENT_LABEL, safeArea, SIZE, type Placement } from "@/lib/watermarks";
+import { liveBox, OPACITY, previewBox, safeShare, SIZE, type Placement } from "@/lib/watermarks";
 import { AppHeader } from "../app-header";
 import { IdleGuard } from "../library/idle-guard";
 import { downloadFile } from "../library/viewer";
@@ -40,9 +40,12 @@ function writeCleared(ids: string) {
   clearedListeners.forEach((fn) => fn());
 }
 
-const STATUS: Record<JobView["status"], string> = {
+type Status = JobView["status"] | "finding";
+const STATUS: Record<Status, string> = {
+  finding: "Finding faces…",
+  draft: "Not made yet",
   queued: "Waiting",
-  working: "Working…",
+  working: "Making…",
   done: "Ready",
   failed: "Didn't work",
 };
@@ -52,10 +55,21 @@ const settingsOf = (w: WatermarkView): Settings => ({
   opacity: w.opacity_pct,
   placement: w.placement,
 });
+const stored = (j: JobView, fallback: Settings): Settings => ({
+  watermarkId: j.watermark_id ?? fallback.watermarkId,
+  size: j.size_pct,
+  opacity: j.opacity_pct,
+  placement: j.placement,
+});
+const same = (a: Settings, b: Settings) =>
+  a.watermarkId === b.watermarkId && a.size === b.size && a.opacity === b.opacity && a.placement === b.placement;
+const busyJob = (j: JobView) => j.status === "queued" || j.status === "working";
+const finding = (j: JobView) => j.status === "draft" && !j.layout && !j.error;
 
 /**
- * The watermark station: choose stills and episodes from the library, and each gets the logo near
- * the action, clear of faces. Copies are saved next to the originals; the originals never change.
+ * The watermark station. Choosing files adds them and the worker finds their faces straight away;
+ * the logo is then drawn live on each file as you adjust it, placed exactly as the worker will
+ * place it. Make saves the copies next to the originals; the originals never change.
  */
 export function Station({
   watermarks,
@@ -74,12 +88,14 @@ export function Station({
 }) {
   const [jobs, setJobs] = useState(initialJobs);
   const [selected, setSelected] = useState<string | null>(null);
+  const [tweaks, setTweaks] = useState<Record<string, Settings>>({});
+  const [natural, setNatural] = useState<Record<string, { w: number; h: number }>>({});
   const [picking, setPicking] = useState(preselect.length > 0);
   const [showOriginal, setShowOriginal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fallback = watermarks.find((w) => w.is_default) ?? watermarks[0];
-  const [settings, setSettings] = useState<Settings | null>(fallback ? settingsOf(fallback) : null);
+  const base = fallback ? settingsOf(fallback) : null;
   const cleared = useSyncExternalStore(subscribeCleared, readCleared, () => "");
 
   const shown = useMemo(() => {
@@ -87,28 +103,35 @@ export function Station({
     return jobs.filter((j) => !hidden.has(j.id));
   }, [jobs, cleared]);
   const job = shown.find((j) => j.id === selected) ?? shown[0] ?? null;
-  const running = shown.filter((j) => j.status === "queued" || j.status === "working");
-  const done = shown.filter((j) => j.status === "done");
-  const pendingKey = running.map((j) => j.id).join(",");
+  const effective = (j: JobView) => tweaks[j.id] ?? stored(j, base!);
+  const changed = (j: JobView) => j.status === "done" && !same(effective(j), stored(j, base!));
+  const toMake = shown.filter((j) => (j.status === "draft" && !finding(j)) || changed(j));
+  const running = shown.filter(busyJob);
+  const done = shown.filter((j) => j.status === "done" && !changed(j));
+  const watchKey = shown
+    .filter((j) => busyJob(j) || finding(j))
+    .map((j) => j.id)
+    .join(",");
 
-  // While anything is being made, ask for progress every few seconds.
+  // While faces are being found or copies made, ask for progress every few seconds.
   useEffect(() => {
-    if (!pendingKey) return;
+    if (!watchKey) return;
     const timer = window.setInterval(async () => {
       try {
-        const { jobs: fresh } = await send<{ jobs: JobView[] }>(`/api/watermark-jobs?ids=${pendingKey}`);
+        const { jobs: fresh } = await send<{ jobs: JobView[] }>(`/api/watermark-jobs?ids=${watchKey}`);
         setJobs((all) => all.map((j) => fresh.find((f) => f.id === j.id) ?? j));
       } catch {
         // A missed check is fine; the next one catches up.
       }
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [pendingKey]);
+  }, [watchKey]);
 
-  const merge = (fresh: JobView[], replaced?: string) =>
-    setJobs((all) => [...all.filter((j) => j.id !== replaced && !fresh.some((f) => f.id === j.id)), ...fresh]);
+  const merge = (fresh: JobView[]) =>
+    setJobs((all) => [...all.filter((j) => !fresh.some((f) => f.id === j.id)), ...fresh]);
 
-  async function start(fileIds: string[]) {
+  async function add(fileIds: string[]) {
+    const settings = job ? effective(job) : base;
     if (!settings) return;
     setBusy(true);
     setError(null);
@@ -119,27 +142,29 @@ export function Station({
       setPicking(false);
       setShowOriginal(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start.");
+      setError(err instanceof Error ? err.message : "Couldn't add them.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function redo(j: JobView) {
-    if (!settings || !j.file) return;
+  async function make(list: JobView[]) {
+    if (!list.length) return;
     setBusy(true);
     setError(null);
     try {
-      const { jobs: made } = await send<{ jobs: JobView[] }>("/api/watermark-jobs", {
-        fileIds: [j.file.id],
-        ...settings,
-        replaceJobId: j.id,
+      const { jobs: fresh } = await send<{ jobs: JobView[] }>("/api/watermark-jobs/make", {
+        jobs: list.map((j) => ({ id: j.id, ...effective(j) })),
       });
-      merge(made, j.id);
-      setSelected(made[0]?.id ?? null);
+      merge(fresh);
+      setTweaks((all) => {
+        const next = { ...all };
+        for (const j of list) delete next[j.id];
+        return next;
+      });
       setShowOriginal(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't redo it.");
+      setError(err instanceof Error ? err.message : "Couldn't start.");
     } finally {
       setBusy(false);
     }
@@ -171,7 +196,7 @@ export function Station({
   const download = (id: string) =>
     void downloadFile(id).catch((err) => setError(err instanceof Error ? err.message : "Couldn't download it."));
 
-  if (!watermarks.length || !settings) {
+  if (!watermarks.length || !base) {
     return (
       <Shell>
         <div className={s.center}>
@@ -197,7 +222,7 @@ export function Station({
       busy={busy}
       error={error}
       onClose={() => setPicking(false)}
-      onStart={start}
+      onStart={add}
     />
   );
 
@@ -208,8 +233,8 @@ export function Station({
           <div className={s.drop}>
             <h1 className={s.h1}>Watermark stills and episodes</h1>
             <p className={lib.muted}>
-              Choose one file or many from the library. Each gets the logo near the action and never over a face. Copies
-              are saved next to the originals in a Watermarked group; the originals never change.
+              Choose one file or many from the library. You&apos;ll see the logo on each one as you adjust it, kept
+              clear of faces. Copies are saved next to the originals in a Watermarked group; the originals never change.
             </p>
             {!workerReady && (
               <p className={lib.bad}>The worker isn&apos;t set up yet, so nothing can be watermarked.</p>
@@ -227,31 +252,37 @@ export function Station({
   }
 
   const current = job!;
-  const mark = watermarks.find((w) => w.id === current.watermark_id);
-  const changed =
-    current.status !== "queued" &&
-    current.status !== "working" &&
-    (settings.watermarkId !== current.watermark_id ||
-      settings.size !== current.size_pct ||
-      settings.opacity !== current.opacity_pct ||
-      settings.placement !== current.placement);
+  const settings = effective(current);
+  const setSettings = (next: Settings) => {
+    setShowOriginal(false);
+    setTweaks((all) => ({ ...all, [current.id]: next }));
+  };
+  const mark = watermarks.find((w) => w.id === settings.watermarkId) ?? fallback!;
   const layout = current.layout;
-  const ratio = layout ? layout.width / layout.height : 9 / 16;
   const isEpisode = current.file?.kind === "episode";
+  const size = layout ? { w: layout.width, h: layout.height } : natural[current.id];
+  const ratio = size ? size.w / size.h : 9 / 16;
+  const original = isEpisode ? current.file?.thumb_url : (current.file?.url ?? current.file?.thumb_url);
+  const madeCopy = current.status === "done" && !changed(current);
   const resultPicture = isEpisode ? current.result?.thumb_url : (current.result?.url ?? current.result?.thumb_url);
-  const originalPicture = isEpisode ? current.file?.thumb_url : (current.file?.url ?? current.file?.thumb_url);
-  const viewingResult = current.status === "done" && !showOriginal && resultPicture;
-  const safe = layout
-    ? (() => {
-        const a = safeArea(layout.width, layout.height);
-        return { x: a.x / layout.width, y: a.y / layout.height, w: a.w / layout.width, h: a.h / layout.height };
-      })()
-    : undefined;
+  const showResult = madeCopy && !showOriginal && Boolean(resultPicture);
+  const live =
+    !showOriginal && !showResult && mark.logo_url && size
+      ? {
+          url: mark.logo_url,
+          opacity: settings.opacity / 100,
+          box: layout
+            ? liveBox(layout, settings.placement, settings.size, mark.width_px, mark.height_px)
+            : previewBox(settings.placement, settings.size, mark.width_px, mark.height_px, size.w, size.h),
+        }
+      : null;
+  const status = (j: JobView): Status => (finding(j) ? "finding" : changed(j) ? "draft" : j.status);
+  const canMakeThis = !busyJob(current) && !finding(current) && (current.status !== "done" || changed(current));
 
   return (
     <Shell busy={busy}>
       <div className={s.station}>
-        <aside className={s.list} aria-label="Files being watermarked">
+        <aside className={s.list} aria-label="Files to watermark">
           <div className={s.listHead}>
             <h1 className={s.h2}>
               {shown.length} {shown.length === 1 ? "file" : "files"}
@@ -261,7 +292,7 @@ export function Station({
           <div
             className={s.progress}
             role="progressbar"
-            aria-label="Done"
+            aria-label="Copies made"
             aria-valuemin={0}
             aria-valuemax={shown.length}
             aria-valuenow={done.length}
@@ -269,30 +300,31 @@ export function Station({
             <i style={{ width: `${(done.length / shown.length) * 100}%` }} />
           </div>
           <ul className={s.items}>
-            {shown.map((j) => (
-              <li key={j.id}>
-                <button
-                  className={s.item}
-                  aria-current={j.id === current.id ? "true" : undefined}
-                  onClick={() => {
-                    setSelected(j.id);
-                    setShowOriginal(false);
-                  }}
-                >
-                  <span className={s.th}>
-                    {(j.result?.thumb_url ?? j.file?.thumb_url) && (
-                      <img src={(j.result?.thumb_url ?? j.file?.thumb_url)!} alt="" />
-                    )}
-                  </span>
-                  <span className={s.itemName}>{j.file?.name ?? "Removed file"}</span>
-                  <span className={`${s.st} ${s[`st_${j.status}`]}`}>{STATUS[j.status]}</span>
-                </button>
-              </li>
-            ))}
+            {shown.map((j) => {
+              const st = status(j);
+              const thumb =
+                j.status === "done" && !changed(j) ? (j.result?.thumb_url ?? j.file?.thumb_url) : j.file?.thumb_url;
+              return (
+                <li key={j.id}>
+                  <button
+                    className={s.item}
+                    aria-current={j.id === current.id ? "true" : undefined}
+                    onClick={() => {
+                      setSelected(j.id);
+                      setShowOriginal(false);
+                    }}
+                  >
+                    <span className={s.th}>{thumb && <img src={thumb} alt="" />}</span>
+                    <span className={s.itemName}>{j.file?.name ?? "Removed file"}</span>
+                    <span className={`${s.st} ${s[`st_${st}`]}`}>{STATUS[st]}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           <div className={s.listFoot}>
             <button className={lib.ghost} onClick={() => setPicking(true)} disabled={!workerReady}>
-              Choose from the library
+              Add from the library
             </button>
             <button
               className={s.textButton}
@@ -309,31 +341,40 @@ export function Station({
 
         <section className={s.stage} aria-label="Preview">
           <Frame
+            key={current.id}
             className={s.frame}
-            src={viewingResult ? resultPicture : originalPicture}
+            src={showResult ? resultPicture : original}
             ratio={ratio}
             faces={layout?.faces ?? []}
-            showSafe={Boolean(layout)}
-            safe={safe}
+            showSafe={Boolean(size) && !showOriginal}
+            safe={size ? safeShare(size.w, size.h) : undefined}
+            logo={live}
             label={isEpisode ? "Episode · one frame" : "Still"}
+            onSize={(w, h) =>
+              !layout &&
+              w &&
+              h &&
+              natural[current.id]?.w !== w &&
+              setNatural((all) => ({ ...all, [current.id]: { w, h } }))
+            }
           />
-          {current.status === "done" && (
-            <div className={s.toggle} role="group" aria-label="Show">
-              <button aria-pressed={!showOriginal} onClick={() => setShowOriginal(false)}>
-                Watermarked
-              </button>
-              <button aria-pressed={showOriginal} onClick={() => setShowOriginal(true)}>
-                Original
-              </button>
-            </div>
-          )}
-          {(current.status === "queued" || current.status === "working") && (
+          <div className={s.toggle} role="group" aria-label="Show">
+            <button aria-pressed={!showOriginal} onClick={() => setShowOriginal(false)}>
+              {madeCopy ? "Watermarked" : "With logo"}
+            </button>
+            <button aria-pressed={showOriginal} onClick={() => setShowOriginal(true)}>
+              Original
+            </button>
+          </div>
+          {(finding(current) || busyJob(current)) && (
             <p className={s.overlay} role="status">
-              {current.status === "queued"
-                ? "Waiting for the worker…"
-                : isEpisode
-                  ? "Watermarking the episode. This takes a minute or two."
-                  : "Watermarking…"}
+              {finding(current)
+                ? "Finding faces…"
+                : current.status === "queued"
+                  ? "Waiting for the worker…"
+                  : isEpisode
+                    ? "Making the episode. This takes a minute or two."
+                    : "Making the copy…"}
             </p>
           )}
         </section>
@@ -342,61 +383,64 @@ export function Station({
           <div>
             <h2 className={s.fileTitle}>{current.file?.name ?? "Removed file"}</h2>
             <p className={lib.muted}>
-              {current.status === "done"
-                ? `${mark?.name ?? "Watermark"}, ${PLACEMENT_LABEL[current.placement].toLowerCase()}, ${current.size_pct}% wide at ${current.opacity_pct}%. ${
-                    layout?.faces.length
-                      ? "The dashed boxes are the faces it kept clear of."
-                      : "No faces found, so it sits near the middle of the frame."
-                  }`
-                : current.status === "failed"
-                  ? ""
-                  : "Being made with the settings below."}
+              {finding(current)
+                ? "Looking for faces. The logo moves off them as soon as they're found."
+                : layout?.faces.length
+                  ? `The dashed ${layout.faces.length === 1 ? "box is the face" : "boxes are the faces"} it keeps clear of. Changes show straight away.`
+                  : "No faces found. Changes show straight away."}
+              {isEpisode &&
+                " For an episode, one placement is used for its whole length, clear of the faces on screen most."}
             </p>
           </div>
-          {current.status === "failed" && (
+          {current.error && (
             <div className={lib.error} role="alert">
-              {current.error ?? "This one didn't work."}{" "}
+              {current.error}{" "}
               <button className={s.textButton} onClick={() => retry(current)}>
                 Try again
               </button>
             </div>
           )}
 
-          <details className={s.adjust} open>
-            <summary>Adjust</summary>
-            <WatermarkSelect
-              watermarks={watermarks}
-              value={settings.watermarkId}
-              onChange={(id) => {
-                const w = watermarks.find((x) => x.id === id);
-                if (w) setSettings(settingsOf(w));
-              }}
-            />
-            <PlacementPicker
-              value={settings.placement}
-              onChange={(placement) => setSettings({ ...settings, placement })}
-            />
-            <SliderRow
-              label="Size"
-              min={SIZE.min}
-              max={SIZE.max}
-              value={settings.size}
-              onChange={(size) => setSettings({ ...settings, size })}
-            />
-            <SliderRow
-              label="Opacity"
-              min={OPACITY.min}
-              max={OPACITY.max}
-              value={settings.opacity}
-              onChange={(opacity) => setSettings({ ...settings, opacity })}
-            />
-            <p className={s.small}>These settings are used for the next files you choose.</p>
-            {changed && (
-              <button className={lib.ghost} onClick={() => redo(current)} disabled={busy}>
-                {busy ? "Starting…" : "Redo this one with these settings"}
-              </button>
-            )}
-          </details>
+          <WatermarkSelect
+            watermarks={watermarks}
+            value={settings.watermarkId}
+            onChange={(id) => {
+              const w = watermarks.find((x) => x.id === id);
+              if (w) setSettings(settingsOf(w));
+            }}
+          />
+          <PlacementPicker
+            value={settings.placement}
+            onChange={(placement) => setSettings({ ...settings, placement })}
+          />
+          <SliderRow
+            label="Size"
+            min={SIZE.min}
+            max={SIZE.max}
+            value={settings.size}
+            onChange={(v) => setSettings({ ...settings, size: v })}
+          />
+          <SliderRow
+            label="Opacity"
+            min={OPACITY.min}
+            max={OPACITY.max}
+            value={settings.opacity}
+            onChange={(v) => setSettings({ ...settings, opacity: v })}
+          />
+          {shown.length > 1 && (
+            <button
+              className={s.textButton}
+              onClick={() =>
+                setTweaks((all) => {
+                  const next = { ...all };
+                  for (const j of shown) if (!busyJob(j)) next[j.id] = settings;
+                  return next;
+                })
+              }
+            >
+              Use these settings for all {shown.length}
+            </button>
+          )}
 
           <p className={s.note}>
             Copies are saved in a <b>Watermarked</b> group next to each original. The originals are never changed.
@@ -407,14 +451,25 @@ export function Station({
             </p>
           )}
           <span className={s.grow} />
-          {current.result && (
+          {canMakeThis && (
+            <button className={lib.ghost} onClick={() => make([current])} disabled={busy}>
+              {current.status === "done" ? "Make this one again" : "Make this one"}
+            </button>
+          )}
+          {madeCopy && current.result && (
             <button className={lib.ghost} onClick={() => download(current.result!.id)}>
               Download this one
             </button>
           )}
-          <button className={lib.primary} disabled={!done.length || running.length > 0} onClick={downloadAll}>
-            {running.length ? `Making ${running.length}…` : `Download all (${done.length})`}
-          </button>
+          {toMake.length > 0 ? (
+            <button className={lib.primary} onClick={() => make(toMake)} disabled={busy}>
+              {busy ? "Starting…" : `Make ${toMake.length} ${toMake.length === 1 ? "copy" : "copies"}`}
+            </button>
+          ) : (
+            <button className={lib.primary} disabled={!done.length || running.length > 0} onClick={downloadAll}>
+              {running.length ? `Making ${running.length}…` : `Download all (${done.length})`}
+            </button>
+          )}
         </aside>
       </div>
       {picker}

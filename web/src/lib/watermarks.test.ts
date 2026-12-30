@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanName, logoPath, logoProblem, previewBox, readLayout, readPng, readSettings } from "./watermarks";
+import { cleanName, liveBox, logoPath, logoProblem, previewBox, readLayout, readPng, readSettings } from "./watermarks";
 
 function png({ colour = 6, width = 2000, height = 880, trns = false } = {}): Uint8Array {
   const bytes: number[] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -73,6 +73,8 @@ describe("names, paths and layouts", () => {
       height: 1920,
     };
     expect(readLayout(layout)?.faces).toHaveLength(1);
+    expect(readLayout(layout)?.weights).toEqual([1]);
+    expect(readLayout({ faces: [], width: 10, height: 10 })?.box).toBeNull();
     expect(readLayout({ box: "x" })).toBeNull();
     expect(readLayout(null)).toBeNull();
   });
@@ -89,5 +91,27 @@ describe("previewBox", () => {
     }
     const corner = previewBox("corner", 34, 2000, 880);
     expect(corner.x).toBeCloseTo(0.04);
+  });
+});
+
+describe("liveBox", () => {
+  it("keeps a square still's corner logo inside the picture", () => {
+    const layout = { box: null, faces: [], weights: [], width: 2048, height: 2048 };
+    const b = liveBox(layout, "corner", 34, 2000, 883);
+    expect(b.x).toBeCloseTo(0.05);
+    expect(b.y + b.h).toBeCloseTo(0.95);
+  });
+  it("steers clear of a face", () => {
+    const layout = {
+      box: null,
+      faces: [{ x: 0.446, y: 0.149, w: 0.107, h: 0.142 }],
+      weights: [1],
+      width: 2048,
+      height: 2048,
+    };
+    const b = liveBox(layout, "action", 32, 2000, 883);
+    const f = layout.faces[0];
+    const apart = b.x + b.w < f.x || f.x + f.w < b.x || b.y + b.h < f.y || f.y + f.h < b.y;
+    expect(apart).toBe(true);
   });
 });

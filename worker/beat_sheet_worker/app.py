@@ -75,11 +75,22 @@ def watermark(job_id: str) -> str:
     return run_job(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), job_id)
 
 
+@app.function(secrets=secrets, timeout=900, retries=0, cpu=2.0, memory=2048)
+def faces(job_id: str) -> str:
+    """For a file just chosen in the station: finds its faces so the logo can be placed live."""
+    import os
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.watermark import find_faces
+
+    return find_faces(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), job_id)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
-    POST /thumbnail {"fileId"} and POST /watermark {"jobId"}.
+    POST /thumbnail {"fileId"}, POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
     """
@@ -103,15 +114,22 @@ def web():
         thumbnail.spawn(file_id)
         return {"queued": True}
 
-    @api.post("/watermark")
-    def request_watermark(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
-        if not shared_secret_ok(x_worker_secret, os.environ.get("WORKER_SHARED_SECRET")):
+    def queue_job(fn, body: dict, secret: str | None):
+        if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
             return JSONResponse({"error": "not allowed"}, status_code=401)
         job_id = str(body.get("jobId", ""))
         if not UUID.match(job_id):
             return JSONResponse({"error": "unknown job"}, status_code=400)
-        watermark.spawn(job_id)
+        fn.spawn(job_id)
         return {"queued": True}
+
+    @api.post("/faces")
+    def request_faces(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_job(faces, body, x_worker_secret)
+
+    @api.post("/watermark")
+    def request_watermark(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_job(watermark, body, x_worker_secret)
 
     return api
 
