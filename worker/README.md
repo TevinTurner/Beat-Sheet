@@ -37,7 +37,7 @@ When files are chosen in the station, the web app makes one draft `watermark_job
 When Make is pressed, the web app sends `POST /watermark {"jobId"}` with the `x-worker-secret` header. The worker checks the secret, answers at once, and in the background (`beat_sheet_worker/watermark.py`):
 
 1. marks the job working, then downloads the original and the chosen logo from the private `vault` bucket;
-2. uses the faces recorded when the file was chosen, or finds them with YuNet (`faces.py`): once on a still; on an episode, about one frame a second (at most 60), each face weighted by how much of the episode it's in;
+2. uses the faces recorded when the file was chosen, or finds them with YuNet (`faces.py`, which looks at each picture as it is and mirrored, so side-on faces are found; faces found by an older version of the finder are looked for again): once on a still; on an episode, about one frame a second (at most 60), each face weighted by how much of the episode it's in;
 3. chooses the logo's box (`placement.py`): Near the action (close to the people, off every face, inside the area TikTok's and Instagram's buttons don't cover), Centre (the middle third, moved off faces) or Corner;
 4. stamps the logo (`stamp.py`): Pillow for stills; ffmpeg for episodes, re-encoded with H.264 and the sound copied untouched, trying a smaller encode once if the result is over 50 MB;
 5. saves the copy at `<owner>/<new id>/watermarked.<ext>` with a thumbnail, adds a `files` row next to the original (`source_file_id` points back to it), and marks the job done with the box and faces, so the station can show them.

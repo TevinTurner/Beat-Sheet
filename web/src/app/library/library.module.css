@@ -487,6 +487,8 @@
 }
 .tileBig .tilePlay { font-size: 14px; }
 
-/* Watermarked copies: a small group under the originals in the same place. */
-.copies { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
-.copies .count { margin-left: 0; }
+/* Watermarked copies: each one indented right under its original. */
+.copy { position: relative; padding-left: 44px; background: rgb(255 255 255 / 0.015); }
+.copy::before { content: "↳"; position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
+.copyBadge { display: inline-block; padding: 1px 7px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 4px; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
+.cardCopy .cardKind { display: flex; gap: 4px; }

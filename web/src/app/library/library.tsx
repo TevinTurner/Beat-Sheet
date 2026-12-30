@@ -656,20 +656,20 @@ function Status({ f }: { f: FileRow }) {
 
 type ListProps = RowActions & { files: FileRow[]; describe?: (f: FileRow) => string };
 
-/** Watermarked copies sit in their own small group under the originals they came from. */
+/** Each watermarked copy sits right under the original it came from. */
 function FileList({ files, ...rest }: ListProps) {
-  const originals = files.filter((f) => !f.source_file_id);
-  const copies = files.filter((f) => f.source_file_id);
-  if (!copies.length) return <FileRows files={files} {...rest} />;
-  return (
-    <>
-      {originals.length > 0 && <FileRows files={originals} {...rest} />}
-      <h4 className={s.copies}>
-        <span aria-hidden="true">◩</span> Watermarked <span className={s.count}>{copies.length}</span>
-      </h4>
-      <FileRows files={copies} {...rest} />
-    </>
-  );
+  const copiesOf = new Map<string, FileRow[]>();
+  for (const f of files)
+    if (f.source_file_id) copiesOf.set(f.source_file_id, [...(copiesOf.get(f.source_file_id) ?? []), f]);
+  const ordered: FileRow[] = [];
+  for (const f of files) {
+    if (f.source_file_id) continue;
+    ordered.push(f, ...(copiesOf.get(f.id) ?? []));
+    copiesOf.delete(f.id);
+  }
+  // Copies whose original is elsewhere (another folder, or deleted) still show, at the end.
+  for (const rest of copiesOf.values()) ordered.push(...rest);
+  return <FileRows files={ordered} {...rest} />;
 }
 
 function FileRows({ files, describe, ...a }: ListProps) {
@@ -708,7 +708,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
     return (
       <ul className={s.grid}>
         {files.map((f) => (
-          <li key={f.id} className={s.card}>
+          <li key={f.id} className={`${s.card} ${f.source_file_id ? s.cardCopy : ""}`}>
             <div className={s.cardTile}>
               {f.status === "ready" ? (
                 <button
@@ -721,7 +721,10 @@ function FileRows({ files, describe, ...a }: ListProps) {
               ) : (
                 <Tile kind={f.kind} url={f.thumb_url} big />
               )}
-              <span className={s.cardKind}>{label(f)}</span>
+              <span className={s.cardKind}>
+                {label(f)}
+                {f.source_file_id && <Copy />}
+              </span>
               {menu(f, s.cardMenu)}
               {f.note && <span className={s.noteDot} title={`Note: ${f.note}`} />}
               {f.status !== "ready" && (
@@ -746,7 +749,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
   return (
     <ul className={s.files}>
       {files.map((f) => (
-        <li key={f.id} className={s.file}>
+        <li key={f.id} className={`${s.file} ${f.source_file_id ? s.copy : ""}`}>
           <Tile kind={f.kind} url={f.thumb_url} />
           <span className={s.fileMain}>
             <span className={s.fileName} title={f.original_name}>
@@ -754,6 +757,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
             </span>
             <span className={s.sub}>
               {label(f)}
+              {f.source_file_id && <Copy />}
               {describe && describe(f) && <span>{describe(f)}</span>}
               <Status f={f} />
               {f.note && (
@@ -770,6 +774,8 @@ function FileRows({ files, describe, ...a }: ListProps) {
     </ul>
   );
 }
+
+const Copy = () => <span className={s.copyBadge}>Watermarked</span>;
 
 function SeriesView({
   files,

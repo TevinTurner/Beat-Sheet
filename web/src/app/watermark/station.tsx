@@ -234,7 +234,7 @@ export function Station({
             <h1 className={s.h1}>Watermark stills and episodes</h1>
             <p className={lib.muted}>
               Choose one file or many from the library. You&apos;ll see the logo on each one as you adjust it, kept
-              clear of faces. Copies are saved next to the originals in a Watermarked group; the originals never change.
+              clear of faces. Each copy is saved right under its original in the library; the originals never change.
             </p>
             {!workerReady && (
               <p className={lib.bad}>The worker isn&apos;t set up yet, so nothing can be watermarked.</p>
@@ -345,7 +345,8 @@ export function Station({
             className={s.frame}
             src={showResult ? resultPicture : original}
             ratio={ratio}
-            faces={layout?.faces ?? []}
+            faces={isEpisode ? [] : (layout?.faces ?? [])}
+            busy={isEpisode && layout ? layout.faces.map((box, i) => ({ box, weight: layout.weights[i] ?? 1 })) : []}
             showSafe={Boolean(size) && !showOriginal}
             safe={size ? safeShare(size.w, size.h) : undefined}
             logo={live}
@@ -386,10 +387,11 @@ export function Station({
               {finding(current)
                 ? "Looking for faces. The logo moves off them as soon as they're found."
                 : layout?.faces.length
-                  ? `The dashed ${layout.faces.length === 1 ? "box is the face" : "boxes are the faces"} it keeps clear of. Changes show straight away.`
+                  ? isEpisode
+                    ? "The shaded area is where people appear most across the episode; the logo keeps clear of it. Changes show straight away."
+                    : `The dashed ${layout.faces.length === 1 ? "box is the face" : "boxes are the faces"} it keeps clear of. Changes show straight away.`
                   : "No faces found. Changes show straight away."}
-              {isEpisode &&
-                " For an episode, one placement is used for its whole length, clear of the faces on screen most."}
+              {isEpisode && " One placement is used for the whole episode."}
             </p>
           </div>
           {current.error && (
@@ -443,7 +445,8 @@ export function Station({
           )}
 
           <p className={s.note}>
-            Copies are saved in a <b>Watermarked</b> group next to each original. The originals are never changed.
+            Each copy is saved right under its original in the library, marked <b>Watermarked</b>. The originals are
+            never changed.
           </p>
           {error && !picking && (
             <p className={lib.error} role="alert">
