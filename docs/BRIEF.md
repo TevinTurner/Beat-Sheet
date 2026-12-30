@@ -173,7 +173,7 @@ Spending caps, so nothing can run away:
   - Series (e.g. Production No. 001) → Season → Episode, each episode holding the video, its cuts, frames and collages; the season holds its script; a Trailers folder holds cuts that use several episodes.
   - Songs and the watermark are shared across series.
   - Batch uploads are filed into the right place, confirmed by the owner first.
-  - The owner's own folders ("Instagram — January", "Best stills") gather items from anywhere without moving them out of their series.
+  - The owner's own folders ("Instagram — January", "Best stills") gather items from anywhere without moving them out of their series. (Built as collections, December 31, 2026; a file can be in several.)
   - Search, favourites and recent items. The Library screen is this folder view.
   - Every file shows a thumbnail and opens in a viewer (stills, videos, songs and scripts), with a Download button; links are short-lived (added December 30, 2026).
 - **Batch uploads** (added December 24, 2026): drop or pick many files at once, such as a season's episodes, scripts, songs and a folder of stills.

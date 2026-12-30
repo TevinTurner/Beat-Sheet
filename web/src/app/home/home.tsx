@@ -149,7 +149,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                 )}
               </div>
               {recent.length === 0 ? (
-                <p className={lib.muted}>Nothing yet. Add an episode, stills or the season script to get started.</p>
+                <p className={lib.muted}>Nothing yet. Add an episode, stills or the series script to get started.</p>
               ) : (
                 <ul className={s.recent}>
                   {recent.map((f) => (

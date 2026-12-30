@@ -66,7 +66,7 @@ describe("filing from the file name", () => {
   it("guesses the kind", () => {
     expect(guessKind("Episode 3.mp4")).toBe("episode");
     expect(guessKind("still-04.jpg")).toBe("still");
-    expect(guessKind("small-hours-logo.png")).toBe("logo");
+    expect(guessKind("small-hours-logo.png")).toBe("still"); // logos go in Settings → Watermarks
     expect(guessKind("season-one.fountain")).toBe("script");
     expect(guessKind("song.mp3")).toBe("song");
     expect(guessKind("setup.exe")).toBeNull();

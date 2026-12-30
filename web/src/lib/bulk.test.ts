@@ -22,10 +22,16 @@ describe("readBulk", () => {
       { type: "episode", episodeId: A },
       { type: "newSeason", seriesId: A, number: 2 },
       { type: "newEpisode", seasonId: A, number: 12 },
-      { type: "folder", folderId: A },
-      { type: "folder", folderId: null },
     ])
       expect(readBulk({ action: "move", ids: [A], to })).toEqual({ ok: { action: "move", ids: [A], to } });
+  });
+  it("reads adding to and taking out of a collection", () => {
+    expect(readBulk({ action: "collect", ids: [A], collectionId: A })).toEqual({
+      ok: { action: "collect", ids: [A], collectionId: A },
+    });
+    expect(readBulk({ action: "uncollect", ids: [A], collectionId: A })).toHaveProperty("ok");
+    expect(readBulk({ action: "collect", ids: [A], collectionId: "x" })).toHaveProperty("error");
+    expect(readBulk({ action: "move", ids: [A], to: { type: "folder", folderId: A } })).toHaveProperty("error");
   });
   it("refuses a bad destination", () => {
     expect(readBulk({ action: "move", ids: [A], to: { type: "newEpisode", seasonId: A, number: 0 } })).toHaveProperty(

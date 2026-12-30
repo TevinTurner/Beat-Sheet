@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
 import {
-  KINDS,
   MAX_BATCH,
   MAX_FILE_BYTES,
   MAX_UPLOADS_PER_HOUR,
@@ -10,6 +9,7 @@ import {
   formatBytes,
   mimeFromName,
   storagePath,
+  UPLOAD_KINDS,
   type Kind,
 } from "@/lib/files";
 
@@ -38,8 +38,10 @@ export async function POST(request: NextRequest) {
     const kind = r.kind as Kind;
     const episode = r.episode == null || r.episode === "" ? null : Number(r.episode);
     if (!name || name.length > 255) return fail(400, "A file name is missing or too long.");
-    if (!KINDS.includes(kind)) return fail(400, `Choose what ${name} is.`);
-    if (!mimeFromName(name)) return fail(400, `${name} isn't a type Beat Sheet takes. It takes ${allowedDescription(kind)}.`);
+    if (kind === "logo") return fail(400, "Watermark logos go in Settings → Watermarks, not the library.");
+    if (!(UPLOAD_KINDS as readonly string[]).includes(kind)) return fail(400, `Choose what ${name} is.`);
+    if (!mimeFromName(name))
+      return fail(400, `${name} isn't a type Beat Sheet takes. It takes ${allowedDescription(kind)}.`);
     if (!Number.isInteger(size) || size <= 0) return fail(400, `${name} is empty.`);
     if (size > MAX_FILE_BYTES)
       return fail(413, `${name} is ${formatBytes(size)}. The limit is ${formatBytes(MAX_FILE_BYTES)} a file for now.`);
@@ -49,11 +51,10 @@ export async function POST(request: NextRequest) {
     items.push({ name, size, kind, episode });
   }
 
-  const needsSeries = items.some((i) => i.kind !== "logo");
   const seriesId: string | null = isUuid(body.seriesId) ? body.seriesId : null;
   const season = body.season == null || body.season === "" ? null : Number(body.season);
-  const folderId: string | null = isUuid(body.folderId) ? body.folderId : null;
-  if (needsSeries && !seriesId) return fail(400, "Choose which series these files belong to.");
+  const collectionId: string | null = isUuid(body.collectionId) ? body.collectionId : null;
+  if (!seriesId) return fail(400, "Choose which series these files belong to.");
   if (season !== null && (!Number.isInteger(season) || season < 1 || season > 99))
     return fail(400, "The season should be between 1 and 99.");
   if (items.some((i) => i.episode !== null) && season === null) return fail(400, "Choose a season for the episodes.");
@@ -66,20 +67,25 @@ export async function POST(request: NextRequest) {
   if ((count ?? 0) + items.length > MAX_UPLOADS_PER_HOUR)
     return fail(429, "That's a lot of uploads in one hour. Please wait a little and try again.");
 
-  // The series and folder must be the owner's (row-level rules hide anything else).
+  // The series and collection must be the owner's (row-level rules hide anything else).
   if (seriesId) {
     const { data } = await supabase.from("series").select("id").eq("id", seriesId).maybeSingle();
     if (!data) return fail(404, "That series wasn't found.");
   }
-  if (folderId) {
-    const { data } = await supabase.from("folders").select("id").eq("id", folderId).maybeSingle();
-    if (!data) return fail(404, "That folder wasn't found.");
+  if (collectionId) {
+    const { data } = await supabase.from("collections").select("id").eq("id", collectionId).maybeSingle();
+    if (!data) return fail(404, "That collection wasn't found.");
   }
 
   // File it: find or create the season and the episodes.
   let seasonId: string | null = null;
   if (seriesId && season !== null) {
-    const found = await supabase.from("seasons").select("id").eq("series_id", seriesId).eq("number", season).maybeSingle();
+    const found = await supabase
+      .from("seasons")
+      .select("id")
+      .eq("series_id", seriesId)
+      .eq("number", season)
+      .maybeSingle();
     seasonId = found.data?.id ?? null;
     if (!seasonId) {
       const made = await supabase.from("seasons").insert({ series_id: seriesId, number: season }).select("id").single();
@@ -91,7 +97,11 @@ export async function POST(request: NextRequest) {
   if (seasonId) {
     const numbers = [...new Set(items.map((i) => i.episode).filter((n): n is number => n !== null))];
     if (numbers.length) {
-      const existing = await supabase.from("episodes").select("id, number").eq("season_id", seasonId).in("number", numbers);
+      const existing = await supabase
+        .from("episodes")
+        .select("id, number")
+        .eq("season_id", seasonId)
+        .in("number", numbers);
       for (const e of existing.data ?? []) episodeIds.set(e.number, e.id);
       const missing = numbers.filter((n) => !episodeIds.has(n));
       if (missing.length) {
@@ -114,10 +124,10 @@ export async function POST(request: NextRequest) {
     const row = await supabase.from("files").insert({
       id,
       kind: item.kind,
-      series_id: item.kind === "logo" ? null : seriesId,
-      season_id: item.kind === "logo" ? null : seasonId,
-      episode_id: item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
-      folder_id: folderId,
+      series_id: seriesId,
+      // A series has one script: it belongs to the whole series, not a season or episode.
+      season_id: item.kind === "script" ? null : seasonId,
+      episode_id: item.kind !== "script" && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
       original_name: item.name,
       storage_path: path,
       mime_type: contentType,
@@ -131,6 +141,13 @@ export async function POST(request: NextRequest) {
       return fail(500, `Couldn't prepare the upload for ${item.name}.`);
     }
     results.push({ id, path, token: signed.data.token, contentType });
+  }
+  // Uploading into a collection: the files join it straight away (their home is still the episode).
+  if (collectionId) {
+    const joined = await supabase
+      .from("collection_files")
+      .insert(results.map((r) => ({ collection_id: collectionId, file_id: r.id })));
+    if (joined.error) return fail(500, "Couldn't add the files to the collection. Try again.");
   }
 
   return NextResponse.json({ items: results });

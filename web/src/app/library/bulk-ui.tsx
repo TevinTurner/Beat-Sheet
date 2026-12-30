@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { daysLeft, type Destination } from "@/lib/bulk";
 import { formatBytes } from "@/lib/files";
-import type { Episode, FileRow, Folder, Season, Series } from "./library";
+import type { Collection, Episode, FileRow, Season, Series } from "./library";
 import { Tile } from "./tile";
 import s from "./library.module.css";
 
@@ -20,6 +20,8 @@ export function BulkBar({
   onSelectAll,
   onClear,
   onMove,
+  onCollect,
+  onUncollect,
   onWatermark,
   onDownload,
   onDelete,
@@ -34,6 +36,9 @@ export function BulkBar({
   onSelectAll: () => void;
   onClear: () => void;
   onMove: () => void;
+  onCollect: () => void;
+  /** Only inside a collection: take them out of it (the files stay). */
+  onUncollect?: () => void;
   onWatermark: () => void;
   onDownload: () => void;
   onDelete: () => void;
@@ -65,6 +70,15 @@ export function BulkBar({
           <button className={s.ghost} onClick={onMove} disabled={busy}>
             Move to…
           </button>
+          {onUncollect ? (
+            <button className={s.ghost} onClick={onUncollect} disabled={busy}>
+              Remove from collection
+            </button>
+          ) : (
+            <button className={s.ghost} onClick={onCollect} disabled={busy}>
+              Add to collection…
+            </button>
+          )}
           <button
             className={s.ghost}
             onClick={onWatermark}
@@ -119,18 +133,16 @@ export function Toast({
 const NEW = "new";
 
 /**
- * Where to move the selected files: a series, a season or an episode (or a new season or
- * episode), or a folder. Series and folders are separate: a file keeps its folder when it moves
- * to an episode, and keeps its episode when it moves to a folder.
+ * Where the selected files belong: a series, a season or an episode (or a new season or episode).
+ * This is their home; collections are separate and stay as they are.
  */
 export function MoveDialog({
   count,
   series,
   seasons,
   episodes,
-  folders,
   defaultSeriesId,
-  hasLogos,
+  hasScripts,
   onCancel,
   onMove,
 }: {
@@ -138,21 +150,18 @@ export function MoveDialog({
   series: Series[];
   seasons: Season[];
   episodes: Episode[];
-  folders: Folder[];
   defaultSeriesId: string | null;
-  hasLogos: boolean;
+  hasScripts: boolean;
   onCancel: () => void;
   onMove: (to: Destination) => Promise<void>;
 }) {
-  const [mode, setMode] = useState<"series" | "folder">(series.length && !hasLogos ? "series" : "folder");
   const [seriesId, setSeriesId] = useState(defaultSeriesId ?? series[0]?.id ?? "");
   const [seasonId, setSeasonId] = useState("");
   const [episodeId, setEpisodeId] = useState("");
   const [newNumber, setNewNumber] = useState("");
-  const [folderId, setFolderId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const first = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     const returnTo = document.activeElement as HTMLElement | null;
@@ -172,7 +181,6 @@ export function MoveDialog({
   const asksNumber = seasonId === NEW || episodeId === NEW;
 
   function destination(): Destination | string {
-    if (mode === "folder") return { type: "folder", folderId: folderId || null };
     if (!seriesId) return "Choose a series.";
     const number = Number(newNumber);
     if (seasonId === NEW)
@@ -213,27 +221,14 @@ export function MoveDialog({
         <h2 id="move-title" className={s.h2}>
           Move {count} {count === 1 ? "file" : "files"}
         </h2>
-        <div className={s.moveSeg} role="group" aria-label="Move to">
-          <button
-            ref={first}
-            type="button"
-            aria-pressed={mode === "series"}
-            onClick={() => setMode("series")}
-            disabled={!series.length || hasLogos}
-          >
-            Series, season or episode
-          </button>
-          <button type="button" aria-pressed={mode === "folder"} onClick={() => setMode("folder")}>
-            Folder
-          </button>
-        </div>
-        {hasLogos && <p className={s.muted}>Logos stay outside series, so this selection can only go to a folder.</p>}
-
-        {mode === "series" ? (
+        {series.length === 0 ? (
+          <p className={s.muted}>Make a series first (+ New in the side list).</p>
+        ) : (
           <>
             <label className={s.field}>
               Series
               <select
+                ref={first}
                 className={s.select}
                 value={seriesId}
                 onChange={(e) => {
@@ -295,23 +290,9 @@ export function MoveDialog({
                 />
               </label>
             )}
-            <p className={s.muted}>Their folders stay as they are. Watermarked copies move with their originals.</p>
-          </>
-        ) : (
-          <>
-            <label className={s.field}>
-              Folder
-              <select className={s.select} value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-                <option value="">No folder</option>
-                {folders.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <p className={s.muted}>
-              They stay in their series and episodes too. Watermarked copies move with their originals.
+              Watermarked copies move with their originals. Collections stay as they are.
+              {hasScripts && " A script always goes to the whole series, since a series has one script."}
             </p>
           </>
         )}
@@ -327,6 +308,114 @@ export function MoveDialog({
           </button>
           <button type="submit" className={s.primary} disabled={busy}>
             {busy ? "Moving…" : "Move"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/**
+ * Adds the selected files to a collection: one you already have, or a new one named here.
+ * A file can be in any number of collections; its series and episode don't change.
+ */
+export function CollectDialog({
+  count,
+  collections,
+  onCancel,
+  onCollect,
+}: {
+  count: number;
+  collections: Collection[];
+  onCancel: () => void;
+  onCollect: (pick: { id: string } | { name: string }) => Promise<void>;
+}) {
+  const [choice, setChoice] = useState(collections[0]?.id ?? NEW);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const first = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    const returnTo = document.activeElement as HTMLElement | null;
+    first.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      returnTo?.focus?.();
+    };
+  }, [onCancel]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = name.replace(/\s+/g, " ").trim();
+    if (choice === NEW && !clean) return setError("Give the new collection a name.");
+    if (choice === NEW && collections.some((c) => c.name.toLowerCase() === clean.toLowerCase()))
+      return setError("You already have a collection with that name.");
+    setBusy(true);
+    setError(null);
+    try {
+      await onCollect(choice === NEW ? { name: clean } : { id: choice });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't add them. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={s.scrim} onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}>
+      <form
+        className={`${s.sheet} ${s.small}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="collect-title"
+        onSubmit={submit}
+      >
+        <h2 id="collect-title" className={s.h2}>
+          Add {count} {count === 1 ? "file" : "files"} to a collection
+        </h2>
+        <label className={s.field}>
+          Collection
+          <select ref={first} className={s.select} value={choice} onChange={(e) => setChoice(e.target.value)}>
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.file_ids.length})
+              </option>
+            ))}
+            <option value={NEW}>New collection…</option>
+          </select>
+        </label>
+        {choice === NEW && (
+          <label className={s.field}>
+            Name
+            <input
+              className={s.input}
+              value={name}
+              maxLength={80}
+              placeholder="Instagram picks"
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+            />
+          </label>
+        )}
+        <p className={s.muted}>
+          A collection is a hand-picked set, like &ldquo;Press kit&rdquo;. A file can be in several, and it stays in its
+          episode too.
+        </p>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={s.actions}>
+          <button type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className={s.primary} disabled={busy}>
+            {busy ? "Adding…" : "Add"}
           </button>
         </div>
       </form>

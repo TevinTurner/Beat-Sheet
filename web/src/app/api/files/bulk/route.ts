@@ -4,16 +4,12 @@ import { readBulk, withCopies, type Destination } from "@/lib/bulk";
 import { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
-type Placement = {
-  series_id?: string | null;
-  season_id?: string | null;
-  episode_id?: string | null;
-  folder_id?: string | null;
-};
+type Placement = { series_id: string; season_id: string | null; episode_id: string | null };
 
 /**
- * Acts on many files at once: { action: "move", ids, to }, { action: "delete" | "restore" | "purge", ids }.
- * Watermarked copies follow their originals. Delete only marks files (Recently deleted keeps them
+ * Acts on many files at once: { action: "move", ids, to }, { action: "collect" | "uncollect", ids,
+ * collectionId }, { action: "delete" | "restore" | "purge", ids }. Watermarked copies follow their
+ * originals when moving and deleting; collections take exactly the files chosen. Delete only marks files (Recently deleted keeps them
  * 30 days); purge removes files already in Recently deleted for good. Answers with the ids changed.
  */
 export async function POST(request: NextRequest) {
@@ -58,33 +54,65 @@ export async function POST(request: NextRequest) {
       if (removed === null) return fail(500, "Couldn't delete the stored files. Try again.");
       return NextResponse.json({ ids: removed });
     }
+    case "collect":
+    case "uncollect": {
+      const { data: collection } = await supabase
+        .from("collections")
+        .select("id")
+        .eq("id", bulk.collectionId)
+        .maybeSingle();
+      if (!collection) return fail(404, "That collection wasn't found. Refresh and try again.");
+      if (bulk.action === "uncollect") {
+        const { error } = await supabase
+          .from("collection_files")
+          .delete()
+          .eq("collection_id", collection.id)
+          .in("file_id", bulk.ids);
+        if (error) return fail(500, "Couldn't take them out of the collection. Try again.");
+        return NextResponse.json({ ids: bulk.ids });
+      }
+      if (chosen!.some((f) => f.deleted_at)) return fail(400, "Restore these files before adding them.");
+      const { error } = await supabase.from("collection_files").upsert(
+        bulk.ids.map((file_id) => ({ collection_id: collection.id, file_id })),
+        { onConflict: "collection_id,file_id", ignoreDuplicates: true },
+      );
+      if (error) return fail(500, "Couldn't add them to the collection. Try again.");
+      return NextResponse.json({ ids: bulk.ids });
+    }
     case "move": {
       if (chosen!.some((f) => f.deleted_at)) return fail(400, "Restore these files before moving them.");
-      if (bulk.to.type !== "folder" && chosen!.some((f) => f.kind === "logo"))
-        return fail(400, "Logos stay outside series. Leave them out, or move them to a folder.");
       const place = await placementFor(supabase, bulk.to);
       if ("error" in place) return fail(place.status, place.error);
-      const { data, error } = await supabase.from("files").update(place.ok).in("id", ids).select("id");
-      if (error) return fail(500, "Couldn't move them. Try again.");
-      return NextResponse.json({ ids: (data ?? []).map((r) => r.id) });
+      // A series has one script, so a script always files to the whole series, wherever it's moved.
+      const scripts = new Set(chosen!.filter((f) => f.kind === "script").map((f) => f.id));
+      const rest = ids.filter((id) => !scripts.has(id));
+      const moved: string[] = [];
+      if (rest.length) {
+        const { data, error } = await supabase.from("files").update(place.ok).in("id", rest).select("id");
+        if (error) return fail(500, "Couldn't move them. Try again.");
+        moved.push(...(data ?? []).map((r) => r.id));
+      }
+      if (scripts.size) {
+        const { data, error } = await supabase
+          .from("files")
+          .update({ series_id: place.ok.series_id, season_id: null, episode_id: null })
+          .in("id", [...scripts])
+          .select("id");
+        if (error) return fail(500, "Couldn't move them. Try again.");
+        moved.push(...(data ?? []).map((r) => r.id));
+      }
+      return NextResponse.json({ ids: moved });
     }
   }
 }
 
-/** Where a destination files things: a series, a season or an episode (making new ones), or a folder. */
+/** Where a destination files things: a series, a season or an episode (making new ones). */
 async function placementFor(
   supabase: Client,
   to: Destination,
 ): Promise<{ ok: Placement } | { error: string; status: number }> {
   const missing = (what: string) => ({ error: `That ${what} wasn't found. Refresh and try again.`, status: 404 });
   switch (to.type) {
-    case "folder": {
-      if (to.folderId) {
-        const { data } = await supabase.from("folders").select("id").eq("id", to.folderId).maybeSingle();
-        if (!data) return missing("folder");
-      }
-      return { ok: { folder_id: to.folderId } };
-    }
     case "series": {
       const { data } = await supabase.from("series").select("id").eq("id", to.seriesId).maybeSingle();
       if (!data) return missing("series");
