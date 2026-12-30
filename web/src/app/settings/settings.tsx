@@ -124,54 +124,53 @@ export function SettingsScreen({
       <IdleGuard busy={busy} />
       <AppHeader current="Settings" />
       <div className={s.layout}>
-        <nav className={s.snav} aria-label="Settings">
-          <span className={s.snavOn} aria-current="page">
-            Watermarks
-          </span>
-        </nav>
         <main className={s.main}>
           <h1 className={s.h1}>Watermarks</h1>
-          <p className={lib.muted}>
-            These are each watermark&apos;s <b>starting settings</b>. The watermark station opens with them, and
-            anything you change there applies only to that file. Save as many as you like; the default is the one the
-            station picks first.
-          </p>
+          {watermarks.length > 0 && (
+            <p className={lib.muted}>
+              These are each watermark&apos;s <b>starting settings</b>. The Watermark tab opens with them, and anything
+              you change there applies only to that file. Save as many as you like; the default is the one the Watermark
+              tab picks first.
+            </p>
+          )}
 
-          <ul className={s.cards}>
-            {watermarks.map((w) => (
-              <li key={w.id}>
-                <button
-                  className={s.card}
-                  aria-pressed={current?.id === w.id}
-                  onClick={() => choose(w.id)}
-                  aria-label={`${w.name}${w.is_default ? ", the default" : ""}`}
-                >
-                  <span className={s.swatch}>{w.logo_url && <img src={w.logo_url} alt="" />}</span>
-                  <b className={s.cardName}>{w.name}</b>
-                  {w.is_default ? (
-                    <span className={s.default}>Default</span>
-                  ) : (
-                    <span className={lib.muted}>{PLACEMENT_LABEL[w.placement]}</span>
-                  )}
+          {watermarks.length > 0 && (
+            <ul className={s.cards}>
+              {watermarks.map((w) => (
+                <li key={w.id}>
+                  <button
+                    className={s.card}
+                    aria-pressed={current?.id === w.id}
+                    onClick={() => choose(w.id)}
+                    aria-label={`${w.name}${w.is_default ? ", the default" : ""}`}
+                  >
+                    <span className={s.swatch}>{w.logo_url && <img src={w.logo_url} alt="" />}</span>
+                    <b className={s.cardName}>{w.name}</b>
+                    {w.is_default ? (
+                      <span className={s.default}>Default</span>
+                    ) : (
+                      <span className={lib.muted}>{PLACEMENT_LABEL[w.placement]}</span>
+                    )}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button className={`${s.card} ${s.add}`} onClick={() => setAdding(true)}>
+                  <span className={s.plus} aria-hidden="true">
+                    +
+                  </span>
+                  Add a watermark
                 </button>
               </li>
-            ))}
-            <li>
-              <button className={`${s.card} ${s.add}`} onClick={() => setAdding(true)}>
-                <span className={s.plus} aria-hidden="true">
-                  +
-                </span>
-                Add a watermark
-              </button>
-            </li>
-          </ul>
+            </ul>
+          )}
 
           {!current && (
             <div className={lib.empty}>
               <p className={lib.emptyTitle}>No watermark yet</p>
               <p className={lib.muted}>
-                Upload your logo once, as a PNG with a see-through background. The watermark station puts it on your
-                stills and episodes.
+                Upload your logo once, as a PNG with a see-through background. The Watermark tab puts it on your stills
+                and episodes.
               </p>
               <button className={lib.primary} onClick={() => setAdding(true)}>
                 Add a watermark
@@ -284,8 +283,8 @@ export function SettingsScreen({
                   logo={current.logo_url ? { url: current.logo_url, box, opacity: draft.opacity_pct / 100 } : null}
                 />
                 <figcaption className={lib.muted}>
-                  Preview{previewUrl ? " on your latest still" : ""}. The station places each file around the faces in
-                  it.
+                  Preview{previewUrl ? " on your latest still" : ""}. The Watermark tab places each file around the
+                  faces in it.
                 </figcaption>
               </figure>
             </div>

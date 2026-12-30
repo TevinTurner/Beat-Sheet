@@ -179,7 +179,7 @@ export function FileMenu({
                 )}
                 <hr className={s.menuRule} />
                 <button role="menuitem" className={`${s.menuItem} ${s.menuDanger}`} onClick={() => pick(onDelete)}>
-                  Delete…
+                  Delete
                 </button>
               </>
             ) : (

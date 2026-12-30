@@ -1,7 +1,7 @@
 /** What Home flags under "Needs attention", worked out from the Library's rows each time Home opens. No browser or server APIs. */
 
-/** The Supabase Free plan's storage. Raised with Supabase Pro in milestone 4. */
-export const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+import { STORAGE_LIMIT_BYTES } from "./versions";
+export { STORAGE_LIMIT_BYTES };
 /** An upload still "uploading" after this long has stopped (a dropped connection or a closed tab). */
 export const STUCK_AFTER_MS = 60 * 60 * 1000;
 export const STORAGE_WARN = 0.8;
@@ -21,7 +21,13 @@ type FileRow = {
   reject_reason: string | null;
   created_at: string;
 };
-export type AttentionData = { series: Series[]; seasons: Season[]; files: FileRow[] };
+export type AttentionData = {
+  series: Series[];
+  seasons: Season[];
+  files: FileRow[];
+  /** Storage used as the library's meter counts it (Recently deleted included); worked out from files if missing. */
+  storage?: { used: number };
+};
 
 export type Attention =
   | { type: "stuck"; fileId: string; name: string }
@@ -50,7 +56,7 @@ export function attention(data: AttentionData, now: number, limit = STORAGE_LIMI
       items.push({ type: "rejected", fileId: f.id, name: f.original_name, reason: f.reject_reason ?? "Refused." });
   }
 
-  const used = storedBytes(data.files);
+  const used = data.storage?.used ?? storedBytes(data.files);
   if (used >= limit * STORAGE_WARN)
     items.push({ type: "storage", level: used >= limit * STORAGE_FULL ? "full" : "low", used, limit });
 

@@ -26,6 +26,7 @@ import { FileMenu } from "./file-menu";
 import { Tile } from "./tile";
 import { BulkBar, Check, CollectDialog, ConfirmDialog, DeletedList, MoveDialog, Toast } from "./bulk-ui";
 import { StorageMeter, VersionsDialog } from "./versions-ui";
+import { STUCK_AFTER_MS } from "@/lib/attention";
 import type { Destination } from "@/lib/bulk";
 import s from "./library.module.css";
 
@@ -159,6 +160,7 @@ export function Library({
   const [replacing, setReplacing] = useState<FileRow | null>(null);
   const [versionsOf, setVersionsOf] = useState<FileRow | null>(null);
   const replacePicker = useRef<HTMLInputElement>(null);
+  const [openedAt] = useState(() => Date.now());
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
 
@@ -380,7 +382,7 @@ export function Library({
 
   const watermarkable = selectedFiles.filter((f) => needsWatermarkKind(f));
   function watermarkSelected() {
-    if (watermarkable.length > 50) return setNotice("The watermark station takes up to 50 files at a time.");
+    if (watermarkable.length > 50) return setNotice("The Watermark tab takes up to 50 files at a time.");
     router.push(`/watermark?files=${watermarkable.map((f) => f.id).join(",")}`);
   }
 
@@ -641,6 +643,7 @@ export function Library({
 
   const layout = useSyncExternalStore(subscribeLayout, readLayout, () => "list" as Layout);
   const rowActions: RowActions = {
+    now: openedAt,
     collections: data.collections,
     layout,
     onToggleCollection: toggleCollection,
@@ -691,6 +694,18 @@ export function Library({
 
       {menuOpen && <div className={s.navScrim} onClick={() => setMenuOpen(false)} aria-hidden="true" />}
       <nav id="library-nav" ref={nav} className={`${s.side} ${menuOpen ? s.sideOpen : ""}`} aria-label="Library">
+        <div className={s.navClose}>
+          <span>Library</span>
+          <button
+            aria-label="Close menu"
+            onClick={() => {
+              setMenuOpen(false);
+              menuButton.current?.focus();
+            }}
+          >
+            ×
+          </button>
+        </div>
         <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => go({ type: "all" })}>
           All files <span className={s.count}>{data.files.length}</span>
         </button>
@@ -1215,6 +1230,8 @@ function friendly(message: string): string {
 
 type Layout = "list" | "grid";
 type RowActions = {
+  /** When the page opened: used to tell a stopped upload from one in progress. */
+  now: number;
   collections: Collection[];
   layout: Layout;
   onToggleCollection: (f: FileRow, collectionId: string, add: boolean) => void;
@@ -1252,10 +1269,16 @@ function writeLayout(next: Layout) {
 
 /** The worker's thumbnail when there is one; otherwise a tile shaded by kind, with a small mark. */
 /** Status shows only when a file isn't ready. */
-function Status({ f }: { f: FileRow }) {
+function Status({ f, now }: { f: FileRow; now: number }) {
   if (f.status === "ready") return null;
-  return f.status === "rejected" ? (
-    <span className={`${s.status} ${s.statusBad}`}>{f.reject_reason ?? "Refused"}</span>
+  if (f.status === "rejected")
+    return <span className={`${s.status} ${s.statusBad}`}>{f.reject_reason ?? "Refused"}</span>;
+  // Same rule as Home: still "uploading" an hour later means the upload stopped.
+  const stopped = now - Date.parse(f.created_at) >= STUCK_AFTER_MS;
+  return stopped ? (
+    <span className={`${s.status} ${s.statusStopped}`} title="Delete it, then add the file again.">
+      Upload stopped: delete it and add it again
+    </span>
   ) : (
     <span className={`${s.status} ${s.statusBusy}`}>Uploading</span>
   );
@@ -1389,7 +1412,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
               {f.note && <span className={s.noteDot} title={`Note: ${f.note}`} />}
               {f.status !== "ready" && (
                 <span className={s.cardStatus}>
-                  <Status f={f} />
+                  <Status f={f} now={a.now} />
                 </span>
               )}
             </div>
@@ -1431,7 +1454,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
               {label(f)}
               {f.source_file_id && <Copy outdated={f.outdated} />}
               {describe && describe(f) && <span>{describe(f)}</span>}
-              <Status f={f} />
+              <Status f={f} now={a.now} />
               {f.note && (
                 <span className={s.note} title={f.note}>
                   {f.note}
@@ -1575,6 +1598,8 @@ function Filing({
 
   const usable = pending.filter((p) => !p.problem && !p.skip);
   const checking = pending.some((p) => !p.problem && p.hash === undefined);
+  const onlyScripts = usable.length > 0 && usable.every((p) => p.kind === "script");
+  const noEpisode = usable.some((p) => (p.kind === "still" || p.kind === "song") && !p.episode);
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
   const ready = usable.length > 0 && !checking && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
 
@@ -1624,17 +1649,19 @@ function Filing({
               />
             </label>
           )}
-          <label className={s.fieldSmall}>
-            <span>Season</span>
-            <input
-              className={s.input}
-              type="number"
-              min={1}
-              max={99}
-              value={season}
-              onChange={(e) => setSeason(e.target.value)}
-            />
-          </label>
+          {!onlyScripts && (
+            <label className={s.fieldSmall}>
+              <span>Season</span>
+              <input
+                className={s.input}
+                type="number"
+                min={1}
+                max={99}
+                value={season}
+                onChange={(e) => setSeason(e.target.value)}
+              />
+            </label>
+          )}
         </div>
 
         {collections.length > 0 && (
@@ -1689,7 +1716,7 @@ function Filing({
                       type="number"
                       min={1}
                       max={999}
-                      placeholder={p.kind === "episode" ? "Ep #" : "Ep # (optional)"}
+                      placeholder="Episode #"
                       aria-label={`Episode number for ${p.file.name}`}
                       value={p.episode}
                       onChange={(e) => set(i, { episode: e.target.value })}
@@ -1705,10 +1732,16 @@ function Filing({
 
         {missing && <p className={s.muted}>Choose what each file is, and an episode number for each episode.</p>}
         {checking && <p className={s.muted}>Checking for files already in the library…</p>}
+        {noEpisode && !missing && (
+          <p className={s.muted}>
+            Stills and songs without an episode number go under <b>For the whole season</b>. Scripts always go to the
+            whole series.
+          </p>
+        )}
         {usable.some((p) => /logo|watermark/i.test(p.file.name)) && (
           <p className={s.muted}>
-            A watermark logo? Add it in <Link href="/settings">Settings → Watermarks</Link> instead, so the watermark
-            station can use it.
+            A watermark logo? Add it in <Link href="/settings">Settings → Watermarks</Link> instead, so the Watermark
+            tab can use it.
           </p>
         )}
         {error && (

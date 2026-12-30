@@ -595,3 +595,14 @@
   .versionActions { grid-column: 2; }
 }
 .pendingRow .dupe { grid-column: 2 / -1; }
+
+/* Clarity fixes. */
+.tools[hidden] { display: none; }
+.where2 { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.navClose { display: none; }
+@media (max-width: 1000px) {
+  .navClose { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 10px; padding: 0 4px; color: var(--muted); font-size: 13px; }
+  .navClose button { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--paper); font-size: 22px; cursor: pointer; }
+  .navClose button:hover { background: #2a261f; }
+}
+.statusStopped { color: #f0b25c; }

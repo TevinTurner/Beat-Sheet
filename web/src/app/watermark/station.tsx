@@ -108,6 +108,9 @@ export function Station({
   const toMake = shown.filter((j) => (j.status === "draft" && !finding(j)) || changed(j));
   const running = shown.filter(busyJob);
   const done = shown.filter((j) => j.status === "done" && !changed(j));
+  // Files whose copy isn't made yet (and isn't being made): what "Use these settings" applies to.
+  const notDone = shown.filter((j) => !busyJob(j) && !(j.status === "done" && !changed(j)));
+  const others = notDone.filter((j) => j.id !== job?.id).length;
   const watchKey = shown
     .filter((j) => busyJob(j) || finding(j))
     .map((j) => j.id)
@@ -203,8 +206,8 @@ export function Station({
           <div className={s.firstCard}>
             <h1 className={s.h1}>Set your watermark first</h1>
             <p className={lib.muted}>
-              Upload your logo once in Settings, as a PNG with a see-through background. The station puts it on your
-              stills and episodes, near the action and never over a face.
+              Upload your logo once in Settings, as a PNG with a see-through background. The Watermark tab puts it on
+              your stills and episodes, near the action and never over a face.
             </p>
             <Link href="/settings" className={`${lib.primary} ${s.linkButton}`}>
               Set up the watermark
@@ -287,7 +290,7 @@ export function Station({
             <h1 className={s.h2}>
               {shown.length} {shown.length === 1 ? "file" : "files"}
             </h1>
-            <span className={lib.muted}>{done.length} ready</span>
+            <span className={lib.muted}>{done.length} made</span>
           </div>
           <div
             className={s.progress}
@@ -429,18 +432,18 @@ export function Station({
             value={settings.opacity}
             onChange={(v) => setSettings({ ...settings, opacity: v })}
           />
-          {shown.length > 1 && (
+          {notDone.length > 1 && (
             <button
               className={s.textButton}
               onClick={() =>
                 setTweaks((all) => {
                   const next = { ...all };
-                  for (const j of shown) if (!busyJob(j)) next[j.id] = settings;
+                  for (const j of notDone) next[j.id] = settings;
                   return next;
                 })
               }
             >
-              Use these settings for all {shown.length}
+              Use these settings for {others === 1 ? "the other file" : `the other ${others} files`}
             </button>
           )}
 
@@ -457,7 +460,7 @@ export function Station({
           <span className={s.grow} />
           {canMakeThis && (
             <button className={lib.ghost} onClick={() => make([current])} disabled={busy}>
-              {current.status === "done" ? "Make this one again" : "Make this one"}
+              {current.status === "done" ? "Make this copy again" : "Make only this copy"}
             </button>
           )}
           {madeCopy && current.result && (
@@ -467,7 +470,7 @@ export function Station({
           )}
           {toMake.length > 0 ? (
             <button className={lib.primary} onClick={() => make(toMake)} disabled={busy}>
-              {busy ? "Starting…" : `Make ${toMake.length} ${toMake.length === 1 ? "copy" : "copies"}`}
+              {busy ? "Starting…" : toMake.length === 1 ? "Make the copy" : `Make all ${toMake.length} copies`}
             </button>
           ) : (
             <button className={lib.primary} disabled={!done.length || running.length > 0} onClick={downloadAll}>
