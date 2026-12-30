@@ -46,9 +46,12 @@ export async function POST(request: NextRequest) {
     .eq("id", body.watermarkId)
     .maybeSingle();
   if (!mark || !mark.width_px) return fail(404, "That watermark wasn't found. Choose another.");
-  const { data: files } = await supabase.from("files").select("id, kind, status, source_file_id").in("id", fileIds);
+  const { data: files } = await supabase
+    .from("files")
+    .select("id, kind, status, source_file_id, deleted_at")
+    .in("id", fileIds);
   const usable = (files ?? []).filter(
-    (f) => f.status === "ready" && WATERMARK_KINDS.includes(f.kind) && !f.source_file_id,
+    (f) => f.status === "ready" && WATERMARK_KINDS.includes(f.kind) && !f.source_file_id && !f.deleted_at,
   );
   if (usable.length !== fileIds.length)
     return fail(400, "Only ready stills and episodes from the library can be watermarked.");

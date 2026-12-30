@@ -22,13 +22,16 @@ import { IdleGuard } from "./idle-guard";
 import { EditDialog } from "./edit-dialog";
 import { Viewer, downloadFile } from "./viewer";
 import { FileMenu } from "./file-menu";
+import { Tile } from "./tile";
+import { BulkBar, Check, ConfirmDialog, DeletedList, MoveDialog, Toast } from "./bulk-ui";
+import type { Destination } from "@/lib/bulk";
 import s from "./library.module.css";
 
-type Series = { id: string; title: string; description: string | null };
-type Season = { id: string; series_id: string; number: number };
-type Episode = { id: string; season_id: string; number: number; title: string | null; synopsis: string | null };
-type Folder = { id: string; name: string };
-type FileRow = {
+export type Series = { id: string; title: string; description: string | null };
+export type Season = { id: string; series_id: string; number: number };
+export type Episode = { id: string; season_id: string; number: number; title: string | null; synopsis: string | null };
+export type Folder = { id: string; name: string };
+export type FileRow = {
   id: string;
   kind: string;
   series_id: string | null;
@@ -42,6 +45,7 @@ type FileRow = {
   note: string | null;
   thumb_url?: string | null;
   source_file_id?: string | null;
+  deleted_at?: string | null;
   created_at: string;
 };
 export type LibraryData = {
@@ -50,6 +54,8 @@ export type LibraryData = {
   episodes: Episode[];
   folders: Folder[];
   files: FileRow[];
+  /** Files in Recently deleted (30 days, then removed for good). */
+  deleted?: FileRow[];
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -57,7 +63,8 @@ export type View =
   | { type: "all" }
   | { type: "logos" }
   | { type: "series"; id: string }
-  | { type: "folder"; id: string };
+  | { type: "folder"; id: string }
+  | { type: "deleted" };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
   key: string;
@@ -109,7 +116,16 @@ export function Library({
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewing, setViewing] = useState<{ ids: string[]; id: string } | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [deleting, setDeleting] = useState<FileRow | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const lastPicked = useRef<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<Kind | "all">("all");
+  const [unmarkedOnly, setUnmarkedOnly] = useState(false);
+  const [toast, setToast] = useState<{ message: string; undo?: string[] } | null>(null);
+  const [moving, setMoving] = useState<string[] | null>(null);
+  const [purging, setPurging] = useState<string[] | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [overTarget, setOverTarget] = useState<string | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
 
@@ -130,7 +146,15 @@ export function Library({
   function go(next: View) {
     setView(next);
     setMenuOpen(false);
+    setSelected(new Set());
   }
+
+  // The Undo notice stays for six seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   function startNaming(kind: "series" | "folder") {
     setMenuOpen(false);
@@ -160,8 +184,203 @@ export function Library({
         return data.files.filter((f) => f.series_id === view.id);
       case "folder":
         return data.files.filter((f) => f.folder_id === view.id);
+      case "deleted":
+        return data.deleted ?? [];
     }
-  }, [data.files, view]);
+  }, [data.files, data.deleted, view]);
+
+  // Search and filters narrow whatever the current view shows.
+  const watermarked = useMemo(
+    () => new Set(data.files.flatMap((f) => (f.source_file_id ? [f.source_file_id] : []))),
+    [data.files],
+  );
+  const filtering = query.trim() !== "" || kindFilter !== "all" || unmarkedOnly;
+  const shown = useMemo(() => {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return visible.filter(
+      (f) =>
+        words.every((w) => f.original_name.toLowerCase().includes(w)) &&
+        (kindFilter === "all" || f.kind === kindFilter) &&
+        (!unmarkedOnly || (view.type !== "deleted" && needsWatermark(f, watermarked))),
+    );
+  }, [visible, query, kindFilter, unmarkedOnly, view.type, watermarked]);
+  const shownIds = useMemo(() => new Set(shown.map((f) => f.id)), [shown]);
+  const selectedIds = [...selected].filter((id) => shownIds.has(id));
+  const selectedFiles = shown.filter((f) => selected.has(f.id));
+
+  function clearFilters() {
+    setQuery("");
+    setKindFilter("all");
+    setUnmarkedOnly(false);
+  }
+
+  /** Ticks or unticks a file; with Shift, everything between it and the last one ticked. */
+  function select(id: string, shift: boolean) {
+    const from = lastPicked.current;
+    const order =
+      shift && from
+        ? Array.from(document.querySelectorAll<HTMLInputElement>("[data-select]"), (el) => el.dataset.select!)
+        : [];
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const on = !prev.has(id);
+      const a = from ? order.indexOf(from) : -1;
+      const b = order.indexOf(id);
+      const range = a >= 0 && b >= 0 ? order.slice(Math.min(a, b), Math.max(a, b) + 1) : [id];
+      for (const x of range) {
+        if (on) next.add(x);
+        else next.delete(x);
+      }
+      return next;
+    });
+    lastPicked.current = id;
+  }
+
+  // Esc clears the selection (when no dialog is open).
+  useEffect(() => {
+    if (!selected.size || moving || purging || viewing || editing || pending) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected.size, moving, purging, viewing, editing, pending]);
+
+  async function bulk(body: unknown): Promise<string[]> {
+    return (await postJson<{ ids: string[] }>("/api/files/bulk", body)).ids;
+  }
+
+  async function removeFiles(ids: string[]) {
+    setBulkBusy(true);
+    try {
+      const done = await bulk({ action: "delete", ids });
+      const extra = done.length - ids.length;
+      setSelected(new Set());
+      setToast({
+        message: `Moved ${count(ids.length)} to Recently deleted${extra > 0 ? `, with ${extra} watermarked ${extra === 1 ? "copy" : "copies"}` : ""}.`,
+        undo: done,
+      });
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't delete them.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function restoreFiles(ids: string[], undoing = false) {
+    setBulkBusy(true);
+    try {
+      const done = await bulk({ action: "restore", ids });
+      setSelected(new Set());
+      setToast({ message: undoing ? "Undone." : `Restored ${count(done.length)}.` });
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't restore them.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function purgeFiles(ids: string[]) {
+    const done = await bulk({ action: "purge", ids });
+    setPurging(null);
+    setSelected(new Set());
+    setToast({ message: `Deleted ${count(done.length)} for good.` });
+    router.refresh();
+  }
+
+  async function moveTo(ids: string[], to: Destination) {
+    await bulk({ action: "move", ids, to });
+    setMoving(null);
+    setSelected(new Set());
+    setToast({ message: `Moved ${count(ids.length)} to ${placeName(to)}.` });
+    router.refresh();
+  }
+
+  function placeName(to: Destination): string {
+    switch (to.type) {
+      case "folder":
+        return to.folderId ? (data.folders.find((f) => f.id === to.folderId)?.name ?? "the folder") : "no folder";
+      case "series":
+        return seriesTitle(to.seriesId) ?? "the series";
+      case "season":
+        return `Season ${seasonOf(to.seasonId)?.number ?? ""}`.trim();
+      case "episode":
+        return `Episode ${episodeOf(to.episodeId)?.number ?? ""}`.trim();
+      case "newSeason":
+        return `Season ${to.number}`;
+      case "newEpisode":
+        return `Episode ${to.number}`;
+    }
+  }
+
+  const watermarkable = selectedFiles.filter((f) => needsWatermarkKind(f));
+  function watermarkSelected() {
+    if (watermarkable.length > 50) return setNotice("The watermark station takes up to 50 files at a time.");
+    router.push(`/watermark?files=${watermarkable.map((f) => f.id).join(",")}`);
+  }
+
+  async function downloadSelected() {
+    const list = selectedFiles.filter((f) => f.status === "ready");
+    setBulkBusy(true);
+    for (const [i, f] of list.entries()) {
+      setToast({ message: `Downloading ${i + 1} of ${list.length}…` });
+      try {
+        await downloadFile(f.id);
+        await new Promise((r) => setTimeout(r, 600)); // browsers drop downloads started too close together
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : `Couldn't download ${f.original_name}.`);
+      }
+    }
+    setToast({ message: `Downloaded ${count(list.length)}.` });
+    setBulkBusy(false);
+  }
+
+  // Dragging files onto a series, season, episode or folder moves them there.
+  function dragFiles(e: DragEvent<HTMLElement>, id: string) {
+    const ids = selected.has(id) && selectedIds.length ? selectedIds : [id];
+    e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
+    e.dataTransfer.effectAllowed = "move";
+    const label = document.createElement("div");
+    label.className = s.dragLabel;
+    label.textContent = count(ids.length);
+    document.body.appendChild(label);
+    e.dataTransfer.setDragImage(label, 14, 14);
+    window.setTimeout(() => label.remove(), 0);
+  }
+
+  function dropProps(key: string, to: Destination) {
+    return {
+      "data-over": overTarget === key ? "true" : undefined,
+      onDragOver: (e: DragEvent<HTMLElement>) => {
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "move";
+        if (overTarget !== key) setOverTarget(key);
+      },
+      onDragLeave: () => setOverTarget((t) => (t === key ? null : t)),
+      onDrop: (e: DragEvent<HTMLElement>) => {
+        const raw = e.dataTransfer.getData(DRAG_TYPE);
+        setOverTarget(null);
+        if (!raw) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const ids = (JSON.parse(raw) as unknown[]).filter((x): x is string => typeof x === "string");
+        void moveTo(ids, to).catch((err) => setNotice(err instanceof Error ? err.message : "Couldn't move them."));
+      },
+    };
+  }
+
+  function jump(anchor: string) {
+    setMenuOpen(false);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(
+      () => document.getElementById(anchor)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }),
+      0,
+    );
+  }
 
   function openFiling(list: FileList | File[]) {
     const files = Array.from(list);
@@ -182,6 +401,7 @@ export function Library({
   }
 
   function onDrop(e: DragEvent) {
+    if (!e.dataTransfer.types.includes("Files")) return;
     e.preventDefault();
     setDragging(false);
     openFiling(e.dataTransfer.files);
@@ -273,17 +493,7 @@ export function Library({
   }
 
   function deleteFile(f: FileRow) {
-    setDeleting(f);
-  }
-
-  async function confirmDelete(f: FileRow) {
-    const res = await fetch(`/api/files/${f.id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      throw new Error(json.error ?? "Couldn't delete the file. Try again.");
-    }
-    setDeleting(null);
-    router.refresh();
+    void removeFiles([f.id]);
   }
 
   const title =
@@ -291,9 +501,11 @@ export function Library({
       ? "All files"
       : view.type === "logos"
         ? "Logos"
-        : view.type === "series"
-          ? (seriesTitle(view.id) ?? "Series")
-          : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
+        : view.type === "deleted"
+          ? "Recently deleted"
+          : view.type === "series"
+            ? (seriesTitle(view.id) ?? "Series")
+            : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
 
   const layout = useSyncExternalStore(subscribeLayout, readLayout, () => "list" as Layout);
   const rowActions: RowActions = {
@@ -308,7 +520,12 @@ export function Library({
         setNotice(err instanceof Error ? err.message : "Couldn't download the file."),
       ),
     onWatermark: (f) => router.push(`/watermark?files=${f.id}`),
+    selected,
+    selecting: selectedIds.length > 0,
+    onSelect: select,
+    onDragFiles: dragFiles,
   };
+  const deletedCount = data.deleted?.length ?? 0;
 
   const logoCount = data.files.filter((f) => f.kind === "logo").length;
   const activeJobs = jobs.filter((j) => j.state !== "done");
@@ -356,13 +573,44 @@ export function Library({
         </div>
         {data.series.length === 0 && <p className={s.hint}>No series yet.</p>}
         {data.series.map((x) => (
-          <button
-            key={x.id}
-            className={view.type === "series" && view.id === x.id ? s.navOn : s.nav}
-            onClick={() => go({ type: "series", id: x.id })}
-          >
-            {x.title} <span className={s.count}>{data.files.filter((f) => f.series_id === x.id).length}</span>
-          </button>
+          <div key={x.id} className={s.navTree}>
+            <button
+              className={view.type === "series" && view.id === x.id ? s.navOn : s.nav}
+              onClick={() => go({ type: "series", id: x.id })}
+              {...dropProps(`series:${x.id}`, { type: "series", seriesId: x.id })}
+            >
+              {x.title} <span className={s.count}>{data.files.filter((f) => f.series_id === x.id).length}</span>
+            </button>
+            {/* The open series lists its seasons and episodes: click to jump there, or drop files on one. */}
+            {view.type === "series" &&
+              view.id === x.id &&
+              data.seasons
+                .filter((season) => season.series_id === x.id)
+                .map((season) => (
+                  <div key={season.id}>
+                    <button
+                      className={s.navSub}
+                      onClick={() => jump(`season-${season.id}`)}
+                      {...dropProps(`season:${season.id}`, { type: "season", seasonId: season.id })}
+                    >
+                      Season {season.number}
+                    </button>
+                    {data.episodes
+                      .filter((ep) => ep.season_id === season.id)
+                      .map((ep) => (
+                        <button
+                          key={ep.id}
+                          className={s.navSub2}
+                          onClick={() => jump(`episode-${ep.id}`)}
+                          {...dropProps(`episode:${ep.id}`, { type: "episode", episodeId: ep.id })}
+                        >
+                          Episode {ep.number}
+                          {ep.title && <span className={s.navEpTitle}> · {ep.title}</span>}
+                        </button>
+                      ))}
+                  </div>
+                ))}
+          </div>
         ))}
 
         <div className={s.group}>
@@ -377,10 +625,20 @@ export function Library({
             key={x.id}
             className={view.type === "folder" && view.id === x.id ? s.navOn : s.nav}
             onClick={() => go({ type: "folder", id: x.id })}
+            {...dropProps(`folder:${x.id}`, { type: "folder", folderId: x.id })}
           >
             {x.name} <span className={s.count}>{data.files.filter((f) => f.folder_id === x.id).length}</span>
           </button>
         ))}
+
+        {(deletedCount > 0 || view.type === "deleted") && (
+          <button
+            className={`${view.type === "deleted" ? s.navOn : s.nav} ${s.navDeleted}`}
+            onClick={() => go({ type: "deleted" })}
+          >
+            Recently deleted <span className={s.count}>{deletedCount}</span>
+          </button>
+        )}
 
         {/* On a phone, Sign out lives here instead of the top bar. */}
         <form action="/auth/signout" method="post" className={s.navSignout}>
@@ -391,8 +649,9 @@ export function Library({
       </nav>
 
       <main
-        className={`${s.main} ${dragging ? s.dragging : ""}`}
+        className={`${s.main} ${dragging ? s.dragging : ""} ${selectedIds.length ? s.mainRoomy : ""}`}
         onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return; // files dragged within the library aren't uploads
           e.preventDefault();
           setDragging(true);
         }}
@@ -413,7 +672,7 @@ export function Library({
               <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
             )}
           </div>
-          <div className={s.tools}>
+          <div className={s.tools} hidden={view.type === "deleted"}>
             <div className={s.seg} role="group" aria-label="Show files as">
               <button aria-pressed={layout === "list"} onClick={() => writeLayout("list")} title="List">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -462,6 +721,43 @@ export function Library({
           </p>
         )}
 
+        {visible.length > 0 && (
+          <div className={s.filters} role="search">
+            <input
+              type="search"
+              className={`${s.input} ${s.search}`}
+              placeholder="Search files"
+              aria-label="Search files"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <select
+              className={s.select}
+              aria-label="Type of file"
+              value={kindFilter}
+              onChange={(e) => setKindFilter(e.target.value as Kind | "all")}
+            >
+              <option value="all">All types</option>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABEL[k]}s
+                </option>
+              ))}
+            </select>
+            {view.type !== "deleted" && (
+              <label className={s.toggle}>
+                <input type="checkbox" checked={unmarkedOnly} onChange={(e) => setUnmarkedOnly(e.target.checked)} />
+                Not watermarked yet
+              </label>
+            )}
+            {filtering && (
+              <button className={s.link} onClick={clearFilters}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
         {(activeJobs.length > 0 || doneCount > 0) && (
           <section className={s.queue} aria-live="polite" aria-label="Uploads">
             <h2 className={s.h2}>Uploads {doneCount > 0 && <span className={s.muted}>· {doneCount} filed</span>}</h2>
@@ -499,7 +795,22 @@ export function Library({
           </section>
         )}
 
-        {visible.length === 0 ? (
+        {view.type === "deleted" ? (
+          <DeletedList
+            files={shown}
+            selected={selected}
+            onSelect={select}
+            onRestore={(ids) => void restoreFiles(ids)}
+            onPurge={setPurging}
+          />
+        ) : visible.length > 0 && shown.length === 0 ? (
+          <div className={s.empty}>
+            <p className={s.emptyTitle}>No files match.</p>
+            <button className={s.link} onClick={clearFilters}>
+              Clear the search and filters
+            </button>
+          </div>
+        ) : visible.length === 0 ? (
           <div className={s.empty}>
             <p className={s.emptyTitle}>Nothing here yet.</p>
             <p className={s.muted}>
@@ -509,7 +820,8 @@ export function Library({
           </div>
         ) : view.type === "series" ? (
           <SeriesView
-            files={visible}
+            files={shown}
+            dropProps={dropProps}
             seasons={data.seasons.filter((x) => x.series_id === view.id)}
             episodes={data.episodes}
             {...rowActions}
@@ -517,7 +829,7 @@ export function Library({
           />
         ) : (
           <FileList
-            files={visible}
+            files={shown}
             describe={(f) =>
               [
                 seriesTitle(f.series_id),
@@ -532,6 +844,31 @@ export function Library({
         )}
 
         {dragging && <div className={s.dropHint}>Drop to add to the library</div>}
+        {selectedIds.length > 0 && (
+          <BulkBar
+            count={selectedIds.length}
+            total={shown.length}
+            deletedView={view.type === "deleted"}
+            watermarkable={watermarkable.length}
+            busy={bulkBusy}
+            onSelectAll={() => setSelected(new Set(shown.map((f) => f.id)))}
+            onClear={() => setSelected(new Set())}
+            onMove={() => setMoving(selectedIds)}
+            onWatermark={watermarkSelected}
+            onDownload={() => void downloadSelected()}
+            onDelete={() => void removeFiles(selectedIds)}
+            onRestore={() => void restoreFiles(selectedIds)}
+            onPurge={() => setPurging(selectedIds)}
+          />
+        )}
+        {toast && (
+          <Toast
+            message={toast.message}
+            raised={selectedIds.length > 0}
+            onUndo={toast.undo ? () => void restoreFiles(toast.undo!, true) : undefined}
+            onClose={() => setToast(null)}
+          />
+        )}
       </main>
 
       {naming === "series" && (
@@ -562,7 +899,28 @@ export function Library({
       )}
 
       <IdleGuard busy={jobs.some((j) => j.state === "waiting" || j.state === "sending" || j.state === "checking")} />
-      {deleting && <DeleteDialog file={deleting} onCancel={() => setDeleting(null)} onDelete={confirmDelete} />}
+      {moving && (
+        <MoveDialog
+          count={moving.length}
+          series={data.series}
+          seasons={data.seasons}
+          episodes={data.episodes}
+          folders={data.folders}
+          defaultSeriesId={view.type === "series" ? view.id : null}
+          hasLogos={data.files.some((f) => moving.includes(f.id) && f.kind === "logo")}
+          onCancel={() => setMoving(null)}
+          onMove={(to) => moveTo(moving, to)}
+        />
+      )}
+      {purging && (
+        <ConfirmDialog
+          title={`Delete ${count(purging.length)} for good?`}
+          body="They're removed from storage now, instead of after 30 days. This can't be undone."
+          action="Delete for good"
+          onCancel={() => setPurging(null)}
+          onConfirm={() => purgeFiles(purging)}
+        />
+      )}
       {viewing && (
         <Viewer
           files={viewing.ids.map((id) => data.files.find((f) => f.id === id)).filter((f) => f !== undefined)}
@@ -588,6 +946,13 @@ export function Library({
   );
 }
 
+const DRAG_TYPE = "application/x-beat-sheet-files";
+const count = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+const needsWatermarkKind = (f: FileRow) =>
+  f.status === "ready" && !f.source_file_id && (f.kind === "still" || f.kind === "episode");
+/** A still or episode original with no watermarked copy yet. */
+const needsWatermark = (f: FileRow, watermarked: Set<string>) => needsWatermarkKind(f) && !watermarked.has(f.id);
+
 function friendly(message: string): string {
   if (/413|too large|exceeded/i.test(message)) return "The file is too large.";
   if (/401|403|signature|jwt|expired/i.test(message)) return "The upload link ran out. Add the file again.";
@@ -606,6 +971,10 @@ type RowActions = {
   onEdit: (f: FileRow) => void;
   onDownload: (f: FileRow) => void;
   onWatermark: (f: FileRow) => void;
+  selected: Set<string>;
+  selecting: boolean;
+  onSelect: (id: string, shift: boolean) => void;
+  onDragFiles: (e: DragEvent<HTMLElement>, id: string) => void;
 };
 
 // The list/grid choice is remembered on this device.
@@ -628,22 +997,6 @@ function writeLayout(next: Layout) {
 }
 
 /** The worker's thumbnail when there is one; otherwise a tile shaded by kind, with a small mark. */
-function Tile({ kind, url, big = false }: { kind: string; url?: string | null; big?: boolean }) {
-  const glyph = kind === "episode" ? "▶" : kind === "song" ? "♪" : kind === "script" ? "¶" : kind === "logo" ? "◆" : "";
-  return (
-    <span className={`${big ? s.tileBig : s.tile} ${s[`t_${kind}`] ?? ""}`} aria-hidden="true">
-      {url ? (
-        // Private, short-lived links to small JPEGs: Next's image optimiser isn't needed.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading="lazy" decoding="async" className={s.tileImg} />
-      ) : (
-        glyph
-      )}
-      {url && kind === "episode" && <span className={s.tilePlay}>▶</span>}
-    </span>
-  );
-}
-
 /** Status shows only when a file isn't ready. */
 function Status({ f }: { f: FileRow }) {
   if (f.status === "ready") return null;
@@ -708,8 +1061,21 @@ function FileRows({ files, describe, ...a }: ListProps) {
     return (
       <ul className={s.grid}>
         {files.map((f) => (
-          <li key={f.id} className={`${s.card} ${f.source_file_id ? s.cardCopy : ""}`}>
+          <li
+            key={f.id}
+            className={`${s.card} ${f.source_file_id ? s.cardCopy : ""} ${a.selecting ? s.selecting : ""}`}
+            data-picked={a.selected.has(f.id) ? "true" : undefined}
+            draggable={f.status === "ready"}
+            onDragStart={(e) => a.onDragFiles(e, f.id)}
+          >
             <div className={s.cardTile}>
+              <Check
+                id={f.id}
+                name={f.original_name}
+                checked={a.selected.has(f.id)}
+                onSelect={a.onSelect}
+                className={s.cardCheck}
+              />
               {f.status === "ready" ? (
                 <button
                   className={s.tileButton}
@@ -749,7 +1115,19 @@ function FileRows({ files, describe, ...a }: ListProps) {
   return (
     <ul className={s.files}>
       {files.map((f) => (
-        <li key={f.id} className={`${s.file} ${f.source_file_id ? s.copy : ""}`}>
+        <li
+          key={f.id}
+          className={`${s.file} ${f.source_file_id ? s.copy : ""}`}
+          data-picked={a.selected.has(f.id) ? "true" : undefined}
+          draggable={f.status === "ready"}
+          onDragStart={(e) => a.onDragFiles(e, f.id)}
+        >
+          <Check id={f.id} name={f.original_name} checked={a.selected.has(f.id)} onSelect={a.onSelect} />
+          {f.source_file_id && (
+            <span className={s.copyMark} aria-hidden="true">
+              ↳
+            </span>
+          )}
           <Tile kind={f.kind} url={f.thumb_url} />
           <span className={s.fileMain}>
             <span className={s.fileName} title={f.original_name}>
@@ -777,17 +1155,21 @@ function FileRows({ files, describe, ...a }: ListProps) {
 
 const Copy = () => <span className={s.copyBadge}>Watermarked</span>;
 
+type DropProps = (key: string, to: Destination) => Record<string, unknown>;
+
 function SeriesView({
   files,
   seasons,
   episodes,
   onEditEpisode,
+  dropProps,
   ...actions
 }: RowActions & {
   files: FileRow[];
   seasons: Season[];
   episodes: Episode[];
   onEditEpisode: (ep: Episode) => void;
+  dropProps: DropProps;
 }) {
   const seriesWide = files.filter((f) => !f.season_id);
   return (
@@ -799,7 +1181,13 @@ function SeriesView({
         const seasonWide = inSeason.filter((f) => !f.episode_id);
         return (
           <section key={season.id} className={s.season}>
-            <h2 className={s.h2}>Season {season.number}</h2>
+            <h2
+              id={`season-${season.id}`}
+              className={`${s.h2} ${s.dropZone}`}
+              {...dropProps(`season-h:${season.id}`, { type: "season", seasonId: season.id })}
+            >
+              Season {season.number}
+            </h2>
             {seasonWide.length > 0 && (
               <>
                 <h3 className={s.h3}>For the whole season</h3>
@@ -811,7 +1199,11 @@ function SeriesView({
               if (!inEp.length) return null;
               return (
                 <div key={ep.id}>
-                  <div className={s.titleRow}>
+                  <div
+                    id={`episode-${ep.id}`}
+                    className={`${s.titleRow} ${s.dropZone}`}
+                    {...dropProps(`episode-h:${ep.id}`, { type: "episode", episodeId: ep.id })}
+                  >
                     <h3 className={s.h3}>
                       Episode {ep.number}
                       {ep.title && <span className={s.epTitle}>: {ep.title}</span>}
@@ -1100,86 +1492,6 @@ function NameDialog({
           </button>
         </div>
       </form>
-    </div>
-  );
-}
-
-/** Asks before deleting a file. Cancel has focus, so pressing Enter by habit never deletes. */
-function DeleteDialog({
-  file,
-  onCancel,
-  onDelete,
-}: {
-  file: FileRow;
-  onCancel: () => void;
-  onDelete: (f: FileRow) => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const returnTo = document.activeElement as HTMLElement | null;
-    cancel.current?.focus();
-    return () => returnTo?.focus?.();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
-
-  async function remove() {
-    setBusy(true);
-    setError(null);
-    try {
-      await onDelete(file);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't delete the file. Try again.");
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div
-      className={s.scrim}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onCancel();
-      }}
-    >
-      <div
-        className={`${s.sheet} ${s.small}`}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="delete-title"
-        aria-describedby="delete-body"
-      >
-        <h2 id="delete-title" className={s.h2}>
-          Delete this file?
-        </h2>
-        <p className={s.deleteName} title={file.original_name}>
-          {file.original_name}
-        </p>
-        <p id="delete-body" className={s.muted}>
-          It&apos;s removed from the Library and from storage. This can&apos;t be undone.
-        </p>
-        {error && (
-          <p className={s.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={s.actions}>
-          <button ref={cancel} type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-          <button type="button" className={s.danger} onClick={remove} disabled={busy}>
-            {busy ? "Deleting…" : "Delete"}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

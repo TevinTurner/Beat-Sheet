@@ -33,24 +33,6 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/files/
   return NextResponse.json({ ok: true });
 }
 
-/** Deletes a file and its stored copy. */
-export async function DELETE(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
-  const owner = await guard(request);
-  if (owner instanceof NextResponse) return owner;
-  const { id } = await ctx.params;
-  if (!isUuid(id)) return fail(400, "Unknown file.");
-
-  const supabase = await createClient();
-  const { data: file } = await supabase.from("files").select("id, storage_path, thumb_path").eq("id", id).maybeSingle();
-  if (!file) return fail(404, "Unknown file.");
-  const removed = await supabase.storage
-    .from("vault")
-    .remove(file.thumb_path ? [file.storage_path, file.thumb_path] : [file.storage_path]);
-  if (removed.error) return fail(500, "Couldn't delete the stored copy.");
-  await supabase.from("files").delete().eq("id", id);
-  return NextResponse.json({ ok: true });
-}
-
 /** Files an episode under its number in its season, making the episode row if it's new. */
 async function numberEpisode(id: string, value: unknown) {
   const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;

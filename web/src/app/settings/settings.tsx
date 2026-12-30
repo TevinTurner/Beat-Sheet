@@ -2,10 +2,13 @@
 
 /* eslint-disable @next/next/no-img-element -- private, short-lived signed links; next/image can't fetch them */
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { WatermarkView } from "@/lib/watermark-data";
 import {
+  cleanName,
   LOGO_MAX_BYTES,
+  MAX_WATERMARKS,
+  nameFromFile,
   NAME_MAX,
   OPACITY,
   PLACEMENT_HINT,
@@ -291,12 +294,13 @@ export function SettingsScreen({
       {adding && (
         <AddDialog
           first={!watermarks.length}
+          existing={watermarks.length}
           storageEndpoint={storageEndpoint}
           publishableKey={publishableKey}
           onClose={() => setAdding(false)}
           onAdded={(id) => {
             setAdding(false);
-            setPicked(id);
+            if (id) setPicked(id);
             router.refresh();
           }}
         />
@@ -388,95 +392,214 @@ export function PlacementPicker({ value, onChange }: { value: Placement; onChang
   );
 }
 
+/**
+ * Adds one watermark or many at once: choose or drop PNGs, check the names (taken from the file
+ * names), and each is uploaded and checked in turn. One that fails says why; the rest still go in.
+ */
 function AddDialog({
   first,
+  existing,
   storageEndpoint,
   publishableKey,
   onClose,
   onAdded,
 }: {
   first: boolean;
+  existing: number;
   storageEndpoint: string;
   publishableKey: string;
   onClose: () => void;
-  onAdded: (id: string) => void;
+  onAdded: (id: string | null) => void;
 }) {
-  const [name, setName] = useState(first ? "Full logo" : "");
-  const [file, setFile] = useState<File | null>(null);
-  const [state, setState] = useState<"idle" | "sending" | "checking">("idle");
+  type Row = {
+    key: string;
+    file: File;
+    name: string;
+    state: "waiting" | "sending" | "checking" | "done" | "failed";
+    error?: string;
+  };
+  const [rows, setRows] = useState<Row[]>([]);
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const nameId = useId();
+  const [over, setOver] = useState(false);
+  const titleId = useId();
   const fileId = useId();
+  const room = MAX_WATERMARKS - existing;
+  // Finished once something was tried and nothing is left to send (files refused up front count as settled).
+  const finished =
+    rows.some((r) => r.state === "done" || r.state === "failed") &&
+    rows.every((r) => r.state === "done" || r.state === "failed" || (r.state === "waiting" && r.error));
+  const lastAdded = useRef<string | null>(null);
+
+  function choose(list: FileList | File[]) {
+    const picked = Array.from(list);
+    if (!picked.length) return;
+    setError(null);
+    setRows((all) => [
+      ...all,
+      ...picked.map((file, i) => ({
+        key: `${file.name}-${file.size}-${Date.now()}-${i}`,
+        file,
+        // The very first logo, added on its own, keeps the friendly default name.
+        name: first && !all.length && picked.length === 1 ? "Full logo" : nameFromFile(file.name),
+        state: "waiting" as const,
+        error: !/\.png$/i.test(file.name)
+          ? "Use a PNG with a see-through background."
+          : file.size > LOGO_MAX_BYTES
+            ? "Keep the logo file under 5 MB."
+            : undefined,
+      })),
+    ]);
+  }
+
+  const update = (key: string, patch: Partial<Row>) =>
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!file) return setError("Choose the logo file.");
-    if (!/\.png$/i.test(file.name)) return setError("Use a PNG with a see-through background.");
-    if (file.size > LOGO_MAX_BYTES) return setError("Keep the logo file under 5 MB.");
+    const ready = rows.filter((r) => r.state === "waiting" && !r.error);
+    if (!ready.length)
+      return setError(rows.length ? "Fix or remove the files marked below." : "Choose the logo files.");
+    if (ready.length > room)
+      return setError(
+        room <= 0
+          ? `You have ${MAX_WATERMARKS} watermarks, the most there can be. Delete one you don't use first.`
+          : `There's room for ${room} more (up to ${MAX_WATERMARKS} in all). Remove ${ready.length - room} from the list.`,
+      );
+    if (ready.some((r) => !cleanName(r.name))) return setError(`Give each one a name of up to ${NAME_MAX} characters.`);
     setError(null);
-    try {
-      setState("sending");
-      const prepared = await send<{ id: string; path: string; token: string; contentType: string }>("/api/watermarks", {
-        name,
-        fileName: file.name,
-        fileSize: file.size,
-      });
-      await sendFile(file, prepared, storageEndpoint, publishableKey, () => {});
-      setState("checking");
-      const done = await send<{ status: string; reason?: string }>(`/api/watermarks/${prepared.id}/complete`, {});
-      if (done.status !== "ready") throw new Error(done.reason ?? "That logo couldn't be used.");
-      onAdded(prepared.id);
-    } catch (err) {
-      setState("idle");
-      setError(err instanceof Error ? err.message : "The upload stopped. Try again.");
+    setRunning(true);
+    for (const row of ready) {
+      try {
+        update(row.key, { state: "sending" });
+        const prepared = await send<{ id: string; path: string; token: string; contentType: string }>(
+          "/api/watermarks",
+          {
+            name: row.name,
+            fileName: row.file.name,
+            fileSize: row.file.size,
+          },
+        );
+        await sendFile(row.file, prepared, storageEndpoint, publishableKey, () => {});
+        update(row.key, { state: "checking" });
+        const done = await send<{ status: string; reason?: string }>(`/api/watermarks/${prepared.id}/complete`, {});
+        if (done.status !== "ready") throw new Error(done.reason ?? "That logo couldn't be used.");
+        update(row.key, { state: "done" });
+        lastAdded.current = prepared.id;
+      } catch (err) {
+        update(row.key, { state: "failed", error: err instanceof Error ? err.message : "The upload stopped." });
+      }
     }
+    setRunning(false);
   }
 
+  // Everything went in: close, showing the last one added. If any failed, stay open so the reasons show.
+  const allDone = finished && !running && rows.every((r) => r.state === "done");
+  // (A list with a refused file stays open with Done, so its reason can be read.)
+  useEffect(() => {
+    if (allDone) onAdded(lastAdded.current);
+  }, [allDone, onAdded]);
+
+  const STATE: Record<Row["state"], string> = {
+    waiting: "",
+    sending: "Uploading…",
+    checking: "Checking…",
+    done: "Added",
+    failed: "Didn't go in",
+  };
+  const waiting = rows.filter((r) => r.state === "waiting" && !r.error).length;
+
   return (
-    <div className={lib.scrim} onClick={(e) => e.target === e.currentTarget && state === "idle" && onClose()}>
-      <form className={lib.sheet} role="dialog" aria-modal="true" aria-labelledby={`${nameId}-title`} onSubmit={submit}>
-        <h2 id={`${nameId}-title`} className={s.h2}>
-          Add a watermark
+    <div className={lib.scrim} onClick={(e) => e.target === e.currentTarget && !running && onClose()}>
+      <form className={lib.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={submit}>
+        <h2 id={titleId} className={s.h2}>
+          Add watermarks
         </h2>
         <p className={lib.muted}>
-          A PNG with a see-through background, at least 300 pixels wide. White or cream lettering shows best on most
-          frames; add a dark version too for bright ones.
+          PNGs with a see-through background, at least 300 pixels wide. Choose one or several. White or cream lettering
+          shows best on most frames; add a dark version too for bright ones.
         </p>
-        <div className={lib.field}>
-          <label htmlFor={nameId}>Name</label>
-          <input
-            id={nameId}
-            className={s.input}
-            value={name}
-            maxLength={NAME_MAX}
-            required
-            autoFocus
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        <div className={lib.field}>
-          <label htmlFor={fileId}>Logo file</label>
+        <label
+          htmlFor={fileId}
+          className={`${s.dropArea} ${over ? s.dropOver : ""}`}
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            if (!running) choose(e.dataTransfer.files);
+          }}
+        >
+          <span>
+            <b>Choose PNGs</b> or drop them here
+          </span>
           <input
             id={fileId}
-            ref={input}
             type="file"
             accept="image/png,.png"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            multiple
+            className={s.hiddenInput}
+            disabled={running}
+            onChange={(e) => {
+              if (e.target.files) choose(e.target.files);
+              e.target.value = "";
+            }}
           />
-        </div>
+        </label>
+        {rows.length > 0 && (
+          <ul className={s.addList}>
+            {rows.map((r) => (
+              <li key={r.key} className={s.addRow}>
+                <span className={s.addFile} title={r.file.name}>
+                  {r.file.name}
+                </span>
+                <input
+                  className={s.input}
+                  aria-label={`Name for ${r.file.name}`}
+                  value={r.name}
+                  maxLength={NAME_MAX}
+                  disabled={r.state !== "waiting"}
+                  onChange={(e) => update(r.key, { name: e.target.value })}
+                />
+                <span className={r.error ? s.addBad : s.addState}>{r.error ?? STATE[r.state]}</span>
+                {r.state === "waiting" && !running && (
+                  <button
+                    type="button"
+                    className={s.addRemove}
+                    aria-label={`Remove ${r.file.name}`}
+                    onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {error && (
           <p className={lib.error} role="alert">
             {error}
           </p>
         )}
         <div className={lib.actions}>
-          <button type="button" className={lib.ghost} onClick={onClose} disabled={state !== "idle"}>
-            Cancel
-          </button>
-          <button className={lib.primary} disabled={state !== "idle" || !name.trim() || !file}>
-            {state === "sending" ? "Uploading…" : state === "checking" ? "Checking…" : "Add it"}
-          </button>
+          {finished ? (
+            <button type="button" className={lib.primary} onClick={() => onAdded(lastAdded.current)}>
+              Done
+            </button>
+          ) : (
+            <>
+              <button type="button" className={lib.ghost} onClick={onClose} disabled={running}>
+                Cancel
+              </button>
+              <button className={lib.primary} disabled={running || waiting === 0}>
+                {running ? "Adding…" : waiting > 1 ? `Add ${waiting} watermarks` : "Add it"}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </div>

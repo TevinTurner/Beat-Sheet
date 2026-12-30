@@ -58,6 +58,19 @@ export function cleanName(value: unknown): string | null {
   return name.length >= 1 && name.length <= NAME_MAX ? name : null;
 }
 
+export const MAX_WATERMARKS = 30;
+
+/** A starting name for a logo from its file name: "small-hours_light.png" becomes "Small hours light". */
+export function nameFromFile(fileName: string): string {
+  const words = fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const name = words ? words[0].toUpperCase() + words.slice(1) : "Logo";
+  return name.slice(0, NAME_MAX).trim();
+}
+
 /** Where a logo is stored: in the owner's own folder, under a new name each time so an old copy is never served. */
 export function logoPath(ownerId: string, watermarkId: string): string {
   const tag = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => (b % 36).toString(36)).join("") + "00";

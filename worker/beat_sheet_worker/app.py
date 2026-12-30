@@ -155,6 +155,17 @@ def backfill() -> dict:
     return {"found": len(ids), "made": made, "skipped": len(ids) - made - failed, "failed": failed}
 
 
+@app.function(secrets=secrets, timeout=900, schedule=modal.Cron("23 9 * * *"))
+def tidy_deleted() -> int:
+    """Once a day: removes files that have been in Recently deleted for more than 30 days."""
+    import os
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.tidy import purge_expired
+
+    return purge_expired(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]))
+
+
 @app.local_entrypoint()
 def main() -> None:
     print(ping.remote())

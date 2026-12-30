@@ -52,3 +52,12 @@ The face model is downloaded when the image is built, from OpenCV's model zoo, a
 2. Redeploy the worker from the `worker` folder: `modal deploy -m beat_sheet_worker.app`. The first build takes a few minutes longer (OpenCV and the face model).
 3. Nothing changes in Vercel: the station uses the same `WORKER_URL` and `WORKER_SHARED_SECRET`.
 4. In Beat Sheet, open Settings → Watermarks and add your logo as a see-through PNG.
+
+## Recently deleted (daily tidy-up)
+
+Deleting a file in the Library only marks it (`files.deleted_at`); it waits in Recently deleted for 30 days and can be restored. Once a day `tidy_deleted` (a Modal schedule, `beat_sheet_worker/tidy.py`) removes files deleted more than 30 days ago: their stored file and thumbnail, then the row. It only ever touches files that have been in Recently deleted for more than 30 days. `KEEP_DAYS` matches `web/src/lib/bulk.ts`.
+
+### Setting it up (once)
+
+1. Apply `supabase/migrations/20261231010000_m2_recently_deleted.sql`.
+2. Redeploy the worker (`modal deploy -m beat_sheet_worker.app`); the schedule starts with it.

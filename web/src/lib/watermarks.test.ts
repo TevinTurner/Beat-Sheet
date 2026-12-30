@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cleanName, liveBox, logoPath, logoProblem, previewBox, readLayout, readPng, readSettings } from "./watermarks";
+import {
+  cleanName,
+  liveBox,
+  logoPath,
+  logoProblem,
+  nameFromFile,
+  previewBox,
+  readLayout,
+  readPng,
+  readSettings,
+} from "./watermarks";
 
 function png({ colour = 6, width = 2000, height = 880, trns = false } = {}): Uint8Array {
   const bytes: number[] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -113,5 +123,14 @@ describe("liveBox", () => {
     const f = layout.faces[0];
     const apart = b.x + b.w < f.x || f.x + f.w < b.x || b.y + b.h < f.y || f.y + f.h < b.y;
     expect(apart).toBe(true);
+  });
+});
+
+describe("nameFromFile", () => {
+  it("turns a file name into a starting name", () => {
+    expect(nameFromFile("small-hours_light.png")).toBe("Small hours light");
+    expect(nameFromFile("logo.PNG")).toBe("Logo");
+    expect(nameFromFile(".png")).toBe("Logo");
+    expect(nameFromFile(`${"a".repeat(80)}.png`)).toHaveLength(60);
   });
 });
