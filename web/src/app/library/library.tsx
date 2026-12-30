@@ -16,6 +16,7 @@ import {
   type Kind,
 } from "@/lib/files";
 import { sendFile, type Prepared } from "./upload";
+import { IdleGuard } from "./idle-guard";
 import { Viewer } from "./viewer";
 import s from "./library.module.css";
 
@@ -83,6 +84,7 @@ export function Library({
   const [naming, setNaming] = useState<"series" | "folder" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewing, setViewing] = useState<{ files: FileRow[]; id: string } | null>(null);
+  const [deleting, setDeleting] = useState<FileRow | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
 
@@ -230,10 +232,17 @@ export function Library({
     setViewing({ files: list.filter((x) => x.status === "ready"), id: f.id });
   }
 
-  async function deleteFile(f: FileRow) {
-    if (!window.confirm(`Delete ${f.original_name}? This can't be undone.`)) return;
+  function deleteFile(f: FileRow) {
+    setDeleting(f);
+  }
+
+  async function confirmDelete(f: FileRow) {
     const res = await fetch(`/api/files/${f.id}`, { method: "DELETE" });
-    if (!res.ok) setNotice("Couldn't delete the file.");
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json.error ?? "Couldn't delete the file. Try again.");
+    }
+    setDeleting(null);
     router.refresh();
   }
 
@@ -465,6 +474,8 @@ export function Library({
         />
       )}
 
+      <IdleGuard busy={jobs.some((j) => j.state === "waiting" || j.state === "sending" || j.state === "checking")} />
+      {deleting && <DeleteDialog file={deleting} onCancel={() => setDeleting(null)} onDelete={confirmDelete} />}
       {viewing && <Viewer files={viewing.files} startId={viewing.id} onClose={() => setViewing(null)} />}
       {pending && (
         <Filing
@@ -867,6 +878,86 @@ function NameDialog({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** Asks before deleting a file. Cancel has focus, so pressing Enter by habit never deletes. */
+function DeleteDialog({
+  file,
+  onCancel,
+  onDelete,
+}: {
+  file: FileRow;
+  onCancel: () => void;
+  onDelete: (f: FileRow) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const returnTo = document.activeElement as HTMLElement | null;
+    cancel.current?.focus();
+    return () => returnTo?.focus?.();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onCancel]);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onDelete(file);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't delete the file. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className={s.scrim}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <div
+        className={`${s.sheet} ${s.small}`}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-title"
+        aria-describedby="delete-body"
+      >
+        <h2 id="delete-title" className={s.h2}>
+          Delete this file?
+        </h2>
+        <p className={s.deleteName} title={file.original_name}>
+          {file.original_name}
+        </p>
+        <p id="delete-body" className={s.muted}>
+          It&apos;s removed from the Library and from storage. This can&apos;t be undone.
+        </p>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={s.actions}>
+          <button ref={cancel} type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className={s.danger} onClick={remove} disabled={busy}>
+            {busy ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
