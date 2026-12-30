@@ -175,6 +175,7 @@ Spending caps, so nothing can run away:
   - Batch uploads are filed into the right place, confirmed by the owner first.
   - The owner's own folders ("Instagram — January", "Best stills") gather items from anywhere without moving them out of their series.
   - Search, favourites and recent items. The Library screen is this folder view.
+  - Every file shows a thumbnail and opens in a viewer (stills, videos, songs and scripts), with a Download button; links are short-lived (added December 30, 2026).
 - **Batch uploads** (added December 24, 2026): drop or pick many files at once, such as a season's episodes, scripts, songs and a folder of stills.
   - The app sorts them by type (video, script, audio, image) and pairs scripts with episodes from the file names; the owner confirms or fixes the pairing on one screen.
   - An upload list shows each file's progress; work continues meanwhile, and an interrupted upload resumes rather than restarting.
