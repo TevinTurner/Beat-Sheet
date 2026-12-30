@@ -30,13 +30,15 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
   const [viewing, setViewing] = useState<string | null>(null);
   const ready = useMemo(() => data.files.filter((f) => f.status === "ready"), [data.files]);
   const recent = ready.slice(0, 5);
-  const used = storedBytes(data.files);
+  const used = data.storage?.used ?? storedBytes(data.files);
   const share = used / STORAGE_LIMIT_BYTES;
 
   const cards = data.series.map((series) => {
     const files = data.files.filter((f) => f.series_id === series.id && f.status !== "rejected");
     const seasons = data.seasons.filter((x) => x.series_id === series.id).map((x) => x.number);
-    const counts = Object.fromEntries(COUNTED.map((k) => [k, files.filter((f) => f.kind === k).length]));
+    // Count the originals that finished uploading: watermarked copies and unfinished uploads aren't extra episodes.
+    const originals = files.filter((f) => f.status === "ready" && !f.source_file_id);
+    const counts = Object.fromEntries(COUNTED.map((k) => [k, originals.filter((f) => f.kind === k).length]));
     return {
       series,
       seasons,
@@ -204,8 +206,8 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                 {formatBytes(used)} <span className={lib.muted}>of 1 GB</span>
               </p>
               <p className={lib.muted}>
-                The free plan&apos;s space. A finished episode is often 30 to 50 MB, so 20 to 30 episodes fit before
-                Supabase Pro.
+                Everything you&apos;ve uploaded, including watermarked copies and files in Recently deleted. A finished
+                episode is often 30 to 50 MB, so roughly 20 to 30 episodes fit.
               </p>
             </section>
           </aside>

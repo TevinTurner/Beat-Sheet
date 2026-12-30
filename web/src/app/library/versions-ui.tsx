@@ -52,8 +52,7 @@ export function VersionsDialog({
           Versions of {current.original_name}
         </h2>
         <p className={s.muted}>
-          The newest is the one the library shows and the watermark station uses. Deleting it brings the one before
-          back.
+          The newest is the one the library and the Watermark tab use. Deleting it brings the one before back.
         </p>
         <ol className={s.versions}>
           {all.map((f, i) => (
