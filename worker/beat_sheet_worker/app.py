@@ -79,9 +79,13 @@ def web():
     return api
 
 
-@app.function(secrets=secrets, timeout=600)
-def backfill() -> int:
-    """Queues a thumbnail for every ready file that doesn't have one yet."""
+@app.function(secrets=secrets, timeout=1800)
+def backfill() -> dict:
+    """Makes a thumbnail for every ready file that doesn't have one yet, and waits for them.
+
+    It waits (rather than queueing and returning) so it also works from `modal run`, whose
+    temporary app would otherwise stop and cancel the queued jobs. Returns counts, never file data.
+    """
     import os
 
     from beat_sheet_worker.supabase import Supabase
@@ -90,11 +94,18 @@ def backfill() -> int:
     ids = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]).missing_thumbnails(
         THUMB_KINDS
     )
-    for file_id in ids:
-        thumbnail.spawn(file_id)
-    return len(ids)
+    results = list(thumbnail.map(ids, return_exceptions=True))
+    made = sum(r == "made" for r in results)
+    failed = sum(isinstance(r, BaseException) for r in results)
+    return {"found": len(ids), "made": made, "skipped": len(ids) - made - failed, "failed": failed}
 
 
 @app.local_entrypoint()
 def main() -> None:
     print(ping.remote())
+
+
+@app.local_entrypoint()
+def catch_up() -> None:
+    """`modal run -m beat_sheet_worker.app::catch_up`: runs the backfill and prints its counts."""
+    print(backfill.remote())
