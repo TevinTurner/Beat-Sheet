@@ -9,6 +9,7 @@ import {
   signedUploadEndpoint,
   sniff,
   storagePath,
+  viewAs,
 } from "./files";
 
 const bytes = (...parts: (number[] | string)[]) =>
@@ -113,5 +114,19 @@ describe("signedUploadEndpoint", () => {
     expect(signedUploadEndpoint("https://abcd.supabase.co/")).toBe(
       "https://abcd.storage.supabase.co/storage/v1/upload/resumable/sign",
     );
+  });
+});
+
+describe("viewAs", () => {
+  it("shows each kind the right way", () => {
+    expect(viewAs("still", "a.jpg")).toBe("image");
+    expect(viewAs("logo", "logo.png")).toBe("image");
+    expect(viewAs("episode", "ep1.mov")).toBe("video");
+    expect(viewAs("song", "track.mp3")).toBe("audio");
+    expect(viewAs("script", "season1.fountain")).toBe("text");
+  });
+  it("falls back to the file type", () => {
+    expect(viewAs("other", "clip.mp4")).toBe("video");
+    expect(viewAs("other", "mystery.bin")).toBeNull();
   });
 });
