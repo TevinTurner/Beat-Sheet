@@ -31,9 +31,9 @@ export type Database = {
         Relationships: [];
       };
       files: {
-        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null };
-        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null };
-        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null };
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null };
         Relationships: [];
       };
       settings: {

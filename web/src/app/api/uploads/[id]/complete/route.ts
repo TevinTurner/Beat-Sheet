@@ -1,7 +1,8 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
-import { allowedDescription, isAllowed, KIND_LABEL, mimeOf, sniff, type Kind } from "@/lib/files";
+import { allowedDescription, isAllowed, KIND_LABEL, mimeOf, sniff, THUMB_KINDS, type Kind } from "@/lib/files";
+import { requestThumbnail } from "@/lib/worker";
 
 /**
  * Step 2 of an upload: checks what actually arrived. Reads the first bytes to confirm the real
@@ -37,12 +38,21 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/uploads
   const kind = file.kind as Kind;
   const detected = sniff(bytes);
   if (!isAllowed(kind, detected))
-    return reject(`This doesn't look like ${allowedDescription(kind)}, so it can't be filed as a ${KIND_LABEL[kind].toLowerCase()}.`);
+    return reject(
+      `This doesn't look like ${allowedDescription(kind)}, so it can't be filed as a ${KIND_LABEL[kind].toLowerCase()}.`,
+    );
 
   const { error } = await supabase
     .from("files")
-    .update({ status: "ready", mime_type: mimeOf(detected) ?? file.mime_type, ready_at: new Date().toISOString(), reject_reason: null })
+    .update({
+      status: "ready",
+      mime_type: mimeOf(detected) ?? file.mime_type,
+      ready_at: new Date().toISOString(),
+      reject_reason: null,
+    })
     .eq("id", id);
   if (error) return fail(500, "Couldn't mark the file as ready.");
+  // After the response is sent, ask the worker for a thumbnail.
+  if (THUMB_KINDS.includes(kind)) after(() => requestThumbnail(id));
   return NextResponse.json({ status: "ready" });
 }

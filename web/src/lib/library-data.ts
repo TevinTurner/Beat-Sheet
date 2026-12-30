@@ -1,4 +1,5 @@
 import "server-only";
+import { THUMB_SECONDS } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
 
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
@@ -12,11 +13,20 @@ export async function loadLibrary() {
     supabase
       .from("files")
       .select(
-        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, created_at",
+        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, thumb_path, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(1000),
   ]);
+  // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
+  const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
+  const signed = paths.length ? await supabase.storage.from("vault").createSignedUrls(paths, THUMB_SECONDS) : null;
+  const urls = new Map((signed?.data ?? []).flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])));
+  const withThumbs = (files.data ?? []).map(({ thumb_path, ...f }) => ({
+    ...f,
+    thumb_url: thumb_path ? (urls.get(thumb_path) ?? null) : null,
+  }));
+
   return {
     failed: [series, seasons, episodes, folders, files].some((r) => r.error),
     data: {
@@ -24,7 +34,7 @@ export async function loadLibrary() {
       seasons: seasons.data ?? [],
       episodes: episodes.data ?? [],
       folders: folders.data ?? [],
-      files: files.data ?? [],
+      files: withThumbs,
     },
   };
 }

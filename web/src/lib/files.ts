@@ -219,6 +219,12 @@ export function signedUploadEndpoint(projectUrl: string): string {
 /** How long a view or download link works, in seconds. Long enough to watch an episode; short enough to be useless if shared. */
 export const LINK_SECONDS = 10 * 60;
 
+/** Thumbnails get longer links than views (an hour), since the Library may stay open a while. */
+export const THUMB_SECONDS = 60 * 60;
+
+/** Kinds the worker makes a thumbnail for. Scripts and songs keep their marked tiles. */
+export const THUMB_KINDS: readonly string[] = ["still", "episode", "logo"];
+
 /** What the viewer shows for a file, from its kind and stored name. */
 export type ViewAs = "image" | "video" | "audio" | "text";
 export function viewAs(kind: string, name: string): ViewAs | null {

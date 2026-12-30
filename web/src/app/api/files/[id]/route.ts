@@ -41,9 +41,11 @@ export async function DELETE(request: NextRequest, ctx: RouteContext<"/api/files
   if (!isUuid(id)) return fail(400, "Unknown file.");
 
   const supabase = await createClient();
-  const { data: file } = await supabase.from("files").select("id, storage_path").eq("id", id).maybeSingle();
+  const { data: file } = await supabase.from("files").select("id, storage_path, thumb_path").eq("id", id).maybeSingle();
   if (!file) return fail(404, "Unknown file.");
-  const removed = await supabase.storage.from("vault").remove([file.storage_path]);
+  const removed = await supabase.storage
+    .from("vault")
+    .remove(file.thumb_path ? [file.storage_path, file.thumb_path] : [file.storage_path]);
   if (removed.error) return fail(500, "Couldn't delete the stored copy.");
   await supabase.from("files").delete().eq("id", id);
   return NextResponse.json({ ok: true });
