@@ -215,3 +215,21 @@ export function formatBytes(n: number): string {
 export function signedUploadEndpoint(projectUrl: string): string {
   return `${projectUrl.replace(/\/+$/, "").replace(".supabase.co", ".storage.supabase.co")}/storage/v1/upload/resumable/sign`;
 }
+
+/** How long a view or download link works, in seconds. Long enough to watch an episode; short enough to be useless if shared. */
+export const LINK_SECONDS = 10 * 60;
+
+/** What the viewer shows for a file, from its kind and stored name. */
+export type ViewAs = "image" | "video" | "audio" | "text";
+export function viewAs(kind: string, name: string): ViewAs | null {
+  if (kind === "still" || kind === "logo") return "image";
+  if (kind === "episode") return "video";
+  if (kind === "song") return "audio";
+  if (kind === "script") return "text";
+  const mime = mimeFromName(name);
+  if (mime?.startsWith("image/")) return "image";
+  if (mime?.startsWith("video/")) return "video";
+  if (mime?.startsWith("audio/")) return "audio";
+  if (mime?.startsWith("text/")) return "text";
+  return null;
+}

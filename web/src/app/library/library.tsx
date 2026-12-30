@@ -16,6 +16,7 @@ import {
   type Kind,
 } from "@/lib/files";
 import { sendFile, type Prepared } from "./upload";
+import { Viewer } from "./viewer";
 import s from "./library.module.css";
 
 type Series = { id: string; title: string };
@@ -81,6 +82,7 @@ export function Library({
   const [notice, setNotice] = useState<string | null>(null);
   const [naming, setNaming] = useState<"series" | "folder" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ files: FileRow[]; id: string } | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
 
@@ -222,6 +224,10 @@ export function Library({
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Couldn't move the file.");
     }
+  }
+
+  function openFile(f: FileRow, list: FileRow[]) {
+    setViewing({ files: list.filter((x) => x.status === "ready"), id: f.id });
   }
 
   async function deleteFile(f: FileRow) {
@@ -412,6 +418,7 @@ export function Library({
             folders={data.folders}
             onMove={moveFile}
             onDelete={deleteFile}
+            onOpen={openFile}
           />
         ) : (
           <FileList
@@ -424,6 +431,7 @@ export function Library({
             }
             onMove={moveFile}
             onDelete={deleteFile}
+            onOpen={openFile}
           />
         )}
 
@@ -457,6 +465,7 @@ export function Library({
         />
       )}
 
+      {viewing && <Viewer files={viewing.files} startId={viewing.id} onClose={() => setViewing(null)} />}
       {pending && (
         <Filing
           pending={pending}
@@ -486,12 +495,14 @@ function FileList({
   describe,
   onMove,
   onDelete,
+  onOpen,
 }: {
   files: FileRow[];
   folders: Folder[];
   describe?: (f: FileRow) => string;
   onMove: (id: string, folderId: string) => void;
   onDelete: (f: FileRow) => void;
+  onOpen: (f: FileRow, list: FileRow[]) => void;
 }) {
   return (
     <ul className={s.files}>
@@ -499,7 +510,13 @@ function FileList({
         <li key={f.id} className={s.file}>
           <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
           <span className={s.fileName} title={f.original_name}>
-            {f.original_name}
+            {f.status === "ready" ? (
+              <button className={s.open} onClick={() => onOpen(f, files)}>
+                {f.original_name}
+              </button>
+            ) : (
+              f.original_name
+            )}
             {describe && describe(f) && <span className={s.where2}>{describe(f)}</span>}
           </span>
           <span className={s.meta}>
@@ -537,6 +554,7 @@ function SeriesView({
   folders,
   onMove,
   onDelete,
+  onOpen,
 }: {
   files: FileRow[];
   seasons: Season[];
@@ -544,6 +562,7 @@ function SeriesView({
   folders: Folder[];
   onMove: (id: string, folderId: string) => void;
   onDelete: (f: FileRow) => void;
+  onOpen: (f: FileRow, list: FileRow[]) => void;
 }) {
   const seriesWide = files.filter((f) => !f.season_id);
   return (
@@ -559,7 +578,7 @@ function SeriesView({
             {seasonWide.length > 0 && (
               <>
                 <h3 className={s.h3}>For the whole season</h3>
-                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} />
+                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
               </>
             )}
             {eps.map((ep) => {
@@ -568,7 +587,7 @@ function SeriesView({
               return (
                 <div key={ep.id}>
                   <h3 className={s.h3}>Episode {ep.number}</h3>
-                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} />
+                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
                 </div>
               );
             })}
@@ -578,7 +597,7 @@ function SeriesView({
       {seriesWide.length > 0 && (
         <section className={s.season}>
           <h2 className={s.h2}>For the whole series</h2>
-          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} />
+          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
         </section>
       )}
     </div>

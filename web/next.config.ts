@@ -5,6 +5,8 @@ const isDev = process.env.NODE_ENV === "development";
 // Supabase is the only outside service the browser talks to directly (from milestone 1).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 // Uploads go straight to Supabase Storage's direct host (<ref>.storage.supabase.co).
+// The viewer shows stills, episodes and songs from short-lived signed links on the project URL.
+const supabaseMedia = supabaseUrl ? ` ${supabaseUrl}` : "";
 const supabaseOrigins = supabaseUrl
   ? ` ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")} ${supabaseUrl.replace(".supabase.co", ".storage.supabase.co")}`
   : "";
@@ -15,8 +17,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
-  "media-src 'self' blob:",
+  `img-src 'self' blob: data:${supabaseMedia}`,
+  `media-src 'self' blob:${supabaseMedia}`,
   "font-src 'self'",
   `connect-src 'self'${supabaseOrigins}`,
   "object-src 'none'",

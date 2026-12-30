@@ -225,3 +225,53 @@
   .head { flex-wrap: wrap; }
   .h1 { font-size: 22px; }
 }
+
+/* The viewer: a dark screening room over the Library. */
+.open { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.open:hover { text-decoration-color: var(--paper); }
+.open:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; border-radius: 2px; }
+.viewer { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: auto minmax(0, 1fr); background: rgb(10 9 7 / 0.97); }
+.viewerBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.viewerTitle { min-width: 0; display: grid; gap: 2px; }
+.viewerName { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewerActions { display: flex; gap: 8px; flex: none; }
+.viewerStage { position: relative; display: grid; place-items: center; padding: 16px 64px; min-height: 0; }
+.viewerImage, .viewerVideo { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewerVideo { background: #000; }
+.viewerAudio { width: min(520px, 100%); }
+.viewerScript {
+  width: min(680px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  margin: 0;
+  padding: 40px 48px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-type), "Courier New", monospace;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  border-radius: 2px;
+}
+.viewerStep {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 44px;
+  height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--paper);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+.viewerStep:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; }
+.viewerPrev { left: 10px; }
+.viewerNext { right: 10px; }
+@media (max-width: 640px) {
+  .viewerStage { padding: 12px 12px 76px; }
+  .viewerStep { top: auto; bottom: 12px; translate: none; }
+  .viewerScript { padding: 24px 20px; font-size: 14px; }
+}
