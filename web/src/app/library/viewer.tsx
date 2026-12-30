@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes, viewAs } from "@/lib/files";
 import s from "./library.module.css";
 
-export type Viewable = { id: string; kind: string; original_name: string; size_bytes: number };
+export type Viewable = {
+  id: string;
+  kind: string;
+  original_name: string;
+  size_bytes: number;
+};
 
 async function linkFor(id: string, download = false): Promise<string> {
   const res = await fetch(`/api/files/${id}/link${download ? "?download=1" : ""}`, { cache: "no-store" });
@@ -14,11 +19,16 @@ async function linkFor(id: string, download = false): Promise<string> {
 }
 
 /**
- * Opens one file inside Beat Sheet: stills full size, videos and songs in a player, scripts as typed text.
+ * Opens one file in a popup over the Library (full screen on a phone): stills full size, videos and songs in a player, scripts as typed text.
  * Arrows step through the list it was opened from. Every view and download asks for a fresh short-lived link.
  */
 export function Viewer({ files, startId, onClose }: { files: Viewable[]; startId: string; onClose: () => void }) {
-  const [index, setIndex] = useState(() => Math.max(0, files.findIndex((f) => f.id === startId)));
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      files.findIndex((f) => f.id === startId),
+    ),
+  );
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -73,46 +83,48 @@ export function Viewer({ files, startId, onClose }: { files: Viewable[]; startId
 
   if (!file) return null;
   return (
-    <div className={s.viewer} role="dialog" aria-modal="true" aria-labelledby="viewer-title">
-      <header className={s.viewerBar}>
-        <div className={s.viewerTitle}>
-          <h2 id="viewer-title" className={s.viewerName} title={file.original_name}>
-            {file.original_name}
-          </h2>
-          <span className={s.muted}>
-            {formatBytes(file.size_bytes)}
-            {files.length > 1 && ` · ${index + 1} of ${files.length}`}
-          </span>
-        </div>
-        <div className={s.viewerActions}>
-          <button className={s.ghost} onClick={download} disabled={downloading}>
-            {downloading ? "Preparing…" : "Download"}
-          </button>
-          <button ref={closeButton} className={s.ghost} onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </header>
+    <div className={s.viewerScrim} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      {files.length > 1 && (
+        <button className={`${s.viewerStep} ${s.viewerPrev}`} onClick={() => step(-1)} aria-label="Previous file">
+          ‹
+        </button>
+      )}
+      <div className={s.viewerBox} role="dialog" aria-modal="true" aria-labelledby="viewer-title">
+        <header className={s.viewerBar}>
+          <div className={s.viewerTitle}>
+            <h2 id="viewer-title" className={s.viewerName} title={file.original_name}>
+              {file.original_name}
+            </h2>
+            <span className={s.muted}>
+              {formatBytes(file.size_bytes)}
+              {files.length > 1 && ` · ${index + 1} of ${files.length}`}
+            </span>
+          </div>
+          <div className={s.viewerActions}>
+            <button className={s.ghost} onClick={download} disabled={downloading}>
+              {downloading ? "Preparing…" : "Download"}
+            </button>
+            <button ref={closeButton} className={s.ghost} onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </header>
 
-      <div className={s.viewerStage} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        {files.length > 1 && (
-          <button className={`${s.viewerStep} ${s.viewerPrev}`} onClick={() => step(-1)} aria-label="Previous file">
-            ‹
-          </button>
-        )}
-        {error ? (
-          <p className={s.error} role="alert">
-            {error}
-          </p>
-        ) : (
-          <Stage key={file.id} file={file} />
-        )}
-        {files.length > 1 && (
-          <button className={`${s.viewerStep} ${s.viewerNext}`} onClick={() => step(1)} aria-label="Next file">
-            ›
-          </button>
-        )}
+        <div className={s.viewerStage}>
+          {error ? (
+            <p className={s.error} role="alert">
+              {error}
+            </p>
+          ) : (
+            <Stage key={file.id} file={file} />
+          )}
+        </div>
       </div>
+      {files.length > 1 && (
+        <button className={`${s.viewerStep} ${s.viewerNext}`} onClick={() => step(1)} aria-label="Next file">
+          ›
+        </button>
+      )}
     </div>
   );
 }
@@ -136,7 +148,11 @@ function Stage({ file }: { file: Viewable }) {
       })
       .then(
         (result) => live && setLoaded(result),
-        (err) => live && setLoaded({ error: err instanceof Error ? err.message : "Couldn't open the file." }),
+        (err) =>
+          live &&
+          setLoaded({
+            error: err instanceof Error ? err.message : "Couldn't open the file.",
+          }),
       );
     return () => {
       live = false;

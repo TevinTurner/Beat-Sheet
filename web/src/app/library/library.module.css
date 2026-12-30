@@ -226,22 +226,42 @@
   .h1 { font-size: 22px; }
 }
 
-/* The viewer: a dark screening room over the Library. */
+/* The viewer: a popup over the dimmed Library; full screen on a phone.
+   Media sizes come from the window (vw/dvh), so a tall still or a 9:16 episode always fits whole. */
 .open { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .open:hover { text-decoration-color: var(--paper); }
 .open:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; border-radius: 2px; }
-.viewer { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: auto minmax(0, 1fr); background: rgb(10 9 7 / 0.97); }
-.viewerBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.viewerScrim { --bar: 58px; --pad: 16px; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px 72px; background: rgb(0 0 0 / 0.7); }
+.viewerBox {
+  --max-w: min(90vw, 100vw - 150px);
+  --max-h: 85dvh;
+  display: grid;
+  grid-template-rows: var(--bar) auto;
+  width: fit-content;
+  min-width: min(440px, var(--max-w));
+  max-width: var(--max-w);
+  max-height: var(--max-h);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.viewerBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line); min-width: 0; }
 .viewerTitle { min-width: 0; display: grid; gap: 2px; }
 .viewerName { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewerActions { display: flex; gap: 8px; flex: none; }
-.viewerStage { position: relative; display: grid; place-items: center; padding: 16px 64px; min-height: 0; }
-.viewerImage, .viewerVideo { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewerStage { display: grid; place-items: center; padding: var(--pad); min-height: 120px; background: #0c0b09; }
+.viewerImage, .viewerVideo {
+  display: block;
+  max-width: calc(var(--max-w) - 2 * var(--pad) - 2px);
+  max-height: calc(var(--max-h) - var(--bar) - 2 * var(--pad) - 2px);
+  object-fit: contain;
+}
 .viewerVideo { background: #000; }
-.viewerAudio { width: min(520px, 100%); }
+.viewerAudio { width: min(520px, var(--max-w) - 2 * var(--pad)); }
 .viewerScript {
-  width: min(680px, 100%);
-  max-height: 100%;
+  width: min(680px, var(--max-w) - 2 * var(--pad));
+  max-height: calc(var(--max-h) - var(--bar) - 2 * var(--pad) - 2px);
   overflow: auto;
   margin: 0;
   padding: 40px 48px;
@@ -254,9 +274,10 @@
   border-radius: 2px;
 }
 .viewerStep {
-  position: absolute;
+  position: fixed;
   top: 50%;
   translate: 0 -50%;
+  z-index: 21;
   width: 44px;
   height: 64px;
   border: 1px solid var(--line);
@@ -268,10 +289,24 @@
   cursor: pointer;
 }
 .viewerStep:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; }
-.viewerPrev { left: 10px; }
-.viewerNext { right: 10px; }
+.viewerPrev { left: 14px; }
+.viewerNext { right: 14px; }
 @media (max-width: 640px) {
-  .viewerStage { padding: 12px 12px 76px; }
+  .viewerScrim { padding: 0; place-items: stretch; --arrows: 76px; }
+  .viewerBox {
+    --max-w: 100vw;
+    --max-h: calc(100dvh - var(--arrows, 0px));
+    width: 100vw;
+    min-width: 0;
+    height: 100dvh;
+    max-height: none;
+    grid-template-rows: var(--bar) minmax(0, 1fr);
+    border: 0;
+    border-radius: 0;
+    padding-bottom: var(--arrows, 0px);
+  }
   .viewerStep { top: auto; bottom: 12px; translate: none; }
+  .viewerPrev { left: 12px; }
+  .viewerNext { right: 12px; }
   .viewerScript { padding: 24px 20px; font-size: 14px; }
 }
