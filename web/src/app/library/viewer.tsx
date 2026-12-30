@@ -9,6 +9,7 @@ export type Viewable = {
   kind: string;
   original_name: string;
   size_bytes: number;
+  note?: string | null;
 };
 
 async function linkFor(id: string, download = false): Promise<string> {
@@ -22,7 +23,18 @@ async function linkFor(id: string, download = false): Promise<string> {
  * Opens one file in a popup over the Library (full screen on a phone): stills full size, videos and songs in a player, scripts as typed text.
  * Arrows step through the list it was opened from. Every view and download asks for a fresh short-lived link.
  */
-export function Viewer({ files, startId, onClose }: { files: Viewable[]; startId: string; onClose: () => void }) {
+export function Viewer({
+  files,
+  startId,
+  onClose,
+  onEdit,
+}: {
+  files: Viewable[];
+  startId: string;
+  onClose: () => void;
+  /** Shows an Edit details button (the Library has one; Home doesn't). */
+  onEdit?: (id: string) => void;
+}) {
   const [index, setIndex] = useState(() =>
     Math.max(
       0,
@@ -101,6 +113,11 @@ export function Viewer({ files, startId, onClose }: { files: Viewable[]; startId
             </span>
           </div>
           <div className={s.viewerActions}>
+            {onEdit && (
+              <button className={s.ghost} onClick={() => onEdit(file.id)}>
+                Edit details
+              </button>
+            )}
             <button className={s.ghost} onClick={download} disabled={downloading}>
               {downloading ? "Preparing…" : "Download"}
             </button>
@@ -109,6 +126,7 @@ export function Viewer({ files, startId, onClose }: { files: Viewable[]; startId
             </button>
           </div>
         </header>
+        {file.note && <p className={s.viewerNote}>Note: {file.note}</p>}
 
         <div className={s.viewerStage}>
           {error ? (

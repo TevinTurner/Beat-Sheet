@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   KIND_LABEL,
   KINDS,
+  LIMITS,
   MAX_BATCH,
   MAX_FILE_BYTES,
   formatBytes,
@@ -18,12 +19,13 @@ import {
 import { sendFile, type Prepared } from "./upload";
 import { Tabs } from "../tabs";
 import { IdleGuard } from "./idle-guard";
+import { EditDialog } from "./edit-dialog";
 import { Viewer } from "./viewer";
 import s from "./library.module.css";
 
-type Series = { id: string; title: string };
+type Series = { id: string; title: string; description: string | null };
 type Season = { id: string; series_id: string; number: number };
-type Episode = { id: string; season_id: string; number: number; title: string | null };
+type Episode = { id: string; season_id: string; number: number; title: string | null; synopsis: string | null };
 type Folder = { id: string; name: string };
 type FileRow = {
   id: string;
@@ -36,10 +38,12 @@ type FileRow = {
   size_bytes: number;
   status: string;
   reject_reason: string | null;
+  note: string | null;
   created_at: string;
 };
 export type LibraryData = { series: Series[]; seasons: Season[]; episodes: Episode[]; folders: Folder[]; files: FileRow[] };
 
+type Editing = { type: "series" | "episode" | "file"; id: string };
 export type View = { type: "all" } | { type: "logos" } | { type: "series"; id: string } | { type: "folder"; id: string };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
@@ -88,7 +92,8 @@ export function Library({
   const [notice, setNotice] = useState<string | null>(null);
   const [naming, setNaming] = useState<"series" | "folder" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [viewing, setViewing] = useState<{ files: FileRow[]; id: string } | null>(null);
+  const [viewing, setViewing] = useState<{ ids: string[]; id: string } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<FileRow | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -242,7 +247,7 @@ export function Library({
   }
 
   function openFile(f: FileRow, list: FileRow[]) {
-    setViewing({ files: list.filter((x) => x.status === "ready"), id: f.id });
+    setViewing({ ids: list.filter((x) => x.status === "ready").map((x) => x.id), id: f.id });
   }
 
   function deleteFile(f: FileRow) {
@@ -354,7 +359,14 @@ export function Library({
         onDrop={onDrop}
       >
         <div className={s.head}>
-          <h1 className={s.h1}>{title}</h1>
+          <div className={s.titleRow}>
+            <h1 className={s.h1}>{title}</h1>
+            {view.type === "series" && (
+              <button className={s.edit} onClick={() => setEditing({ type: "series", id: view.id })}>
+                Edit
+              </button>
+            )}
+          </div>
           <button className={s.primary} onClick={() => picker.current?.click()}>
             Add files
           </button>
@@ -370,6 +382,9 @@ export function Library({
             }}
           />
         </div>
+        {view.type === "series" && data.series.find((x) => x.id === view.id)?.description && (
+          <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
+        )}
 
         {loadError && (
           <p className={s.error} role="alert">
@@ -441,6 +456,8 @@ export function Library({
             onMove={moveFile}
             onDelete={deleteFile}
             onOpen={openFile}
+            onEdit={(f) => setEditing({ type: "file", id: f.id })}
+            onEditEpisode={(ep) => setEditing({ type: "episode", id: ep.id })}
           />
         ) : (
           <FileList
@@ -454,6 +471,7 @@ export function Library({
             onMove={moveFile}
             onDelete={deleteFile}
             onOpen={openFile}
+            onEdit={(f) => setEditing({ type: "file", id: f.id })}
           />
         )}
 
@@ -489,7 +507,15 @@ export function Library({
 
       <IdleGuard busy={jobs.some((j) => j.state === "waiting" || j.state === "sending" || j.state === "checking")} />
       {deleting && <DeleteDialog file={deleting} onCancel={() => setDeleting(null)} onDelete={confirmDelete} />}
-      {viewing && <Viewer files={viewing.files} startId={viewing.id} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <Viewer
+          files={viewing.ids.map((id) => data.files.find((f) => f.id === id)).filter((f) => f !== undefined)}
+          startId={viewing.id}
+          onClose={() => setViewing(null)}
+          onEdit={(id) => setEditing({ type: "file", id })}
+        />
+      )}
+      {editing && <Editor editing={editing} data={data} onDone={() => setEditing(null)} />}
       {pending && (
         <Filing
           pending={pending}
@@ -520,6 +546,7 @@ function FileList({
   onMove,
   onDelete,
   onOpen,
+  onEdit,
 }: {
   files: FileRow[];
   folders: Folder[];
@@ -527,6 +554,7 @@ function FileList({
   onMove: (id: string, folderId: string) => void;
   onDelete: (f: FileRow) => void;
   onOpen: (f: FileRow, list: FileRow[]) => void;
+  onEdit: (f: FileRow) => void;
 }) {
   return (
     <ul className={s.files}>
@@ -542,6 +570,11 @@ function FileList({
               f.original_name
             )}
             {describe && describe(f) && <span className={s.where2}>{describe(f)}</span>}
+            {f.note && (
+              <span className={s.note} title={f.note}>
+                Note: {f.note}
+              </span>
+            )}
           </span>
           <span className={s.meta}>
           <span className={s.muted}>{formatBytes(f.size_bytes)}</span>
@@ -562,9 +595,14 @@ function FileList({
             ))}
           </select>
           </span>
-          <button className={s.link} onClick={() => onDelete(f)} aria-label={`Delete ${f.original_name}`}>
-            Delete
-          </button>
+          <span className={s.rowActions}>
+            <button className={s.link} onClick={() => onEdit(f)} aria-label={`Edit details of ${f.original_name}`}>
+              Edit
+            </button>
+            <button className={s.link} onClick={() => onDelete(f)} aria-label={`Delete ${f.original_name}`}>
+              Delete
+            </button>
+          </span>
         </li>
       ))}
     </ul>
@@ -579,6 +617,8 @@ function SeriesView({
   onMove,
   onDelete,
   onOpen,
+  onEdit,
+  onEditEpisode,
 }: {
   files: FileRow[];
   seasons: Season[];
@@ -587,6 +627,8 @@ function SeriesView({
   onMove: (id: string, folderId: string) => void;
   onDelete: (f: FileRow) => void;
   onOpen: (f: FileRow, list: FileRow[]) => void;
+  onEdit: (f: FileRow) => void;
+  onEditEpisode: (ep: Episode) => void;
 }) {
   const seriesWide = files.filter((f) => !f.season_id);
   return (
@@ -602,7 +644,7 @@ function SeriesView({
             {seasonWide.length > 0 && (
               <>
                 <h3 className={s.h3}>For the whole season</h3>
-                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
+                <FileList files={seasonWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
               </>
             )}
             {eps.map((ep) => {
@@ -610,8 +652,17 @@ function SeriesView({
               if (!inEp.length) return null;
               return (
                 <div key={ep.id}>
-                  <h3 className={s.h3}>Episode {ep.number}</h3>
-                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
+                  <div className={s.titleRow}>
+                    <h3 className={s.h3}>
+                      Episode {ep.number}
+                      {ep.title && <span className={s.epTitle}>: {ep.title}</span>}
+                    </h3>
+                    <button className={s.edit} onClick={() => onEditEpisode(ep)} aria-label={`Edit episode ${ep.number}`}>
+                      Edit
+                    </button>
+                  </div>
+                  {ep.synopsis && <p className={s.synopsis}>{ep.synopsis}</p>}
+                  <FileList files={inEp} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
                 </div>
               );
             })}
@@ -621,7 +672,7 @@ function SeriesView({
       {seriesWide.length > 0 && (
         <section className={s.season}>
           <h2 className={s.h2}>For the whole series</h2>
-          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} />
+          <FileList files={seriesWide} folders={folders} onMove={onMove} onDelete={onDelete} onOpen={onOpen} onEdit={onEdit} />
         </section>
       )}
     </div>
@@ -972,5 +1023,107 @@ function DeleteDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+async function patch(url: string, body: Record<string, string>) {
+  const res = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error ?? "Couldn't save. Try again.");
+}
+
+/** Only the fields you changed are sent. */
+function changedOnly(values: Record<string, string>, initial: Record<string, string>) {
+  return Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== initial[k]));
+}
+
+/** The edit popup for a series, an episode or a file, with the fields each one has. */
+function Editor({ editing, data, onDone }: { editing: Editing; data: LibraryData; onDone: () => void }) {
+  const router = useRouter();
+  const save = (url: string, initial: Record<string, string>) => async (values: Record<string, string>) => {
+    await patch(url, changedOnly(values, initial));
+    router.refresh();
+    onDone();
+  };
+
+  if (editing.type === "series") {
+    const series = data.series.find((x) => x.id === editing.id);
+    if (!series) return null;
+    const initial = { title: series.title, description: series.description ?? "" };
+    return (
+      <EditDialog
+        title="Edit series"
+        fields={[
+          { key: "title", label: "Title", kind: "line", max: LIMITS.seriesTitle, initial: initial.title, required: true },
+          {
+            key: "description",
+            label: "Description",
+            kind: "text",
+            max: LIMITS.description,
+            initial: initial.description,
+            hint: "A logline or short summary. Shows on Home and at the top of the series.",
+          },
+        ]}
+        onSave={save(`/api/series/${series.id}`, initial)}
+        onCancel={onDone}
+      />
+    );
+  }
+
+  if (editing.type === "episode") {
+    const ep = data.episodes.find((x) => x.id === editing.id);
+    if (!ep) return null;
+    const season = data.seasons.find((x) => x.id === ep.season_id);
+    const seriesTitle = data.series.find((x) => x.id === season?.series_id)?.title;
+    const initial = { title: ep.title ?? "", synopsis: ep.synopsis ?? "" };
+    return (
+      <EditDialog
+        title={`Edit episode ${ep.number}`}
+        subtitle={[seriesTitle, season && `Season ${season.number}`].filter(Boolean).join(" · ")}
+        fields={[
+          { key: "title", label: "Title", kind: "line", max: LIMITS.episodeTitle, initial: initial.title },
+          {
+            key: "synopsis",
+            label: "Synopsis",
+            kind: "text",
+            max: LIMITS.synopsis,
+            initial: initial.synopsis,
+            hint: "What happens, in a few lines.",
+          },
+        ]}
+        onSave={save(`/api/episodes/${ep.id}`, initial)}
+        onCancel={onDone}
+      />
+    );
+  }
+
+  const file = data.files.find((x) => x.id === editing.id);
+  if (!file) return null;
+  const initial = { name: file.original_name, note: file.note ?? "" };
+  return (
+    <EditDialog
+      title="Edit details"
+      fields={[
+        {
+          key: "name",
+          label: "Name",
+          kind: "line",
+          max: LIMITS.fileName,
+          initial: initial.name,
+          required: true,
+          hint: "Keep the ending (like .mp4). Downloads use this name.",
+        },
+        {
+          key: "note",
+          label: "Note",
+          kind: "text",
+          max: LIMITS.note,
+          initial: initial.note,
+          hint: "For you only. For example: use this take, or the colour is off in the last shot.",
+        },
+      ]}
+      onSave={save(`/api/files/${file.id}`, initial)}
+      onCancel={onDone}
+    />
   );
 }

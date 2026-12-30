@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
+import { LIMITS, cleanText, renamedFile } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
 
-/** Moves a file into a folder (or out of one), or gives an episode its number ({ episode: 3 }). */
+/**
+ * Moves a file into a folder (or out of one), gives an episode its number ({ episode: 3 }),
+ * or edits its details ({ name, note }).
+ */
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
   const owner = await guard(request);
   if (owner instanceof NextResponse) return owner;
@@ -10,6 +14,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/files/
   if (!isUuid(id)) return fail(400, "Unknown file.");
   const body = await request.json().catch(() => null);
   if (body && "episode" in body) return numberEpisode(id, body.episode);
+  if (body && ("name" in body || "note" in body)) return editDetails(id, body);
   const folderId = body?.folderId === null ? null : isUuid(body?.folderId) ? body.folderId : undefined;
   if (folderId === undefined) return fail(400, "Choose a folder.");
 
@@ -70,5 +75,27 @@ async function numberEpisode(id: string, value: unknown) {
   }
   const { error } = await supabase.from("files").update({ episode_id: episodeId }).eq("id", id);
   if (error) return fail(500, "Couldn't file the episode. Try again.");
+  return NextResponse.json({ ok: true });
+}
+
+/** Renames a file (keeping its extension; downloads use the new name) and edits its note. */
+async function editDetails(id: string, body: { name?: unknown; note?: unknown }) {
+  const supabase = await createClient();
+  const { data: file } = await supabase.from("files").select("id, original_name").eq("id", id).maybeSingle();
+  if (!file) return fail(404, "Unknown file.");
+
+  const update: { original_name?: string; note?: string | null } = {};
+  if ("name" in body) {
+    const name = renamedFile(file.original_name, body.name);
+    if (!name) return fail(400, "Keep the file's ending (like .mp4) and leave out slashes.");
+    update.original_name = name;
+  }
+  if ("note" in body) {
+    const note = cleanText(body.note, LIMITS.note);
+    if (note === undefined) return fail(400, `Keep the note under ${LIMITS.note} characters.`);
+    update.note = note;
+  }
+  const { error } = await supabase.from("files").update(update).eq("id", id);
+  if (error) return fail(500, "Couldn't save. Try again.");
   return NextResponse.json({ ok: true });
 }

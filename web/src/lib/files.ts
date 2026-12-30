@@ -233,3 +233,28 @@ export function viewAs(kind: string, name: string): ViewAs | null {
   if (mime?.startsWith("text/")) return "text";
   return null;
 }
+
+/** Limits for what you can write on series, episodes and files. Match the database checks. */
+export const LIMITS = { seriesTitle: 120, description: 2000, episodeTitle: 160, synopsis: 4000, fileName: 255, note: 2000 } as const;
+
+/** Trimmed text, or null for empty; undefined when the value isn't text or is too long. */
+export function cleanText(value: unknown, max: number): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  if (text.length > max) return undefined;
+  return text || null;
+}
+
+/**
+ * A new display name for a file. It must keep the file's own extension, so Beat Sheet still knows
+ * what it is, and can't contain slashes or control characters. Returns null when it isn't usable.
+ */
+export function renamedFile(current: string, next: unknown): string | null {
+  if (typeof next !== "string") return null;
+  const name = next.trim();
+  if (!name || name.length > LIMITS.fileName || /[\\/\u0000-\u001f]/.test(name)) return null;
+  const ext = (n: string) => (n.includes(".") ? n.slice(n.lastIndexOf(".")).toLowerCase() : "");
+  if (ext(name) !== ext(current) || name.toLowerCase() === ext(current)) return null;
+  return name;
+}

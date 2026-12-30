@@ -104,6 +104,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                     </span>
                     <span className={s.cardBody}>
                       <span className={s.cardTitle}>{c.series.title}</span>
+                      {c.series.description && <span className={s.cardDescription}>{c.series.description}</span>}
                       <span className={lib.muted}>
                         {[
                           c.seasons.length ? c.seasons.map((n) => `Season ${n}`).join(", ") : "No seasons yet",
