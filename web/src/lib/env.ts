@@ -6,7 +6,7 @@ export const PUBLIC_ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUB
 
 export const SERVER_ENV = ["OWNER_EMAIL", "WORKER_URL", "WORKER_SHARED_SECRET"] as const;
 
-// OWNER_EMAIL is read by src/lib/auth.ts; the worker settings arrive in milestone 2.
+// OWNER_EMAIL is read by src/lib/auth.ts; WORKER_URL and WORKER_SHARED_SECRET by src/lib/worker.ts.
 
 export type EnvName = (typeof PUBLIC_ENV)[number] | (typeof SERVER_ENV)[number];
 

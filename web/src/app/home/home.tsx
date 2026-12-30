@@ -43,7 +43,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
       counts,
       bytes: files.reduce((sum, f) => sum + f.size_bytes, 0),
       latest: files[0]?.created_at ?? null,
-      kinds: files.slice(0, 4).map((f) => f.kind),
+      frames: files.slice(0, 4).map((f) => ({ kind: f.kind, url: f.thumb_url ?? null })),
     };
   });
 
@@ -100,7 +100,12 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                   <Link key={c.series.id} href={`/library?series=${c.series.id}`} className={s.card}>
                     <span className={s.frames} aria-hidden="true">
                       {[0, 1, 2, 3].map((i) => (
-                        <span key={i} className={`${s.frame} ${s[`t_${c.kinds[i] ?? "none"}`] ?? ""}`} />
+                        <span key={i} className={`${s.frame} ${s[`t_${c.frames[i]?.kind ?? "none"}`] ?? ""}`}>
+                          {c.frames[i]?.url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={c.frames[i].url!} alt="" loading="lazy" className={s.frameImg} />
+                          )}
+                        </span>
                       ))}
                     </span>
                     <span className={s.cardBody}>
@@ -151,6 +156,10 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                     <li key={f.id}>
                       <button className={s.file} onClick={() => setViewing(f.id)}>
                         <span className={`${s.thumb} ${s[`t_${f.kind}`] ?? ""}`}>
+                          {f.thumb_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={f.thumb_url} alt="" loading="lazy" className={s.thumbImg} />
+                          )}
                           <span className={s.kind}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
                           {f.kind === "episode" && (
                             <span className={s.play} aria-hidden="true">

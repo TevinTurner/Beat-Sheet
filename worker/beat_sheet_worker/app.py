@@ -1,6 +1,8 @@
-"""The Modal app. Milestone 0: an image with ffmpeg and a ping, so the deploy path is proven.
+"""The Modal app: the ping from milestone 0, and thumbnails (milestone 2).
 
-Jobs (watermarking, shots, beats, rendering) arrive from milestone 2 (docs/BUILD-ORDER.md).
+The web app calls POST /thumbnail with a file id and the shared secret; the worker answers at
+once and makes the thumbnail in the background. Watermarking, shots and beats come next
+(docs/BUILD-ORDER.md).
 """
 
 import modal
@@ -8,10 +10,12 @@ import modal
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg")
+    .pip_install("fastapi[standard]==0.170.4", "httpx==0.29.0")
     .add_local_python_source("beat_sheet_worker")
 )
 
 app = modal.App("beat-sheet-worker", image=image)
+secrets = [modal.Secret.from_name("beat-sheet")]
 
 
 @app.function(timeout=60)
@@ -20,6 +24,75 @@ def ping() -> dict:
     import shutil
 
     return {"ok": True, "ffmpeg": shutil.which("ffmpeg") is not None}
+
+
+@app.function(secrets=secrets, timeout=300, retries=1)
+def thumbnail(file_id: str) -> str:
+    """Makes and stores one file's thumbnail, then records where it is."""
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.thumbs import THUMB_KINDS, make_thumbnail, thumb_path
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    file = db.file(file_id)
+    if not file or file["status"] != "ready" or file["kind"] not in THUMB_KINDS:
+        return "skipped"
+    dest = thumb_path(file["storage_path"], file_id)
+    with tempfile.TemporaryDirectory() as tmp:
+        src = db.download(file["storage_path"], Path(tmp) / "source")
+        made = make_thumbnail(file["kind"], src, Path(tmp) / "thumb.jpg")
+        db.upload(dest, made)
+    db.set_thumb(file_id, dest)
+    return "made"
+
+
+@app.function(secrets=secrets, timeout=30)
+@modal.asgi_app(label="beat-sheet-worker")
+def web():
+    """Entry point for the web app: POST /thumbnail {"fileId"} with the x-worker-secret header.
+
+    Checks the shared secret, then queues the job and answers at once.
+    """
+    import os
+
+    from fastapi import Body, FastAPI, Header
+    from fastapi.responses import JSONResponse
+
+    from beat_sheet_worker.security import shared_secret_ok
+    from beat_sheet_worker.thumbs import UUID
+
+    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @api.post("/thumbnail")
+    def request_thumbnail(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        if not shared_secret_ok(x_worker_secret, os.environ.get("WORKER_SHARED_SECRET")):
+            return JSONResponse({"error": "not allowed"}, status_code=401)
+        file_id = str(body.get("fileId", ""))
+        if not UUID.match(file_id):
+            return JSONResponse({"error": "unknown file"}, status_code=400)
+        thumbnail.spawn(file_id)
+        return {"queued": True}
+
+    return api
+
+
+@app.function(secrets=secrets, timeout=600)
+def backfill() -> int:
+    """Queues a thumbnail for every ready file that doesn't have one yet."""
+    import os
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.thumbs import THUMB_KINDS
+
+    ids = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]).missing_thumbnails(
+        THUMB_KINDS
+    )
+    for file_id in ids:
+        thumbnail.spawn(file_id)
+    return len(ids)
 
 
 @app.local_entrypoint()

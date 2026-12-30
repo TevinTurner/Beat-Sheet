@@ -3,7 +3,7 @@ name = "beat-sheet-worker"
 version = "0.1.0"
 description = "The lab: Beat Sheet's video worker, run on Modal."
 requires-python = ">=3.12"
-dependencies = ["modal==1.7.1"]
+dependencies = ["modal==1.7.1", "httpx==0.29.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
@@ -23,7 +23,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "S", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"]
+"tests/*" = ["S101", "S603", "S607"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

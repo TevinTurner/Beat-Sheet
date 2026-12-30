@@ -40,6 +40,7 @@ type FileRow = {
   status: string;
   reject_reason: string | null;
   note: string | null;
+  thumb_url?: string | null;
   created_at: string;
 };
 export type LibraryData = {
@@ -210,6 +211,9 @@ export function Library({
     });
     await Promise.all(workers);
     router.refresh();
+    // Thumbnails arrive a few seconds after an upload; look again twice so they appear on their own.
+    setTimeout(() => router.refresh(), 8000);
+    setTimeout(() => router.refresh(), 25000);
   }
 
   async function startUpload(form: { seriesId: string; newTitle: string; season: string; folderId: string }) {
@@ -620,12 +624,19 @@ function writeLayout(next: Layout) {
   layoutListeners.forEach((fn) => fn());
 }
 
-/** A stand-in tile until the worker makes real thumbnails (milestone 2). */
-function Tile({ kind, big = false }: { kind: string; big?: boolean }) {
+/** The worker's thumbnail when there is one; otherwise a tile shaded by kind, with a small mark. */
+function Tile({ kind, url, big = false }: { kind: string; url?: string | null; big?: boolean }) {
   const glyph = kind === "episode" ? "▶" : kind === "song" ? "♪" : kind === "script" ? "¶" : kind === "logo" ? "◆" : "";
   return (
     <span className={`${big ? s.tileBig : s.tile} ${s[`t_${kind}`] ?? ""}`} aria-hidden="true">
-      {glyph}
+      {url ? (
+        // Private, short-lived links to small JPEGs: Next's image optimiser isn't needed.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" decoding="async" className={s.tileImg} />
+      ) : (
+        glyph
+      )}
+      {url && kind === "episode" && <span className={s.tilePlay}>▶</span>}
     </span>
   );
 }
@@ -679,10 +690,10 @@ function FileList({ files, describe, ...a }: RowActions & { files: FileRow[]; de
                   onClick={() => a.onOpen(f, files)}
                   aria-label={`Open ${f.original_name}`}
                 >
-                  <Tile kind={f.kind} big />
+                  <Tile kind={f.kind} url={f.thumb_url} big />
                 </button>
               ) : (
-                <Tile kind={f.kind} big />
+                <Tile kind={f.kind} url={f.thumb_url} big />
               )}
               <span className={s.cardKind}>{label(f)}</span>
               {menu(f, s.cardMenu)}
@@ -710,7 +721,7 @@ function FileList({ files, describe, ...a }: RowActions & { files: FileRow[]; de
     <ul className={s.files}>
       {files.map((f) => (
         <li key={f.id} className={s.file}>
-          <Tile kind={f.kind} />
+          <Tile kind={f.kind} url={f.thumb_url} />
           <span className={s.fileMain}>
             <span className={s.fileName} title={f.original_name}>
               {name(f)}
