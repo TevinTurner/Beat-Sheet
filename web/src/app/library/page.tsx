@@ -1,40 +1,29 @@
 import type { Metadata } from "next";
 import { requireOwnerPage } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { Library, type LibraryData } from "./library";
 import { signedUploadEndpoint } from "@/lib/files";
+import { loadLibrary } from "@/lib/library-data";
+import { Library } from "./library";
 
 export const metadata: Metadata = { title: "Library · Beat Sheet" };
 
-export default async function LibraryPage() {
+export default async function LibraryPage({ searchParams }: PageProps<"/library">) {
   await requireOwnerPage();
-  const supabase = await createClient();
-
-  const [series, seasons, episodes, folders, files] = await Promise.all([
-    supabase.from("series").select("id, title").order("created_at"),
-    supabase.from("seasons").select("id, series_id, number").order("number"),
-    supabase.from("episodes").select("id, season_id, number, title").order("number"),
-    supabase.from("folders").select("id, name").order("name"),
-    supabase
-      .from("files")
-      .select("id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, created_at")
-      .order("created_at", { ascending: false })
-      .limit(1000),
-  ]);
-
-  const failed = [series, seasons, episodes, folders, files].some((r) => r.error);
-  const data: LibraryData = {
-    series: series.data ?? [],
-    seasons: seasons.data ?? [],
-    episodes: episodes.data ?? [],
-    folders: folders.data ?? [],
-    files: files.data ?? [],
-  };
+  const { data, failed } = await loadLibrary();
+  // Home links here with ?series=<id> (a series card), ?view=all (See all) or ?add=1 (Add files).
+  const q = await searchParams;
+  const seriesId = typeof q.series === "string" && data.series.some((s) => s.id === q.series) ? q.series : null;
+  const start = seriesId
+    ? { type: "series" as const, id: seriesId }
+    : q.view === "all"
+      ? { type: "all" as const }
+      : null;
 
   return (
     <Library
       data={data}
       loadError={failed}
+      start={start}
+      openPicker={q.add === "1"}
       storageEndpoint={signedUploadEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)}
       publishableKey={process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}
     />

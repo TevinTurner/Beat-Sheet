@@ -11,7 +11,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/">) {
-  if (await getOwner()) redirect("/library");
+  if (await getOwner()) redirect("/home");
   const e = (await searchParams).e;
   const message = typeof e === "string" ? MESSAGES[e] : undefined;
 
