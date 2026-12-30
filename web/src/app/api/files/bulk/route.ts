@@ -83,9 +83,25 @@ export async function POST(request: NextRequest) {
       if (chosen!.some((f) => f.deleted_at)) return fail(400, "Restore these files before moving them.");
       const place = await placementFor(supabase, bulk.to);
       if ("error" in place) return fail(place.status, place.error);
-      const { data, error } = await supabase.from("files").update(place.ok).in("id", ids).select("id");
-      if (error) return fail(500, "Couldn't move them. Try again.");
-      return NextResponse.json({ ids: (data ?? []).map((r) => r.id) });
+      // A series has one script, so a script always files to the whole series, wherever it's moved.
+      const scripts = new Set(chosen!.filter((f) => f.kind === "script").map((f) => f.id));
+      const rest = ids.filter((id) => !scripts.has(id));
+      const moved: string[] = [];
+      if (rest.length) {
+        const { data, error } = await supabase.from("files").update(place.ok).in("id", rest).select("id");
+        if (error) return fail(500, "Couldn't move them. Try again.");
+        moved.push(...(data ?? []).map((r) => r.id));
+      }
+      if (scripts.size) {
+        const { data, error } = await supabase
+          .from("files")
+          .update({ series_id: place.ok.series_id, season_id: null, episode_id: null })
+          .in("id", [...scripts])
+          .select("id");
+        if (error) return fail(500, "Couldn't move them. Try again.");
+        moved.push(...(data ?? []).map((r) => r.id));
+      }
+      return NextResponse.json({ ids: moved });
     }
   }
 }

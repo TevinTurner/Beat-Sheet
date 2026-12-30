@@ -125,8 +125,9 @@ export async function POST(request: NextRequest) {
       id,
       kind: item.kind,
       series_id: seriesId,
-      season_id: seasonId,
-      episode_id: item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
+      // A series has one script: it belongs to the whole series, not a season or episode.
+      season_id: item.kind === "script" ? null : seasonId,
+      episode_id: item.kind !== "script" && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
       original_name: item.name,
       storage_path: path,
       mime_type: contentType,

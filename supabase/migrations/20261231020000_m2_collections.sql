@@ -3,7 +3,7 @@
 -- Existing folders become collections with the same files. files.folder_id and the folders table
 -- stay for now (unused by the app) and are removed in a later change, once collections are checked.
 -- Also: logo files in the library become stills in a "Logos" collection; watermark logos live only
--- in Settings → Watermarks.
+-- in Settings → Watermarks. And a series has one script, so scripts belong to the whole series.
 
 create table public.collections (
   id uuid primary key default gen_random_uuid(),
@@ -67,3 +67,7 @@ join public.collections c on c.owner_id = f.owner_id and lower(btrim(c.name)) = 
 where f.kind = 'logo'
 on conflict do nothing;
 update public.files set kind = 'still' where kind = 'logo';
+
+-- A series has one script: scripts filed under a season or episode move up to the whole series.
+update public.files set season_id = null, episode_id = null
+where kind = 'script' and (season_id is not null or episode_id is not null);

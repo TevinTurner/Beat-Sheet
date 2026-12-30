@@ -890,7 +890,7 @@ export function Library({
           <div className={s.empty}>
             <p className={s.emptyTitle}>Nothing here yet.</p>
             <p className={s.muted}>
-              Drop episodes, the season script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up
+              Drop episodes, the series script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up
               to {MAX_BATCH} at a time, {formatBytes(MAX_FILE_BYTES)} each for now.
             </p>
           </div>
@@ -1022,6 +1022,7 @@ export function Library({
           seasons={data.seasons}
           episodes={data.episodes}
           defaultSeriesId={view.type === "series" ? view.id : null}
+          hasScripts={data.files.some((f) => moving.includes(f.id) && f.kind === "script")}
           onCancel={() => setMoving(null)}
           onMove={(to) => moveTo(moving, to)}
         />
@@ -1317,9 +1318,23 @@ function SeriesView({
   onEditEpisode: (ep: Episode) => void;
   dropProps: DropProps;
 }) {
-  const seriesWide = files.filter((f) => !f.season_id);
+  // The series script sits at the top; anything else for the whole series comes last.
+  const scripts = files.filter((f) => !f.season_id && f.kind === "script");
+  const seriesWide = files.filter((f) => !f.season_id && f.kind !== "script");
   return (
     <div className={s.series}>
+      {scripts.length > 0 && (
+        <section className={s.season}>
+          <h2 className={s.h2}>Series script</h2>
+          <FileList files={scripts} {...actions} />
+          {scripts.length > 1 && (
+            <p className={s.muted}>
+              A series has one script. Delete the older {scripts.length === 2 ? "one" : "ones"} once you&apos;ve checked
+              the newest.
+            </p>
+          )}
+        </section>
+      )}
       {seasons.map((season) => {
         const inSeason = files.filter((f) => f.season_id === season.id);
         if (!inSeason.length) return null;
@@ -1514,7 +1529,7 @@ function Filing({
                       onChange={(e) => set(i, { episode: e.target.value })}
                     />
                   ) : (
-                    <span className={s.muted}>Whole season</span>
+                    <span className={s.muted}>Whole series</span>
                   )}
                 </>
               )}
