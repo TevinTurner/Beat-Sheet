@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
-import { cleanName, LOGO_MAX_BYTES, logoPath, readSettings } from "@/lib/watermarks";
+import { cleanName, LOGO_MAX_BYTES, logoPath, MAX_WATERMARKS, readSettings } from "@/lib/watermarks";
 
 /**
  * Step 1 of adding a watermark: checks the name and file, reserves a place for the logo and
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       );
   }
   const { count } = await supabase.from("watermarks").select("id", { count: "exact", head: true });
-  if ((count ?? 0) >= 30) return fail(400, "That's a lot of watermarks. Delete one you don't use first.");
+  if ((count ?? 0) >= MAX_WATERMARKS) return fail(400, "That's a lot of watermarks. Delete one you don't use first.");
 
   const id = crypto.randomUUID();
   const path = logoPath(owner.id, id);

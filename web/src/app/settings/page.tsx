@@ -18,6 +18,7 @@ export default async function SettingsPage() {
     .eq("kind", "still")
     .eq("status", "ready")
     .is("source_file_id", null)
+    .is("deleted_at", null)
     .not("thumb_path", "is", null)
     .order("created_at", { ascending: false })
     .limit(1)

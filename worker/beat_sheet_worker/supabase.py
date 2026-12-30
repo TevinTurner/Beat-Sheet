@@ -1,7 +1,8 @@
 """The few Supabase calls the worker makes, with the secret key from Modal → Secrets.
 
-The secret key bypasses row-level rules, so every call here names one row by id: a file's
-thumbnail, one watermark job, or the one watermarked copy that job makes.
+The secret key bypasses row-level rules, so every call here names one row by id (a file's
+thumbnail, one watermark job, or the one watermarked copy that job makes), apart from the daily
+tidy-up, which only ever touches files deleted more than 30 days ago.
 """
 
 from datetime import UTC, datetime
@@ -95,6 +96,33 @@ class Supabase:
             f"{self.url}/rest/v1/files",
             params={"id": f"eq.{file_id}"},
             json={"thumb_path": path},
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
+    def expired_deleted(self, before: str, limit: int) -> list[dict]:
+        res = self.http.get(
+            f"{self.url}/rest/v1/files",
+            params={
+                "select": "id,storage_path,thumb_path",
+                "deleted_at": f"lt.{before}",
+                "order": "deleted_at",
+                "limit": str(limit),
+            },
+        )
+        res.raise_for_status()
+        return res.json()
+
+    def remove_objects(self, paths: list[str]) -> None:
+        if not paths:
+            return
+        res = self.http.request("DELETE", f"{self.url}/storage/v1/object/{BUCKET}", json={"prefixes": paths})
+        res.raise_for_status()
+
+    def delete_files(self, ids: list[str]) -> None:
+        res = self.http.delete(
+            f"{self.url}/rest/v1/files",
+            params={"id": f"in.({','.join(ids)})", "deleted_at": "not.is.null"},
             headers={"prefer": "return=minimal"},
         )
         res.raise_for_status()

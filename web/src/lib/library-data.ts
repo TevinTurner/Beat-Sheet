@@ -13,7 +13,7 @@ export async function loadLibrary() {
     supabase
       .from("files")
       .select(
-        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at",
+        "id, kind, series_id, season_id, episode_id, folder_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
       )
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -27,6 +27,7 @@ export async function loadLibrary() {
     thumb_url: thumb_path ? (urls.get(thumb_path) ?? null) : null,
   }));
 
+  // Deleted files wait in Recently deleted; everything else shows as usual.
   return {
     failed: [series, seasons, episodes, folders, files].some((r) => r.error),
     data: {
@@ -34,7 +35,8 @@ export async function loadLibrary() {
       seasons: seasons.data ?? [],
       episodes: episodes.data ?? [],
       folders: folders.data ?? [],
-      files: withThumbs,
+      files: withThumbs.filter((f) => !f.deleted_at),
+      deleted: withThumbs.filter((f) => f.deleted_at),
     },
   };
 }

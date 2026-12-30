@@ -55,3 +55,23 @@
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
+
+/* Adding several watermarks at once. */
+.dropArea { display: grid; place-items: center; min-height: 86px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 14px; text-align: center; cursor: pointer; }
+.dropArea b { color: var(--paper); }
+.dropArea:hover, .dropOver { border-color: var(--safelight); background: #2a2419; }
+.dropArea:focus-within { outline: 2px solid var(--safelight); outline-offset: 2px; }
+.hiddenInput { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.addList { display: grid; gap: 8px; max-height: 300px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.addRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 92px 28px; gap: 4px 10px; align-items: center; }
+.addFile { overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.addState { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.addBad { grid-column: 1 / -1; grid-row: 2; color: #ff8a6b; font-size: 13px; }
+.addRemove { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.addRemove:hover { background: #2a261f; color: var(--paper); }
+@media (max-width: 640px) {
+  .addRow { grid-template-columns: minmax(0, 1fr) 28px; }
+  .addRow .input { grid-column: 1 / -1; grid-row: 2; }
+  .addRow .addState { grid-column: 1 / -1; }
+  .addRow .addBad { grid-row: 3; }
+}
