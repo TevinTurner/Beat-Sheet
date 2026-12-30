@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STORAGE_LIMIT_BYTES, storedBytes, type Attention } from "@/lib/attention";
 import { KIND_LABEL, formatBytes, type Kind } from "@/lib/files";
 import { IdleGuard } from "../library/idle-guard";
@@ -57,6 +57,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
             Sign out
           </button>
         </form>
+        <PhoneMenu />
       </header>
 
       <main className={s.main}>
@@ -340,5 +341,56 @@ function NumberItem({ item }: { item: Extract<Attention, { type: "noNumber" }> }
         </span>
       )}
     </li>
+  );
+}
+
+/** On a phone, Sign out sits behind a menu button; the main sections are in the bottom tab bar. */
+function PhoneMenu() {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.querySelector<HTMLElement>("button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={s.phoneMenu}>
+      <button
+        ref={button}
+        className={lib.menuButton}
+        aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        aria-controls="home-menu"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span aria-hidden="true" className={lib.burger} />
+      </button>
+      {open && (
+        <div id="home-menu" ref={panel} className={s.menuPanel}>
+          <form action="/auth/signout" method="post">
+            <button type="submit" className={lib.ghost}>
+              Sign out
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }

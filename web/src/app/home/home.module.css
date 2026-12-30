@@ -369,3 +369,24 @@
     scroll-snap-align: start;
   }
 }
+
+/* Phones: logo on the left, a menu button on the right holding Sign out. */
+.phoneMenu { display: none; position: relative; margin-left: auto; }
+.phoneMenu > button { display: grid; }
+.menuPanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 12;
+  min-width: 180px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+}
+.menuPanel button { width: 100%; }
+@media (max-width: 640px) {
+  .signout { display: none; }
+  .phoneMenu { display: block; }
+}
