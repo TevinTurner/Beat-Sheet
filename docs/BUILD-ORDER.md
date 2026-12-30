@@ -38,7 +38,7 @@ Sizes are relative (S, M, L), not promises of dates.
 
 ## 1. Sign-in and the vault
 
-**Built and confirmed December 27, 2026** (pull requests #12–#14): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes, folders and Logos, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database, and you signed in on the live app. After your first look: Beat Sheet's own pop-ups for New series and New folder, a menu button (☰) with a slide-in menu for narrow windows and phones, file rows that rearrange instead of hiding things, and "Unfiled" renamed "Logos". Still to confirm: a real upload by you.
+**Built and confirmed December 27, 2026** (pull requests #12–#14): Google sign-in with the four locks, the vault's tables and private storage (`supabase/`), the Library with series, seasons, episodes, folders and Logos, and batch uploads that go straight to storage, resume after a dropped connection, and are checked by their real bytes. The stranger test passes against the real database, and you signed in on the live app. After your first look: Beat Sheet's own pop-ups for New series and New folder, a menu button (☰) with a slide-in menu for narrow windows and phones, file rows that rearrange instead of hiding things, and "Unfiled" renamed "Logos". Confirmed December 30, 2026: your first real upload exposed a bug (signed uploads went to the wrong storage route, pull request #17); after the fix, the upload filed and showed Ready. Milestone 1 is done.
 
 - Google sign-in with all four locks: Google lets in one test account, sign-ups off, the one-address allowlist, row-level rules on every table.
 - The tables for series, seasons, episodes, files, folders and settings.
@@ -53,9 +53,11 @@ Sizes are relative (S, M, L), not promises of dates.
 - Face finding (YuNet), so the logo goes near the action and never over a face.
 - Settings → Watermarks: upload your logo; size, opacity and placement (near the action, centre, corner); several saved watermarks and a default.
 - The watermark station: one file or many, stills and finished episodes; a Watermarked folder next to each original; short-lived download links; the phone layout.
+- The viewer (added December 30, 2026): click any file in the Library to open it inside Beat Sheet. Stills full size, videos playing in the page, songs in a simple player, scripts as text in the typewriter style. A Download button, and arrows to step through a folder. Every view and download uses a short-lived signed link; nothing becomes public.
+- Thumbnails (added December 30, 2026): a small picture for every file in the Library list. Stills are shrunk on the worker; videos get a frame from early in the clip; songs and scripts get a plain icon. Made once on upload, stored privately next to the original.
 - The hidden mark, tested for survival through TikTok's and Instagram's compression before it's promised.
 
-**Done when:** you drop 20 stills or a finished episode and download watermarked copies, with the logo clear of faces, on a computer or your phone.
+**Done when:** you drop 20 stills or a finished episode and download watermarked copies, with the logo clear of faces, on a computer or your phone; and any file in the Library shows a thumbnail and opens in the viewer.
 
 ## 3. Reading
 
