@@ -84,12 +84,14 @@ def faces_record(w: int, h: int, found: list[tuple[Box, float]]) -> dict:
         "weights": [round(weight, 4) for _, weight in strongest],
         "width": w,
         "height": h,
+        "finder": face_finder.VERSION,
     }
 
 
 def stored_faces(layout: dict | None) -> tuple[int, int, list[tuple[Box, float]]] | None:
-    """The faces find_faces recorded, back in pixels, or None if there are none yet."""
-    if not isinstance(layout, dict) or "faces" not in layout:
+    """The faces find_faces recorded, back in pixels, or None if there are none yet (or they were
+    found by an older version of the face finder)."""
+    if not isinstance(layout, dict) or "faces" not in layout or layout.get("finder") != face_finder.VERSION:
         return None
     w, h = layout.get("width"), layout.get("height")
     if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:

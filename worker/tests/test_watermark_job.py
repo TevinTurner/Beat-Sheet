@@ -141,6 +141,7 @@ def test_a_draft_gets_its_faces_and_nothing_is_made(tmp_path, no_faces):
     assert layout["width"] == 540 and layout["height"] == 960
     assert layout["faces"] == [{"x": 0.3704, "y": 0.2083, "w": 0.1852, "h": 0.125}]
     assert layout["weights"] == [1.0]
+    assert layout["finder"] == 2
     assert db.jobs[JOB]["status"] == "draft"
     assert not db.uploaded and not db.inserted
 
@@ -152,6 +153,7 @@ def test_making_reuses_the_faces_found_earlier(tmp_path, monkeypatch):
         "weights": [1.0],
         "width": 540,
         "height": 960,
+        "finder": 2,
     }
 
     def boom(*a, **k):
@@ -172,6 +174,11 @@ def test_stored_faces_ignores_junk():
     assert watermark.stored_faces(None) is None
     assert watermark.stored_faces({"faces": [], "width": "x", "height": 3}) is None
     w, h, found = watermark.stored_faces(
-        {"faces": [{"x": 0.5, "y": 0.5, "w": 0.1, "h": 0.1}], "width": 100, "height": 200}
+        {"faces": [{"x": 0.5, "y": 0.5, "w": 0.1, "h": 0.1}], "width": 100, "height": 200, "finder": 2}
     )
     assert (w, h) == (100, 200) and found[0][0].x == 50 and found[0][1] == 1.0
+
+
+def test_faces_from_an_older_finder_are_looked_for_again():
+    old = {"faces": [{"x": 0.5, "y": 0.5, "w": 0.1, "h": 0.1}], "width": 100, "height": 200}
+    assert watermark.stored_faces(old) is None
