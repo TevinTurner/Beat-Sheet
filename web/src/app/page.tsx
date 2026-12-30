@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   "not-allowed": "That Google account isn't allowed into Beat Sheet.",
   signin: "Sign-in didn't finish. Please try again.",
   "signed-out": "You're signed out.",
+  "timed-out": "You were signed out after 30 minutes without activity.",
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/">) {
@@ -27,7 +28,7 @@ export default async function SignIn({ searchParams }: PageProps<"/">) {
         />
         <p className={styles.lede}>A private editing tool for Small Hours Pictures.</p>
         {message && (
-          <p className={e === "signed-out" ? styles.note : styles.error} role="status">
+          <p className={e === "signed-out" || e === "timed-out" ? styles.note : styles.error} role="status">
             {message}
           </p>
         )}

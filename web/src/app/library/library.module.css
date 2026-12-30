@@ -99,6 +99,10 @@
 }
 .primary { border: 0; background: var(--safelight); color: var(--room); }
 .primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.danger { padding: 9px 16px; white-space: nowrap; border: 0; border-radius: 6px; background: var(--stamp); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+.danger:disabled { opacity: 0.6; cursor: progress; }
+.deleteName { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
+.countdown { font-variant-numeric: tabular-nums; }
 .ghost { border: 1px solid var(--line); background: none; color: var(--paper); }
 .link { border: 0; background: none; padding: 0; color: var(--marker-on-dark); font: inherit; font-size: 14px; cursor: pointer; text-decoration: underline; }
 
