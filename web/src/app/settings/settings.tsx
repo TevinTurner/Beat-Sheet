@@ -132,8 +132,9 @@ export function SettingsScreen({
         <main className={s.main}>
           <h1 className={s.h1}>Watermarks</h1>
           <p className={lib.muted}>
-            Save as many as you like. Each keeps its own size, opacity and placement. One is the default, and the
-            watermark station starts with it.
+            These are each watermark&apos;s <b>starting settings</b>. The watermark station opens with them, and
+            anything you change there applies only to that file. Save as many as you like; the default is the one the
+            station picks first.
           </p>
 
           <ul className={s.cards}>
@@ -169,8 +170,8 @@ export function SettingsScreen({
             <div className={lib.empty}>
               <p className={lib.emptyTitle}>No watermark yet</p>
               <p className={lib.muted}>
-                Upload the Small Hours Pictures logo once, as a PNG with a see-through background. The station uses it
-                on every still and episode.
+                Upload your logo once, as a PNG with a see-through background. The watermark station puts it on your
+                stills and episodes.
               </p>
               <button className={lib.primary} onClick={() => setAdding(true)}>
                 Add a watermark

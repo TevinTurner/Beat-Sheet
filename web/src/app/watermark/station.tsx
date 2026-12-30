@@ -203,8 +203,8 @@ export function Station({
           <div className={s.firstCard}>
             <h1 className={s.h1}>Set your watermark first</h1>
             <p className={lib.muted}>
-              Upload the Small Hours Pictures logo once, as a PNG with a see-through background. The station puts it on
-              every still and episode, near the action and never over a face.
+              Upload your logo once in Settings, as a PNG with a see-through background. The station puts it on your
+              stills and episodes, near the action and never over a face.
             </p>
             <Link href="/settings" className={`${lib.primary} ${s.linkButton}`}>
               Set up the watermark
@@ -445,8 +445,9 @@ export function Station({
           )}
 
           <p className={s.note}>
-            Each copy is saved right under its original in the library, marked <b>Watermarked</b>. The originals are
-            never changed.
+            Changes here apply to this file only. To change where a watermark starts every time, use{" "}
+            <Link href="/settings">Settings → Watermarks</Link>. Each copy is saved right under its original in the
+            library, marked <b>Watermarked</b>. The originals are never changed.
           </p>
           {error && !picking && (
             <p className={lib.error} role="alert">

@@ -56,7 +56,7 @@
 .select { flex: 1; padding: 6px 4px; border: 0; background: none; color: var(--paper); font: inherit; font-weight: 600; }
 .select option { background: var(--panel); }
 .note { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--room); color: var(--muted); font-size: 13px; }
-.note b { color: var(--paper); }
+.note b, .note a { color: var(--paper); }
 
 .picker { width: min(640px, 100%); }
 .pickerTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

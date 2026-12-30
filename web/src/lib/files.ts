@@ -1,6 +1,8 @@
 /** What can go in the vault, how it's recognised, and how it's filed. No server or browser APIs here. */
 
 export const KINDS = ["episode", "still", "song", "script", "logo"] as const;
+/** What can be uploaded to the library. Watermark logos go in Settings → Watermarks instead. */
+export const UPLOAD_KINDS = ["episode", "still", "song", "script"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const KIND_LABEL: Record<Kind, string> = {
@@ -16,18 +18,7 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const MAX_BATCH = 50;
 export const MAX_UPLOADS_PER_HOUR = 200;
 
-export type Detected =
-  | "mp4"
-  | "mov"
-  | "m4a"
-  | "jpeg"
-  | "png"
-  | "webp"
-  | "mp3"
-  | "wav"
-  | "aac"
-  | "text"
-  | "unknown";
+export type Detected = "mp4" | "mov" | "m4a" | "jpeg" | "png" | "webp" | "mp3" | "wav" | "aac" | "text" | "unknown";
 
 const MIME: Record<Exclude<Detected, "unknown">, string> = {
   mp4: "video/mp4",
@@ -76,7 +67,6 @@ export function guessKind(name: string): Kind | null {
   const ext = extensionOf(name);
   const hit = EXTENSIONS[ext];
   if (!hit) return null;
-  if (hit.kind === "still" && /\b(logo|watermark|mark)\b/i.test(name)) return "logo";
   return hit.kind;
 }
 
@@ -241,7 +231,14 @@ export function viewAs(kind: string, name: string): ViewAs | null {
 }
 
 /** Limits for what you can write on series, episodes and files. Match the database checks. */
-export const LIMITS = { seriesTitle: 120, description: 2000, episodeTitle: 160, synopsis: 4000, fileName: 255, note: 2000 } as const;
+export const LIMITS = {
+  seriesTitle: 120,
+  description: 2000,
+  episodeTitle: 160,
+  synopsis: 4000,
+  fileName: 255,
+  note: 2000,
+} as const;
 
 /** Trimmed text, or null for empty; undefined when the value isn't text or is too long. */
 export function cleanText(value: unknown, max: number): string | null | undefined {

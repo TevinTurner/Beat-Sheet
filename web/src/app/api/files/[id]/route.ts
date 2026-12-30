@@ -3,10 +3,7 @@ import { fail, guard, isUuid } from "@/lib/api";
 import { LIMITS, cleanText, renamedFile } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * Moves a file into a folder (or out of one), gives an episode its number ({ episode: 3 }),
- * or edits its details ({ name, note }).
- */
+/** Gives an episode its number ({ episode: 3 }), or edits a file's details ({ name, note }). */
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/files/[id]">) {
   const owner = await guard(request);
   if (owner instanceof NextResponse) return owner;
@@ -15,22 +12,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/files/
   const body = await request.json().catch(() => null);
   if (body && "episode" in body) return numberEpisode(id, body.episode);
   if (body && ("name" in body || "note" in body)) return editDetails(id, body);
-  const folderId = body?.folderId === null ? null : isUuid(body?.folderId) ? body.folderId : undefined;
-  if (folderId === undefined) return fail(400, "Choose a folder.");
-
-  const supabase = await createClient();
-  if (folderId) {
-    const { data } = await supabase.from("folders").select("id").eq("id", folderId).maybeSingle();
-    if (!data) return fail(404, "That folder wasn't found.");
-  }
-  const { data, error } = await supabase
-    .from("files")
-    .update({ folder_id: folderId })
-    .eq("id", id)
-    .select("id")
-    .maybeSingle();
-  if (error || !data) return fail(404, "Unknown file.");
-  return NextResponse.json({ ok: true });
+  return fail(400, "Nothing to change.");
 }
 
 /** Files an episode under its number in its season, making the episode row if it's new. */

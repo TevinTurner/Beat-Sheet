@@ -1,4 +1,4 @@
-/** Rules for acting on many library files at once: move, delete, restore, delete for good. */
+/** Rules for acting on many library files at once: move, add to or take out of a collection, delete, restore, delete for good. */
 
 // The same check as isUuid in api.ts, which is server-only; this file is also used in the browser.
 const isUuidLike = (v: unknown): v is string =>
@@ -12,11 +12,11 @@ export type Destination =
   | { type: "season"; seasonId: string }
   | { type: "episode"; episodeId: string }
   | { type: "newSeason"; seriesId: string; number: number }
-  | { type: "newEpisode"; seasonId: string; number: number }
-  | { type: "folder"; folderId: string | null };
+  | { type: "newEpisode"; seasonId: string; number: number };
 
 export type Bulk =
   | { action: "move"; ids: string[]; to: Destination }
+  | { action: "collect" | "uncollect"; ids: string[]; collectionId: string }
   | { action: "delete" | "restore" | "purge"; ids: string[] };
 
 const whole = (v: unknown, min: number, max: number) =>
@@ -40,10 +40,6 @@ function readDestination(v: unknown): Destination | null {
       const number = whole(d.number, 1, 999);
       return isUuidLike(d.seasonId) && number ? { type: "newEpisode", seasonId: d.seasonId, number } : null;
     }
-    case "folder":
-      return d.folderId === null || isUuidLike(d.folderId)
-        ? { type: "folder", folderId: d.folderId as string | null }
-        : null;
     default:
       return null;
   }
@@ -59,6 +55,10 @@ export function readBulk(body: unknown): { ok: Bulk } | { error: string } {
   if (!ids.length || valid.length !== raw.length) return { error: "Choose some files first." };
   if (ids.length > MAX_BULK) return { error: `Up to ${MAX_BULK} files at a time.` };
   if (b.action === "delete" || b.action === "restore" || b.action === "purge") return { ok: { action: b.action, ids } };
+  if (b.action === "collect" || b.action === "uncollect")
+    return isUuidLike(b.collectionId)
+      ? { ok: { action: b.action, ids, collectionId: b.collectionId } }
+      : { error: "Choose a collection." };
   if (b.action !== "move") return { error: "Unknown action." };
   const to = readDestination(b.to);
   return to ? { ok: { action: "move", ids, to } } : { error: "Choose where to move them." };

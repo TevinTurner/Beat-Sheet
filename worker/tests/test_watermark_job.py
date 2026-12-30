@@ -29,7 +29,7 @@ class FakeDb:
             "status": "ready",
             "original_name": "Carter.jpg",
         }
-        where = {"series_id": "s", "season_id": None, "episode_id": None, "folder_id": "f"}
+        where = {"series_id": "s", "season_id": None, "episode_id": None}
         self.files = {FILE: {**original, **where, "storage_path": f"{OWNER}/{FILE}/Carter.jpg"}}
         self.marks = (
             {
@@ -87,7 +87,7 @@ def test_a_still_is_watermarked_and_filed_next_to_the_original(tmp_path, no_face
     row = db.inserted[0]
     assert row["source_file_id"] == FILE
     assert row["original_name"] == "Carter (watermarked).jpg"
-    assert row["series_id"] == "s" and row["folder_id"] == "f"
+    assert row["series_id"] == "s" and "folder_id" not in row
     assert row["storage_path"].startswith(f"{OWNER}/") and row["storage_path"].endswith("/watermarked.jpg")
     assert db.uploaded[row["storage_path"]] == "image/jpeg"
     layout = db.jobs[JOB]["layout"]

@@ -30,6 +30,18 @@ export type Database = {
         Update: { id?: string; owner_id?: string; name?: string; created_at?: string };
         Relationships: [];
       };
+      collections: {
+        Row: { id: string; owner_id: string; name: string; created_at: string };
+        Insert: { id?: string; owner_id?: string; name: string; created_at?: string };
+        Update: { id?: string; owner_id?: string; name?: string; created_at?: string };
+        Relationships: [];
+      };
+      collection_files: {
+        Row: { collection_id: string; file_id: string; owner_id: string; added_at: string };
+        Insert: { collection_id: string; file_id: string; owner_id?: string; added_at?: string };
+        Update: { collection_id?: string; file_id?: string; owner_id?: string; added_at?: string };
+        Relationships: [];
+      };
       files: {
         Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; folder_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; source_file_id: string | null; deleted_at: string | null };
         Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; folder_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; source_file_id?: string | null; deleted_at?: string | null };

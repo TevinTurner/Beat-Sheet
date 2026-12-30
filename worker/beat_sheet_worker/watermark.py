@@ -7,7 +7,7 @@ run_job makes the copy, reusing those faces:
 1. Mark the job working.
 2. Download the original and the logo.
 3. Find faces, choose the box, stamp the logo.
-4. Save the copy next to the original (same series, season, episode and folder), with a thumbnail.
+4. Save the copy next to the original (same series, season and episode), with a thumbnail.
 5. Mark the job done, with where the logo went and the faces it avoided (so the station can show them).
 Anything that goes wrong marks the job failed with a short, plain reason.
 """
@@ -204,7 +204,6 @@ def _work(db: Db, job: dict, model: Path) -> dict:
                 "series_id": file["series_id"],
                 "season_id": file["season_id"],
                 "episode_id": file["episode_id"],
-                "folder_id": file["folder_id"],
                 "original_name": name,
                 "storage_path": path,
                 "mime_type": mime,

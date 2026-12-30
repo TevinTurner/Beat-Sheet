@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import {
   KIND_LABEL,
-  KINDS,
+  UPLOAD_KINDS,
   LIMITS,
   MAX_BATCH,
   MAX_FILE_BYTES,
@@ -23,21 +24,21 @@ import { EditDialog } from "./edit-dialog";
 import { Viewer, downloadFile } from "./viewer";
 import { FileMenu } from "./file-menu";
 import { Tile } from "./tile";
-import { BulkBar, Check, ConfirmDialog, DeletedList, MoveDialog, Toast } from "./bulk-ui";
+import { BulkBar, Check, CollectDialog, ConfirmDialog, DeletedList, MoveDialog, Toast } from "./bulk-ui";
 import type { Destination } from "@/lib/bulk";
 import s from "./library.module.css";
 
 export type Series = { id: string; title: string; description: string | null };
 export type Season = { id: string; series_id: string; number: number };
 export type Episode = { id: string; season_id: string; number: number; title: string | null; synopsis: string | null };
-export type Folder = { id: string; name: string };
+/** A hand-picked set of files across series and episodes; a file can be in several. */
+export type Collection = { id: string; name: string; file_ids: string[] };
 export type FileRow = {
   id: string;
   kind: string;
   series_id: string | null;
   season_id: string | null;
   episode_id: string | null;
-  folder_id: string | null;
   original_name: string;
   size_bytes: number;
   status: string;
@@ -52,7 +53,7 @@ export type LibraryData = {
   series: Series[];
   seasons: Season[];
   episodes: Episode[];
-  folders: Folder[];
+  collections: Collection[];
   files: FileRow[];
   /** Files in Recently deleted (30 days, then removed for good). */
   deleted?: FileRow[];
@@ -61,9 +62,8 @@ export type LibraryData = {
 type Editing = { type: "series" | "episode" | "file"; id: string };
 export type View =
   | { type: "all" }
-  | { type: "logos" }
   | { type: "series"; id: string }
-  | { type: "folder"; id: string }
+  | { type: "collection"; id: string }
   | { type: "deleted" };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
@@ -112,7 +112,9 @@ export function Library({
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [naming, setNaming] = useState<"series" | "folder" | null>(null);
+  const [naming, setNaming] = useState<"series" | "collection" | "rename" | null>(null);
+  const [collecting, setCollecting] = useState<string[] | null>(null);
+  const [droppingCollection, setDroppingCollection] = useState<Collection | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewing, setViewing] = useState<{ ids: string[]; id: string } | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -121,7 +123,7 @@ export function Library({
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<Kind | "all">("all");
   const [unmarkedOnly, setUnmarkedOnly] = useState(false);
-  const [toast, setToast] = useState<{ message: string; undo?: string[] } | null>(null);
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const [moving, setMoving] = useState<string[] | null>(null);
   const [purging, setPurging] = useState<string[] | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -156,7 +158,7 @@ export function Library({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  function startNaming(kind: "series" | "folder") {
+  function startNaming(kind: "series" | "collection") {
     setMenuOpen(false);
     setNaming(kind);
   }
@@ -178,16 +180,16 @@ export function Library({
     switch (view.type) {
       case "all":
         return data.files;
-      case "logos":
-        return data.files.filter((f) => f.kind === "logo");
       case "series":
         return data.files.filter((f) => f.series_id === view.id);
-      case "folder":
-        return data.files.filter((f) => f.folder_id === view.id);
+      case "collection": {
+        const ids = new Set(data.collections.find((c) => c.id === view.id)?.file_ids ?? []);
+        return data.files.filter((f) => ids.has(f.id));
+      }
       case "deleted":
         return data.deleted ?? [];
     }
-  }, [data.files, data.deleted, view]);
+  }, [data.files, data.deleted, data.collections, view]);
 
   // Search and filters narrow whatever the current view shows.
   const watermarked = useMemo(
@@ -204,6 +206,7 @@ export function Library({
         (!unmarkedOnly || (view.type !== "deleted" && needsWatermark(f, watermarked))),
     );
   }, [visible, query, kindFilter, unmarkedOnly, view.type, watermarked]);
+  const liveIds = useMemo(() => new Set(data.files.map((f) => f.id)), [data.files]);
   const shownIds = useMemo(() => new Set(shown.map((f) => f.id)), [shown]);
   const selectedIds = [...selected].filter((id) => shownIds.has(id));
   const selectedFiles = shown.filter((f) => selected.has(f.id));
@@ -238,13 +241,13 @@ export function Library({
 
   // Esc clears the selection (when no dialog is open).
   useEffect(() => {
-    if (!selected.size || moving || purging || viewing || editing || pending) return;
+    if (!selected.size || moving || collecting || purging || viewing || editing || pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelected(new Set());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected.size, moving, purging, viewing, editing, pending]);
+  }, [selected.size, moving, collecting, purging, viewing, editing, pending]);
 
   async function bulk(body: unknown): Promise<string[]> {
     return (await postJson<{ ids: string[] }>("/api/files/bulk", body)).ids;
@@ -258,7 +261,7 @@ export function Library({
       setSelected(new Set());
       setToast({
         message: `Moved ${count(ids.length)} to Recently deleted${extra > 0 ? `, with ${extra} watermarked ${extra === 1 ? "copy" : "copies"}` : ""}.`,
-        undo: done,
+        undo: () => void restoreFiles(done, true),
       });
       router.refresh();
     } catch (err) {
@@ -298,10 +301,39 @@ export function Library({
     router.refresh();
   }
 
+  // Collections: add files to one (an existing one, or a new one made on the way), or take them out.
+  async function collect(ids: string[], pick: { id: string } | { name: string }) {
+    const made = "name" in pick ? await postJson<{ id: string; name: string }>("/api/collections", pick) : null;
+    const id = made?.id ?? ("id" in pick ? pick.id : "");
+    const name = made?.name ?? data.collections.find((c) => c.id === id)?.name ?? "the collection";
+    await bulk({ action: "collect", ids, collectionId: id });
+    setCollecting(null);
+    setSelected(new Set());
+    setToast({ message: `Added ${count(ids.length)} to ${name}.`, undo: () => void uncollect(ids, id, true) });
+    router.refresh();
+  }
+
+  async function uncollect(ids: string[], collectionId: string, undoing = false) {
+    try {
+      await bulk({ action: "uncollect", ids, collectionId });
+      setSelected(new Set());
+      const name = data.collections.find((c) => c.id === collectionId)?.name ?? "the collection";
+      setToast(
+        undoing
+          ? { message: "Undone." }
+          : {
+              message: `Took ${count(ids.length)} out of ${name}. ${ids.length === 1 ? "It's" : "They're"} still in the library.`,
+              undo: () => void collect(ids, { id: collectionId }).catch(() => {}),
+            },
+      );
+      router.refresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't take them out.");
+    }
+  }
+
   function placeName(to: Destination): string {
     switch (to.type) {
-      case "folder":
-        return to.folderId ? (data.folders.find((f) => f.id === to.folderId)?.name ?? "the folder") : "no folder";
       case "series":
         return seriesTitle(to.seriesId) ?? "the series";
       case "season":
@@ -337,7 +369,7 @@ export function Library({
     setBulkBusy(false);
   }
 
-  // Dragging files onto a series, season, episode or folder moves them there.
+  // Dragging files onto a series, season or episode moves them there; onto a collection adds them to it.
   function dragFiles(e: DragEvent<HTMLElement>, id: string) {
     const ids = selected.has(id) && selectedIds.length ? selectedIds : [id];
     e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
@@ -350,7 +382,7 @@ export function Library({
     window.setTimeout(() => label.remove(), 0);
   }
 
-  function dropProps(key: string, to: Destination) {
+  function dropProps(key: string, to: DropTarget) {
     return {
       "data-over": overTarget === key ? "true" : undefined,
       onDragOver: (e: DragEvent<HTMLElement>) => {
@@ -368,7 +400,8 @@ export function Library({
         e.preventDefault();
         e.stopPropagation();
         const ids = (JSON.parse(raw) as unknown[]).filter((x): x is string => typeof x === "string");
-        void moveTo(ids, to).catch((err) => setNotice(err instanceof Error ? err.message : "Couldn't move them."));
+        const done = to.type === "collection" ? collect(ids, { id: to.collectionId }) : moveTo(ids, to);
+        void done.catch((err) => setNotice(err instanceof Error ? err.message : "Couldn't do that. Try again."));
       },
     };
   }
@@ -437,7 +470,7 @@ export function Library({
     setTimeout(() => router.refresh(), 25000);
   }
 
-  async function startUpload(form: { seriesId: string; newTitle: string; season: string; folderId: string }) {
+  async function startUpload(form: UploadForm) {
     if (!pending) return;
     const usable = pending.filter((p) => !p.problem);
     let seriesId = form.seriesId;
@@ -449,7 +482,7 @@ export function Library({
     const prepared = await postJson<{ items: Prepared[] }>("/api/uploads", {
       seriesId: seriesId || null,
       season: form.season || null,
-      folderId: form.folderId || null,
+      collectionId: form.collectionId || null,
       items: usable.map((p) => ({ name: p.file.name, size: p.file.size, kind: p.kind, episode: p.episode || null })),
     });
     const newJobs: Job[] = prepared.items.map((item, i) => ({
@@ -472,20 +505,31 @@ export function Library({
     router.refresh();
   }
 
-  async function createFolder(name: string) {
-    const made = await postJson<Folder>("/api/folders", { name });
+  async function createCollection(name: string) {
+    const made = await postJson<{ id: string }>("/api/collections", { name });
     setNaming(null);
-    setView({ type: "folder", id: made.id });
+    setView({ type: "collection", id: made.id });
     router.refresh();
   }
 
-  async function moveFile(id: string, folderId: string) {
-    try {
-      await postJson(`/api/files/${id}`, { folderId: folderId || null }, "PATCH");
-      router.refresh();
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't move the file.");
-    }
+  async function renameCollection(name: string) {
+    if (view.type !== "collection") return;
+    await postJson(`/api/collections/${view.id}`, { name }, "PATCH");
+    setNaming(null);
+    router.refresh();
+  }
+
+  async function deleteCollection(c: Collection) {
+    await postJson(`/api/collections/${c.id}`, {}, "DELETE");
+    setDroppingCollection(null);
+    go({ type: "all" });
+    setToast({ message: `Deleted the collection ${c.name}. Its files are still in the library.` });
+    router.refresh();
+  }
+
+  function toggleCollection(f: FileRow, collectionId: string, add: boolean) {
+    const done = add ? collect([f.id], { id: collectionId }) : uncollect([f.id], collectionId);
+    void done.catch((err) => setNotice(err instanceof Error ? err.message : "Couldn't change the collection."));
   }
 
   function openFile(f: FileRow, list: FileRow[]) {
@@ -496,22 +540,21 @@ export function Library({
     void removeFiles([f.id]);
   }
 
+  const openCollection = view.type === "collection" ? data.collections.find((c) => c.id === view.id) : undefined;
   const title =
     view.type === "all"
       ? "All files"
-      : view.type === "logos"
-        ? "Logos"
-        : view.type === "deleted"
-          ? "Recently deleted"
-          : view.type === "series"
-            ? (seriesTitle(view.id) ?? "Series")
-            : (data.folders.find((f) => f.id === view.id)?.name ?? "Folder");
+      : view.type === "deleted"
+        ? "Recently deleted"
+        : view.type === "series"
+          ? (seriesTitle(view.id) ?? "Series")
+          : (openCollection?.name ?? "Collection");
 
   const layout = useSyncExternalStore(subscribeLayout, readLayout, () => "list" as Layout);
   const rowActions: RowActions = {
-    folders: data.folders,
+    collections: data.collections,
     layout,
-    onMove: moveFile,
+    onToggleCollection: toggleCollection,
     onDelete: deleteFile,
     onOpen: openFile,
     onEdit: (f) => setEditing({ type: "file", id: f.id }),
@@ -527,7 +570,6 @@ export function Library({
   };
   const deletedCount = data.deleted?.length ?? 0;
 
-  const logoCount = data.files.filter((f) => f.kind === "logo").length;
   const activeJobs = jobs.filter((j) => j.state !== "done");
   const doneCount = jobs.filter((j) => j.state === "done").length;
 
@@ -558,12 +600,6 @@ export function Library({
         <button className={view.type === "all" ? s.navOn : s.nav} onClick={() => go({ type: "all" })}>
           All files <span className={s.count}>{data.files.length}</span>
         </button>
-        {/* Logos live outside any series; shown once there is one (the watermark station uses them in milestone 2). */}
-        {(logoCount > 0 || view.type === "logos") && (
-          <button className={view.type === "logos" ? s.navOn : s.nav} onClick={() => go({ type: "logos" })}>
-            Logos <span className={s.count}>{logoCount}</span>
-          </button>
-        )}
 
         <div className={s.group}>
           <span className={s.groupLabel}>Series</span>
@@ -614,20 +650,22 @@ export function Library({
         ))}
 
         <div className={s.group}>
-          <span className={s.groupLabel}>Folders</span>
-          <button className={s.add} onClick={() => startNaming("folder")} aria-label="New folder">
+          <span className={s.groupLabel}>Collections</span>
+          <button className={s.add} onClick={() => startNaming("collection")} aria-label="New collection">
             + New
           </button>
         </div>
-        {data.folders.length === 0 && <p className={s.hint}>No folders yet.</p>}
-        {data.folders.map((x) => (
+        {data.collections.length === 0 && (
+          <p className={s.hint}>Hand-picked sets from any series, like &ldquo;Instagram picks&rdquo;.</p>
+        )}
+        {data.collections.map((x) => (
           <button
             key={x.id}
-            className={view.type === "folder" && view.id === x.id ? s.navOn : s.nav}
-            onClick={() => go({ type: "folder", id: x.id })}
-            {...dropProps(`folder:${x.id}`, { type: "folder", folderId: x.id })}
+            className={view.type === "collection" && view.id === x.id ? s.navOn : s.nav}
+            onClick={() => go({ type: "collection", id: x.id })}
+            {...dropProps(`collection:${x.id}`, { type: "collection", collectionId: x.id })}
           >
-            {x.name} <span className={s.count}>{data.files.filter((f) => f.folder_id === x.id).length}</span>
+            {x.name} <span className={s.count}>{x.file_ids.filter((id) => liveIds.has(id)).length}</span>
           </button>
         ))}
 
@@ -667,7 +705,21 @@ export function Library({
               {view.type === "series" && (
                 <EditButton onClick={() => setEditing({ type: "series", id: view.id })} label="Edit series" />
               )}
+              {openCollection && (
+                <>
+                  <EditButton onClick={() => setNaming("rename")} label="Rename collection" />
+                  <button className={s.link} onClick={() => setDroppingCollection(openCollection)}>
+                    Delete collection
+                  </button>
+                </>
+              )}
             </div>
+            {openCollection && (
+              <p className={s.description}>
+                A hand-picked set. Each file still lives in its series and episode; taking it out of here never deletes
+                it.
+              </p>
+            )}
             {view.type === "series" && data.series.find((x) => x.id === view.id)?.description && (
               <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
             )}
@@ -738,7 +790,7 @@ export function Library({
               onChange={(e) => setKindFilter(e.target.value as Kind | "all")}
             >
               <option value="all">All types</option>
-              {KINDS.map((k) => (
+              {UPLOAD_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {KIND_LABEL[k]}s
                 </option>
@@ -810,6 +862,30 @@ export function Library({
               Clear the search and filters
             </button>
           </div>
+        ) : visible.length === 0 && openCollection ? (
+          <div className={s.empty}>
+            <p className={s.emptyTitle}>This collection is empty.</p>
+            <p className={s.muted}>
+              Go to a series, tick some files and choose <b>Add to collection…</b>, or drag files onto{" "}
+              <b>{openCollection.name}</b> in the side list.
+            </p>
+          </div>
+        ) : data.files.length === 0 && view.type === "all" ? (
+          <div className={s.empty}>
+            <p className={s.emptyTitle}>Your library is empty.</p>
+            <ol className={s.steps}>
+              <li>
+                <b>Add files</b>: episodes, stills, scripts and songs. Drop them anywhere on this page. You&apos;ll name
+                the series and episode as you file them.
+              </li>
+              <li>
+                <b>Watermark</b> stills and episodes in the Watermark tab, after adding your logo in Settings.
+              </li>
+              <li>
+                <b>Download</b> the watermarked copies to post. Use collections for hand-picked sets, like a press kit.
+              </li>
+            </ol>
+          </div>
         ) : visible.length === 0 ? (
           <div className={s.empty}>
             <p className={s.emptyTitle}>Nothing here yet.</p>
@@ -854,6 +930,8 @@ export function Library({
             onSelectAll={() => setSelected(new Set(shown.map((f) => f.id)))}
             onClear={() => setSelected(new Set())}
             onMove={() => setMoving(selectedIds)}
+            onCollect={() => setCollecting(selectedIds)}
+            onUncollect={openCollection ? () => void uncollect(selectedIds, openCollection.id) : undefined}
             onWatermark={watermarkSelected}
             onDownload={() => void downloadSelected()}
             onDelete={() => void removeFiles(selectedIds)}
@@ -865,7 +943,14 @@ export function Library({
           <Toast
             message={toast.message}
             raised={selectedIds.length > 0}
-            onUndo={toast.undo ? () => void restoreFiles(toast.undo!, true) : undefined}
+            onUndo={
+              toast.undo
+                ? () => {
+                    toast.undo!();
+                    setToast(null);
+                  }
+                : undefined
+            }
             onClose={() => setToast(null)}
           />
         )}
@@ -884,17 +969,48 @@ export function Library({
           onSave={createSeries}
         />
       )}
-      {naming === "folder" && (
+      {naming === "collection" && (
         <NameDialog
-          title="New folder"
-          label="Folder name"
-          placeholder="Press stills"
-          hint="Folders hold anything you like, alongside the series it belongs to."
+          title="New collection"
+          label="Collection name"
+          placeholder="Instagram picks"
+          hint="A hand-picked set from any series. A file can be in several collections and stays in its episode too."
           maxLength={80}
-          taken={data.folders.map((x) => x.name)}
-          action="Create folder"
+          taken={data.collections.map((x) => x.name)}
+          action="Create collection"
           onCancel={() => setNaming(null)}
-          onSave={createFolder}
+          onSave={createCollection}
+        />
+      )}
+      {naming === "rename" && openCollection && (
+        <NameDialog
+          title="Rename collection"
+          label="Collection name"
+          placeholder={openCollection.name}
+          initial={openCollection.name}
+          hint="Its files stay as they are."
+          maxLength={80}
+          taken={data.collections.filter((x) => x.id !== openCollection.id).map((x) => x.name)}
+          action="Rename"
+          onCancel={() => setNaming(null)}
+          onSave={renameCollection}
+        />
+      )}
+      {collecting && (
+        <CollectDialog
+          count={collecting.length}
+          collections={data.collections}
+          onCancel={() => setCollecting(null)}
+          onCollect={(pick) => collect(collecting, pick)}
+        />
+      )}
+      {droppingCollection && (
+        <ConfirmDialog
+          title={`Delete the collection ${droppingCollection.name}?`}
+          body="Only the collection goes. Its files stay in the library, in their series and episodes."
+          action="Delete collection"
+          onCancel={() => setDroppingCollection(null)}
+          onConfirm={() => deleteCollection(droppingCollection)}
         />
       )}
 
@@ -905,9 +1021,7 @@ export function Library({
           series={data.series}
           seasons={data.seasons}
           episodes={data.episodes}
-          folders={data.folders}
           defaultSeriesId={view.type === "series" ? view.id : null}
-          hasLogos={data.files.some((f) => moving.includes(f.id) && f.kind === "logo")}
           onCancel={() => setMoving(null)}
           onMove={(to) => moveTo(moving, to)}
         />
@@ -935,9 +1049,9 @@ export function Library({
           pending={pending}
           setPending={setPending}
           series={data.series}
-          folders={data.folders}
+          collections={data.collections}
           defaultSeriesId={view.type === "series" ? view.id : (data.series[0]?.id ?? "new")}
-          defaultFolderId={view.type === "folder" ? view.id : ""}
+          defaultCollectionId={view.type === "collection" ? view.id : ""}
           onCancel={() => setPending(null)}
           onUpload={startUpload}
         />
@@ -947,6 +1061,8 @@ export function Library({
 }
 
 const DRAG_TYPE = "application/x-beat-sheet-files";
+type DropTarget = Destination | { type: "collection"; collectionId: string };
+type UploadForm = { seriesId: string; newTitle: string; season: string; collectionId: string };
 const count = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 const needsWatermarkKind = (f: FileRow) =>
   f.status === "ready" && !f.source_file_id && (f.kind === "still" || f.kind === "episode");
@@ -963,9 +1079,9 @@ function friendly(message: string): string {
 
 type Layout = "list" | "grid";
 type RowActions = {
-  folders: Folder[];
+  collections: Collection[];
   layout: Layout;
-  onMove: (id: string, folderId: string) => void;
+  onToggleCollection: (f: FileRow, collectionId: string, add: boolean) => void;
   onDelete: (f: FileRow) => void;
   onOpen: (f: FileRow, list: FileRow[]) => void;
   onEdit: (f: FileRow) => void;
@@ -1009,8 +1125,38 @@ function Status({ f }: { f: FileRow }) {
 
 type ListProps = RowActions & { files: FileRow[]; describe?: (f: FileRow) => string };
 
-/** Each watermarked copy sits right under the original it came from. */
+/** Files group by what they are, in this order, under small headings (only when there's more than one kind). */
+const KIND_ORDER = ["episode", "still", "script", "song", "logo"];
+const KIND_GROUP: Record<string, string> = {
+  episode: "Episodes",
+  still: "Stills",
+  script: "Scripts",
+  song: "Songs",
+  logo: "Logos",
+};
+
 function FileList({ files, ...rest }: ListProps) {
+  const kinds = KIND_ORDER.filter((k) => files.some((f) => f.kind === k));
+  const others = files.filter((f) => !KIND_ORDER.includes(f.kind));
+  if (kinds.length + (others.length ? 1 : 0) < 2) return <OneKind files={files} {...rest} />;
+  return (
+    <>
+      {kinds.map((k) => (
+        <div key={k} className={s.kindGroup}>
+          <h4 className={s.kindHead}>
+            {KIND_GROUP[k]}{" "}
+            <span className={s.count}>{files.filter((f) => f.kind === k && !f.source_file_id).length}</span>
+          </h4>
+          <OneKind files={files.filter((f) => f.kind === k)} {...rest} />
+        </div>
+      ))}
+      {others.length > 0 && <OneKind files={others} {...rest} />}
+    </>
+  );
+}
+
+/** Each watermarked copy sits right under the original it came from. */
+function OneKind({ files, ...rest }: ListProps) {
   const copiesOf = new Map<string, FileRow[]>();
   for (const f of files)
     if (f.source_file_id) copiesOf.set(f.source_file_id, [...(copiesOf.get(f.source_file_id) ?? []), f]);
@@ -1020,7 +1166,7 @@ function FileList({ files, ...rest }: ListProps) {
     ordered.push(f, ...(copiesOf.get(f.id) ?? []));
     copiesOf.delete(f.id);
   }
-  // Copies whose original is elsewhere (another folder, or deleted) still show, at the end.
+  // Copies whose original isn't shown here (outside this collection, or deleted) still show, at the end.
   for (const rest of copiesOf.values()) ordered.push(...rest);
   return <FileRows files={ordered} {...rest} />;
 }
@@ -1029,13 +1175,13 @@ function FileRows({ files, describe, ...a }: ListProps) {
   const menu = (f: FileRow, className?: string) => (
     <FileMenu
       name={f.original_name}
-      folderId={f.folder_id}
-      folders={a.folders}
+      inCollections={a.collections.filter((c) => c.file_ids.includes(f.id)).map((c) => c.id)}
+      collections={a.collections}
       canOpen={f.status === "ready"}
       className={className}
       onOpen={() => a.onOpen(f, files)}
       onEdit={() => a.onEdit(f)}
-      onMove={(id) => a.onMove(f.id, id)}
+      onToggleCollection={(id, add) => a.onToggleCollection(f, id, add)}
       onDownload={() => a.onDownload(f)}
       onWatermark={
         f.status === "ready" && !f.source_file_id && (f.kind === "still" || f.kind === "episode")
@@ -1155,7 +1301,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
 
 const Copy = () => <span className={s.copyBadge}>Watermarked</span>;
 
-type DropProps = (key: string, to: Destination) => Record<string, unknown>;
+type DropProps = (key: string, to: DropTarget) => Record<string, unknown>;
 
 function SeriesView({
   files,
@@ -1232,33 +1378,32 @@ function Filing({
   pending,
   setPending,
   series,
-  folders,
+  collections,
   defaultSeriesId,
-  defaultFolderId,
+  defaultCollectionId,
   onCancel,
   onUpload,
 }: {
   pending: Pending[];
   setPending: (p: Pending[]) => void;
   series: Series[];
-  folders: Folder[];
+  collections: Collection[];
   defaultSeriesId: string;
-  defaultFolderId: string;
+  defaultCollectionId: string;
   onCancel: () => void;
-  onUpload: (form: { seriesId: string; newTitle: string; season: string; folderId: string }) => Promise<void>;
+  onUpload: (form: UploadForm) => Promise<void>;
 }) {
   const guessedSeason = pending.map((p) => guessSeason(p.file.name)).find((n) => n !== null);
   const [seriesId, setSeriesId] = useState(defaultSeriesId);
   const [newTitle, setNewTitle] = useState("");
   const [season, setSeason] = useState(String(guessedSeason ?? 1));
-  const [folderId, setFolderId] = useState(defaultFolderId);
+  const [collectionId, setCollectionId] = useState(defaultCollectionId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const usable = pending.filter((p) => !p.problem);
-  const onlyLogos = usable.length > 0 && usable.every((p) => p.kind === "logo");
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
-  const ready = usable.length > 0 && !missing && (onlyLogos || seriesId !== "new" || newTitle.trim().length > 0);
+  const ready = usable.length > 0 && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
 
   const set = (i: number, patch: Partial<Pending>) =>
     setPending(pending.map((p, j) => (j === i ? { ...p, ...patch } : p)));
@@ -1267,7 +1412,7 @@ function Filing({
     setBusy(true);
     setError(null);
     try {
-      await onUpload({ seriesId: onlyLogos ? "" : seriesId, newTitle, season: onlyLogos ? "" : season, folderId });
+      await onUpload({ seriesId, newTitle, season, collectionId });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't start the upload.");
       setBusy(false);
@@ -1281,57 +1426,57 @@ function Filing({
           File {pending.length} {pending.length === 1 ? "file" : "files"}
         </h2>
 
-        {!onlyLogos && (
-          <div className={s.row}>
+        <div className={s.row}>
+          <label className={s.field}>
+            <span>Series</span>
+            <select className={s.select} value={seriesId} onChange={(e) => setSeriesId(e.target.value)}>
+              {series.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+              <option value="new">New series…</option>
+            </select>
+          </label>
+          {seriesId === "new" && (
             <label className={s.field}>
-              <span>Series</span>
-              <select className={s.select} value={seriesId} onChange={(e) => setSeriesId(e.target.value)}>
-                {series.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.title}
-                  </option>
-                ))}
-                <option value="new">New series…</option>
-              </select>
-            </label>
-            {seriesId === "new" && (
-              <label className={s.field}>
-                <span>Name</span>
-                <input
-                  className={s.input}
-                  value={newTitle}
-                  maxLength={120}
-                  placeholder="Production No. 001"
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  autoFocus
-                />
-              </label>
-            )}
-            <label className={s.fieldSmall}>
-              <span>Season</span>
+              <span>Name</span>
               <input
                 className={s.input}
-                type="number"
-                min={1}
-                max={99}
-                value={season}
-                onChange={(e) => setSeason(e.target.value)}
+                value={newTitle}
+                maxLength={120}
+                placeholder="Production No. 001"
+                onChange={(e) => setNewTitle(e.target.value)}
+                autoFocus
               />
             </label>
-          </div>
-        )}
+          )}
+          <label className={s.fieldSmall}>
+            <span>Season</span>
+            <input
+              className={s.input}
+              type="number"
+              min={1}
+              max={99}
+              value={season}
+              onChange={(e) => setSeason(e.target.value)}
+            />
+          </label>
+        </div>
 
-        <label className={s.field}>
-          <span>Folder (optional)</span>
-          <select className={s.select} value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-            <option value="">No folder</option>
-            {folders.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {collections.length > 0 && (
+          <label className={s.field}>
+            <span>Also add to a collection (optional)</span>
+            <select className={s.select} value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+              <option value="">No collection</option>
+              {collections.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <ul className={s.pending}>
           {pending.map((p, i) => (
@@ -1351,13 +1496,13 @@ function Filing({
                     onChange={(e) => set(i, { kind: e.target.value as Kind })}
                   >
                     <option value="">What is it?</option>
-                    {KINDS.map((k) => (
+                    {UPLOAD_KINDS.map((k) => (
                       <option key={k} value={k}>
                         {KIND_LABEL[k]}
                       </option>
                     ))}
                   </select>
-                  {p.kind !== "logo" && p.kind !== "script" ? (
+                  {p.kind !== "script" ? (
                     <input
                       className={s.epInput}
                       type="number"
@@ -1369,7 +1514,7 @@ function Filing({
                       onChange={(e) => set(i, { episode: e.target.value })}
                     />
                   ) : (
-                    <span className={s.muted}>{p.kind === "script" ? "Whole season" : "Settings"}</span>
+                    <span className={s.muted}>Whole season</span>
                   )}
                 </>
               )}
@@ -1378,6 +1523,12 @@ function Filing({
         </ul>
 
         {missing && <p className={s.muted}>Choose what each file is, and an episode number for each episode.</p>}
+        {usable.some((p) => /logo|watermark/i.test(p.file.name)) && (
+          <p className={s.muted}>
+            A watermark logo? Add it in <Link href="/settings">Settings → Watermarks</Link> instead, so the watermark
+            station can use it.
+          </p>
+        )}
         {error && (
           <p className={s.error} role="alert">
             {error}
@@ -1402,6 +1553,7 @@ function NameDialog({
   label,
   placeholder,
   hint,
+  initial = "",
   maxLength,
   taken,
   action,
@@ -1412,13 +1564,14 @@ function NameDialog({
   label: string;
   placeholder: string;
   hint: string;
+  initial?: string;
   maxLength: number;
   taken: string[];
   action: string;
   onCancel: () => void;
   onSave: (name: string) => Promise<void>;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -1427,7 +1580,7 @@ function NameDialog({
   const duplicate = taken.some((t) => t.trim().toLowerCase() === trimmed.toLowerCase());
 
   useEffect(() => {
-    input.current?.focus();
+    input.current?.select();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCancel();
     };

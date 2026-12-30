@@ -3,40 +3,41 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import s from "./library.module.css";
 
-type Folder = { id: string; name: string };
+type Collection = { id: string; name: string };
 
 /**
- * The ⋯ menu on each file: Open, Edit details, Move to folder, Download, Watermark (stills and episodes), Delete.
+ * The ⋯ menu on each file: Open, Edit details, Collections (tick to add, untick to take out), Download,
+ * Watermark (stills and episodes), Delete.
  * A small popover on a computer (it opens upward near the bottom of the window); a sheet that
  * slides up from the bottom on a phone. Arrow keys move between items, Esc closes it.
  */
 export function FileMenu({
   name,
-  folderId,
-  folders,
+  inCollections,
+  collections,
   canOpen,
   className,
   onOpen,
   onEdit,
-  onMove,
+  onToggleCollection,
   onDownload,
   onWatermark,
   onDelete,
 }: {
   name: string;
-  folderId: string | null;
-  folders: Folder[];
+  inCollections: string[];
+  collections: Collection[];
   canOpen: boolean;
   className?: string;
   onOpen: () => void;
   onEdit: () => void;
-  onMove: (folderId: string) => void;
+  onToggleCollection: (collectionId: string, add: boolean) => void;
   onDownload: () => void;
   onWatermark?: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [page, setPage] = useState<"main" | "folders">("main");
+  const [page, setPage] = useState<"main" | "collections">("main");
   const [up, setUp] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -84,9 +85,9 @@ export function FileMenu({
     else if (e.key === "End") go(list.length - 1);
     else if (e.key === "Escape") {
       e.stopPropagation();
-      if (page === "folders") setPage("main");
+      if (page === "collections") setPage("main");
       else close();
-    } else if (e.key === "ArrowLeft" && page === "folders") setPage("main");
+    } else if (e.key === "ArrowLeft" && page === "collections") setPage("main");
     else if (e.key === "Tab") return close(false);
     else return;
     e.preventDefault();
@@ -138,15 +139,15 @@ export function FileMenu({
                   role="menuitem"
                   aria-haspopup="menu"
                   className={s.menuItem}
-                  onClick={() => setPage("folders")}
+                  onClick={() => setPage("collections")}
                   onKeyDown={(e) => {
                     if (e.key === "ArrowRight") {
                       e.preventDefault();
-                      setPage("folders");
+                      setPage("collections");
                     }
                   }}
                 >
-                  Move to folder <span aria-hidden="true">›</span>
+                  Collections <span aria-hidden="true">›</span>
                 </button>
                 {canOpen && (
                   <button role="menuitem" className={s.menuItem} onClick={() => pick(onDownload)}>
@@ -169,20 +170,26 @@ export function FileMenu({
                   <span aria-hidden="true">‹</span> Back
                 </button>
                 <hr className={s.menuRule} />
-                {[{ id: "", name: "No folder" }, ...folders].map((f) => (
-                  <button
-                    key={f.id}
-                    role="menuitemradio"
-                    aria-checked={(folderId ?? "") === f.id}
-                    className={s.menuItem}
-                    onClick={() => pick(() => (folderId ?? "") !== f.id && onMove(f.id))}
-                  >
-                    {f.name}
-                    {(folderId ?? "") === f.id && <span aria-hidden="true">✓</span>}
-                  </button>
-                ))}
-                {folders.length === 0 && (
-                  <p className={s.menuEmpty}>No folders yet. Make one with + New in the sidebar.</p>
+                {collections.map((c) => {
+                  const on = inCollections.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      role="menuitemcheckbox"
+                      aria-checked={on}
+                      className={s.menuItem}
+                      onClick={() => pick(() => onToggleCollection(c.id, !on))}
+                    >
+                      {c.name}
+                      {on && <span aria-hidden="true">✓</span>}
+                    </button>
+                  );
+                })}
+                {collections.length === 0 && (
+                  <p className={s.menuEmpty}>
+                    No collections yet. Make one with + New in the side list, or tick files and choose Add to
+                    collection.
+                  </p>
                 )}
               </>
             )}
