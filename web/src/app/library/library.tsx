@@ -17,7 +17,7 @@ import {
   mimeFromName,
   type Kind,
 } from "@/lib/files";
-import { sendFile, type Prepared } from "./upload";
+import { hashFile, sendFile, type Prepared } from "./upload";
 import { Tabs } from "../tabs";
 import { IdleGuard } from "./idle-guard";
 import { EditDialog } from "./edit-dialog";
@@ -25,6 +25,7 @@ import { Viewer, downloadFile } from "./viewer";
 import { FileMenu } from "./file-menu";
 import { Tile } from "./tile";
 import { BulkBar, Check, CollectDialog, ConfirmDialog, DeletedList, MoveDialog, Toast } from "./bulk-ui";
+import { StorageMeter, VersionsDialog } from "./versions-ui";
 import type { Destination } from "@/lib/bulk";
 import s from "./library.module.css";
 
@@ -47,6 +48,11 @@ export type FileRow = {
   thumb_url?: string | null;
   source_file_id?: string | null;
   deleted_at?: string | null;
+  replaces_id?: string | null;
+  /** A watermarked copy of an earlier version, shown under the newest one. */
+  outdated?: boolean;
+  /** How many versions this file has (only set from 2). */
+  version?: number;
   created_at: string;
 };
 export type LibraryData = {
@@ -57,6 +63,9 @@ export type LibraryData = {
   files: FileRow[];
   /** Files in Recently deleted (30 days, then removed for good). */
   deleted?: FileRow[];
+  /** Earlier versions of each current file, newest first. */
+  earlier?: Record<string, FileRow[]>;
+  storage?: { used: number; limit: number };
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -65,7 +74,26 @@ export type View =
   | { type: "series"; id: string }
   | { type: "collection"; id: string }
   | { type: "deleted" };
-type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
+type Duplicate = { id: string; name: string; deleted: boolean; where: string };
+type Match = {
+  index: number;
+  id: string;
+  name: string;
+  deleted: boolean;
+  seriesId: string | null;
+  seasonId: string | null;
+  episodeId: string | null;
+};
+type Pending = {
+  file: File;
+  kind: Kind | "";
+  episode: string;
+  problem: string | null;
+  hash?: string | null;
+  /** Already in the library: skipped unless "Upload anyway" is chosen. */
+  duplicate?: Duplicate;
+  skip?: boolean;
+};
 type Job = {
   key: string;
   file: File;
@@ -128,6 +156,9 @@ export function Library({
   const [purging, setPurging] = useState<string[] | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [overTarget, setOverTarget] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<FileRow | null>(null);
+  const [versionsOf, setVersionsOf] = useState<FileRow | null>(null);
+  const replacePicker = useRef<HTMLInputElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
 
@@ -423,14 +454,66 @@ export function Library({
       return;
     }
     setNotice(null);
-    setPending(
-      files.map((file) => ({
-        file,
-        kind: guessKind(file.name) ?? "",
-        episode: guessEpisode(file.name)?.toString() ?? "",
-        problem: problemWith(file),
-      })),
-    );
+    const rows: Pending[] = files.map((file) => ({
+      file,
+      kind: guessKind(file.name) ?? "",
+      episode: guessEpisode(file.name)?.toString() ?? "",
+      problem: problemWith(file),
+    }));
+    setPending(rows);
+    void checkDuplicates(rows);
+  }
+
+  // Fingerprint each file and ask the server which are already in the library. Duplicates are
+  // skipped unless the owner chooses "Upload anyway".
+  async function checkDuplicates(list: Pending[]) {
+    const hashes = await Promise.all(list.map((p) => (p.problem ? null : hashFile(p.file))));
+    let matches: Match[] = [];
+    try {
+      const items = list.map((p, i) => ({ hash: hashes[i], name: p.file.name, size: p.file.size }));
+      matches = (await postJson<{ matches: Match[] }>("/api/files/duplicates", { items })).matches;
+    } catch {
+      // the check is a convenience: if it fails, files upload as usual
+    }
+    setPending((cur) => {
+      if (!cur || cur.length !== list.length || cur.some((p, i) => p.file !== list[i].file)) return cur;
+      return cur.map((p, i) => {
+        const m = matches.find((x) => x.index === i);
+        if (!m || p.problem) return { ...p, hash: hashes[i] };
+        const where = [
+          seriesTitle(m.seriesId),
+          seasonOf(m.seasonId) && `Season ${seasonOf(m.seasonId)!.number}`,
+          episodeOf(m.episodeId) && `Episode ${episodeOf(m.episodeId)!.number}`,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        return { ...p, hash: hashes[i], duplicate: { id: m.id, name: m.name, deleted: m.deleted, where }, skip: true };
+      });
+    });
+  }
+
+  // Replace with a new version: the new file takes the old one's place; the old one is kept.
+  async function replaceWith(target: FileRow, file: File) {
+    const problem = problemWith(file);
+    if (problem) return setNotice(problem);
+    if (guessKind(file.name) !== target.kind)
+      return setNotice(
+        `The new version should be a ${KIND_LABEL[target.kind as Kind]?.toLowerCase() ?? "file"} like the old one.`,
+      );
+    try {
+      const hash = await hashFile(file);
+      const prepared = await postJson<Prepared>(`/api/files/${target.id}/versions`, {
+        name: file.name,
+        size: file.size,
+        hash,
+      });
+      const job: Job = { key: prepared.id, file, prepared, progress: 0, state: "waiting" };
+      setJobs((all) => [job, ...all.filter((j) => j.state !== "done")]);
+      setToast({ message: `Uploading a new version of ${target.original_name}. The old one is kept.` });
+      void runAll([job]);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't start the new version.");
+    }
   }
 
   function onDrop(e: DragEvent) {
@@ -472,7 +555,7 @@ export function Library({
 
   async function startUpload(form: UploadForm) {
     if (!pending) return;
-    const usable = pending.filter((p) => !p.problem);
+    const usable = pending.filter((p) => !p.problem && !p.skip);
     let seriesId = form.seriesId;
     if (seriesId === "new") {
       const made = await postJson<Series>("/api/series", { title: form.newTitle });
@@ -483,7 +566,13 @@ export function Library({
       seriesId: seriesId || null,
       season: form.season || null,
       collectionId: form.collectionId || null,
-      items: usable.map((p) => ({ name: p.file.name, size: p.file.size, kind: p.kind, episode: p.episode || null })),
+      items: usable.map((p) => ({
+        name: p.file.name,
+        size: p.file.size,
+        kind: p.kind,
+        episode: p.episode || null,
+        hash: p.hash ?? null,
+      })),
     });
     const newJobs: Job[] = prepared.items.map((item, i) => ({
       key: item.id,
@@ -563,6 +652,11 @@ export function Library({
         setNotice(err instanceof Error ? err.message : "Couldn't download the file."),
       ),
     onWatermark: (f) => router.push(`/watermark?files=${f.id}`),
+    onReplace: (f) => {
+      setReplacing(f);
+      replacePicker.current?.click();
+    },
+    onVersions: setVersionsOf,
     selected,
     selecting: selectedIds.length > 0,
     onSelect: select,
@@ -678,6 +772,8 @@ export function Library({
           </button>
         )}
 
+        {data.storage && <StorageMeter used={data.storage.used} limit={data.storage.limit} />}
+
         {/* On a phone, Sign out lives here instead of the top bar. */}
         <form action="/auth/signout" method="post" className={s.navSignout}>
           <button type="submit" className={s.ghost}>
@@ -754,6 +850,18 @@ export function Library({
             accept=".mp4,.m4v,.mov,.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac,.fountain,.txt"
             onChange={(e) => {
               if (e.target.files) openFiling(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={replacePicker}
+            type="file"
+            hidden
+            aria-label="Choose the new version"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file && replacing) void replaceWith(replacing, file);
+              setReplacing(null);
               e.target.value = "";
             }}
           />
@@ -1038,13 +1146,40 @@ export function Library({
       )}
       {viewing && (
         <Viewer
-          files={viewing.ids.map((id) => data.files.find((f) => f.id === id)).filter((f) => f !== undefined)}
+          files={viewing.ids
+            .map((id) => [...data.files, ...Object.values(data.earlier ?? {}).flat()].find((f) => f.id === id))
+            .filter((f) => f !== undefined)}
           startId={viewing.id}
           onClose={() => setViewing(null)}
           onEdit={(id) => setEditing({ type: "file", id })}
         />
       )}
       {editing && <Editor editing={editing} data={data} onDone={() => setEditing(null)} />}
+      {versionsOf && (
+        <VersionsDialog
+          current={versionsOf}
+          earlier={data.earlier?.[versionsOf.id] ?? []}
+          onClose={() => setVersionsOf(null)}
+          onOpen={(f, list) => {
+            setVersionsOf(null);
+            openFile(f, list);
+          }}
+          onDownload={(f) =>
+            void downloadFile(f.id).catch((err) =>
+              setNotice(err instanceof Error ? err.message : "Couldn't download the file."),
+            )
+          }
+          onReplace={() => {
+            setReplacing(versionsOf);
+            setVersionsOf(null);
+            replacePicker.current?.click();
+          }}
+          onDelete={(f) => {
+            setVersionsOf(null);
+            void removeFiles([f.id]);
+          }}
+        />
+      )}
       {pending && (
         <Filing
           pending={pending}
@@ -1088,6 +1223,8 @@ type RowActions = {
   onEdit: (f: FileRow) => void;
   onDownload: (f: FileRow) => void;
   onWatermark: (f: FileRow) => void;
+  onReplace: (f: FileRow) => void;
+  onVersions: (f: FileRow) => void;
   selected: Set<string>;
   selecting: boolean;
   onSelect: (id: string, shift: boolean) => void;
@@ -1189,6 +1326,9 @@ function FileRows({ files, describe, ...a }: ListProps) {
           ? () => a.onWatermark(f)
           : undefined
       }
+      onReplace={f.status === "ready" && !f.source_file_id ? () => a.onReplace(f) : undefined}
+      versions={f.version}
+      onVersions={() => a.onVersions(f)}
       onDelete={() => a.onDelete(f)}
     />
   );
@@ -1201,7 +1341,14 @@ function FileRows({ files, describe, ...a }: ListProps) {
       f.original_name
     );
   const label = (f: FileRow) => (
-    <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
+    <>
+      <span className={`${s.kind} ${s[`k_${f.kind}`] ?? ""}`}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
+      {f.version && (
+        <button className={s.versionBadge} onClick={() => a.onVersions(f)} title="See earlier versions">
+          v{f.version}
+        </button>
+      )}
+    </>
   );
 
   if (a.layout === "grid") {
@@ -1236,7 +1383,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
               )}
               <span className={s.cardKind}>
                 {label(f)}
-                {f.source_file_id && <Copy />}
+                {f.source_file_id && <Copy outdated={f.outdated} />}
               </span>
               {menu(f, s.cardMenu)}
               {f.note && <span className={s.noteDot} title={`Note: ${f.note}`} />}
@@ -1282,7 +1429,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
             </span>
             <span className={s.sub}>
               {label(f)}
-              {f.source_file_id && <Copy />}
+              {f.source_file_id && <Copy outdated={f.outdated} />}
               {describe && describe(f) && <span>{describe(f)}</span>}
               <Status f={f} />
               {f.note && (
@@ -1300,7 +1447,17 @@ function FileRows({ files, describe, ...a }: ListProps) {
   );
 }
 
-const Copy = () => <span className={s.copyBadge}>Watermarked</span>;
+const Copy = ({ outdated }: { outdated?: boolean }) =>
+  outdated ? (
+    <span
+      className={`${s.copyBadge} ${s.outdatedBadge}`}
+      title="Made from an earlier version. Watermark the new one again."
+    >
+      Watermarked · out of date
+    </span>
+  ) : (
+    <span className={s.copyBadge}>Watermarked</span>
+  );
 
 type DropProps = (key: string, to: DropTarget) => Record<string, unknown>;
 
@@ -1329,8 +1486,8 @@ function SeriesView({
           <FileList files={scripts} {...actions} />
           {scripts.length > 1 && (
             <p className={s.muted}>
-              A series has one script. Delete the older {scripts.length === 2 ? "one" : "ones"} once you&apos;ve checked
-              the newest.
+              A series has one script. To update it, choose <b>Replace with a new version</b> in its ⋯ menu; the old one
+              is kept as an earlier version.
             </p>
           )}
         </section>
@@ -1416,9 +1573,10 @@ function Filing({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const usable = pending.filter((p) => !p.problem);
+  const usable = pending.filter((p) => !p.problem && !p.skip);
+  const checking = pending.some((p) => !p.problem && p.hash === undefined);
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
-  const ready = usable.length > 0 && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
+  const ready = usable.length > 0 && !checking && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
 
   const set = (i: number, patch: Partial<Pending>) =>
     setPending(pending.map((p, j) => (j === i ? { ...p, ...patch } : p)));
@@ -1502,6 +1660,14 @@ function Filing({
               </span>
               {p.problem ? (
                 <span className={s.bad}>{p.problem} It will be skipped.</span>
+              ) : p.duplicate && p.skip ? (
+                <span className={s.dupe}>
+                  Already in the library{p.duplicate.deleted ? " (in Recently deleted)" : ""}
+                  {p.duplicate.where ? `: ${p.duplicate.where}` : ""}. Skipped.{" "}
+                  <button className={s.link} onClick={() => set(i, { skip: false })}>
+                    Upload anyway
+                  </button>
+                </span>
               ) : (
                 <>
                   <select
@@ -1538,6 +1704,7 @@ function Filing({
         </ul>
 
         {missing && <p className={s.muted}>Choose what each file is, and an episode number for each episode.</p>}
+        {checking && <p className={s.muted}>Checking for files already in the library…</p>}
         {usable.some((p) => /logo|watermark/i.test(p.file.name)) && (
           <p className={s.muted}>
             A watermark logo? Add it in <Link href="/settings">Settings → Watermarks</Link> instead, so the watermark
@@ -1555,7 +1722,11 @@ function Filing({
             Cancel
           </button>
           <button className={s.primary} onClick={submit} disabled={!ready || busy}>
-            {busy ? "Starting…" : `Upload ${usable.length}`}
+            {busy
+              ? "Starting…"
+              : usable.length === 0 && !checking
+                ? "Nothing new to upload"
+                : `Upload ${usable.length}`}
           </button>
         </div>
       </div>

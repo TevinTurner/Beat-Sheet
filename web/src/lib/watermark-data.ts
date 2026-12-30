@@ -135,7 +135,7 @@ export async function loadStation() {
     jobViews(supabase, { since }),
     supabase
       .from("files")
-      .select("id, original_name, kind, series_id, thumb_path, created_at")
+      .select("id, original_name, kind, series_id, thumb_path, created_at, replaces_id")
       .eq("status", "ready")
       .in("kind", [...WATERMARK_KINDS])
       .is("source_file_id", null)
@@ -150,12 +150,16 @@ export async function loadStation() {
     (files.data ?? []).map((f) => f.thumb_path),
     THUMB_SECONDS,
   );
-  const candidates: Candidate[] = (files.data ?? []).map((f) => ({
-    id: f.id,
-    name: f.original_name,
-    kind: f.kind,
-    series: f.series_id ? (titles.get(f.series_id) ?? null) : null,
-    thumb_url: f.thumb_path ? (thumbs.get(f.thumb_path) ?? null) : null,
-  }));
+  // Only current versions: a file that a newer version replaced isn't offered.
+  const replaced = new Set((files.data ?? []).flatMap((f) => (f.replaces_id ? [f.replaces_id] : [])));
+  const candidates: Candidate[] = (files.data ?? [])
+    .filter((f) => !replaced.has(f.id))
+    .map((f) => ({
+      id: f.id,
+      name: f.original_name,
+      kind: f.kind,
+      series: f.series_id ? (titles.get(f.series_id) ?? null) : null,
+      thumb_url: f.thumb_path ? (thumbs.get(f.thumb_path) ?? null) : null,
+    }));
   return { watermarks, jobs, candidates, failed: Boolean(files.error || series.error) };
 }

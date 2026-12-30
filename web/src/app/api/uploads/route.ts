@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
+import { noRoomFor } from "@/lib/storage-use";
 import { createClient } from "@/lib/supabase/server";
+import { isHash } from "@/lib/versions";
 import {
   MAX_BATCH,
   MAX_FILE_BYTES,
@@ -13,7 +15,7 @@ import {
   type Kind,
 } from "@/lib/files";
 
-type Item = { name: string; size: number; kind: Kind; episode: number | null };
+type Item = { name: string; size: number; kind: Kind; episode: number | null; hash: string | null };
 
 /**
  * Step 1 of an upload: checks the batch, files it (series, season, episodes), reserves a path
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (episode !== null && (!Number.isInteger(episode) || episode < 1 || episode > 999))
       return fail(400, `The episode number for ${name} should be between 1 and 999.`);
     if (kind === "episode" && episode === null) return fail(400, `Which episode is ${name}?`);
-    items.push({ name, size, kind, episode });
+    items.push({ name, size, kind, episode, hash: isHash(r.hash) ? r.hash : null });
   }
 
   const seriesId: string | null = isUuid(body.seriesId) ? body.seriesId : null;
@@ -66,6 +68,12 @@ export async function POST(request: NextRequest) {
   const { count } = await supabase.from("files").select("id", { count: "exact", head: true }).gte("created_at", since);
   if ((count ?? 0) + items.length > MAX_UPLOADS_PER_HOUR)
     return fail(429, "That's a lot of uploads in one hour. Please wait a little and try again.");
+
+  const room = await noRoomFor(
+    supabase,
+    items.reduce((sum, i) => sum + i.size, 0),
+  );
+  if (room) return fail(413, room);
 
   // The series and collection must be the owner's (row-level rules hide anything else).
   if (seriesId) {
@@ -128,6 +136,7 @@ export async function POST(request: NextRequest) {
       // A series has one script: it belongs to the whole series, not a season or episode.
       season_id: item.kind === "script" ? null : seasonId,
       episode_id: item.kind !== "script" && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
+      content_hash: item.hash,
       original_name: item.name,
       storage_path: path,
       mime_type: contentType,

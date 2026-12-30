@@ -52,6 +52,18 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/uploads
     })
     .eq("id", id);
   if (error) return fail(500, "Couldn't mark the file as ready.");
+  // A new version joins the collections the old one was in (the old one stays as an earlier version).
+  if (file.replaces_id) {
+    const { data: members } = await supabase
+      .from("collection_files")
+      .select("collection_id")
+      .eq("file_id", file.replaces_id);
+    if (members?.length)
+      await supabase.from("collection_files").upsert(
+        members.map((m) => ({ collection_id: m.collection_id, file_id: id })),
+        { onConflict: "collection_id,file_id", ignoreDuplicates: true },
+      );
+  }
   // After the response is sent, ask the worker for a thumbnail.
   if (THUMB_KINDS.includes(kind)) after(() => requestThumbnail(id));
   return NextResponse.json({ status: "ready" });

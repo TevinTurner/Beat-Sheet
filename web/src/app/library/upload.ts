@@ -37,3 +37,13 @@ export function sendFile(
     }, reject);
   });
 }
+
+/** The file's SHA-256 fingerprint, worked out in the browser, so the same file isn't added twice. */
+export async function hashFile(file: File): Promise<string | null> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null; // no fingerprint: the upload still works, it just can't be checked for a duplicate
+  }
+}

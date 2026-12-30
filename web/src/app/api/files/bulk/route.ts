@@ -83,8 +83,17 @@ export async function POST(request: NextRequest) {
       if (chosen!.some((f) => f.deleted_at)) return fail(400, "Restore these files before moving them.");
       const place = await placementFor(supabase, bulk.to);
       if ("error" in place) return fail(place.status, place.error);
+      // Earlier versions move with the current one, so deleting the new version brings the old one back
+      // in the same place.
+      let back = ids;
+      for (let i = 0; i < 20 && back.length; i++) {
+        const { data: rows } = await supabase.from("files").select("replaces_id").in("id", back);
+        back = (rows ?? []).flatMap((r) => (r.replaces_id && !ids.includes(r.replaces_id) ? [r.replaces_id] : []));
+        ids.push(...back);
+      }
       // A series has one script, so a script always files to the whole series, wherever it's moved.
-      const scripts = new Set(chosen!.filter((f) => f.kind === "script").map((f) => f.id));
+      const { data: kinds } = await supabase.from("files").select("id, kind").in("id", ids);
+      const scripts = new Set((kinds ?? []).filter((f) => f.kind === "script").map((f) => f.id));
       const rest = ids.filter((id) => !scripts.has(id));
       const moved: string[] = [];
       if (rest.length) {
