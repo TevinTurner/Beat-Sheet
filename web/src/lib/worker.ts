@@ -36,3 +36,8 @@ export async function requestThumbnail(fileId: string): Promise<void> {
 export function requestWatermark(jobId: string): Promise<boolean> {
   return callWorker("/watermark", { jobId });
 }
+
+/** Asks the worker to find the faces in a draft job's file, so the station can place the logo live. */
+export function requestFaces(jobId: string): Promise<boolean> {
+  return callWorker("/faces", { jobId });
+}

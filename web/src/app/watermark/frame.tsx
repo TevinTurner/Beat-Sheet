@@ -18,6 +18,7 @@ export function Frame({
   logo,
   label,
   className,
+  onSize,
 }: {
   src?: string | null;
   ratio?: number;
@@ -27,10 +28,25 @@ export function Frame({
   logo?: { url: string; box: Box; opacity: number } | null;
   label?: string;
   className?: string;
+  /** Called with the picture's own width and height once it loads. */
+  onSize?: (width: number, height: number) => void;
 }) {
   return (
     <div className={`${s.frame} ${className ?? ""}`} style={{ aspectRatio: String(ratio) }}>
-      {src ? <img src={src} alt="" className={s.img} /> : <span className={s.blank} />}
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className={s.img}
+          // A picture can finish loading before the page is ready to hear about it, so check on mount too.
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth) onSize?.(img.naturalWidth, img.naturalHeight);
+          }}
+          onLoad={(e) => onSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+        />
+      ) : (
+        <span className={s.blank} />
+      )}
       {label && <span className={s.pill}>{label}</span>}
       {showSafe && safe && (
         <span className={s.safe} style={place(safe)}>

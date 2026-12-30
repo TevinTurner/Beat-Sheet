@@ -19,7 +19,7 @@ export type WatermarkView = {
 
 export type JobView = {
   id: string;
-  status: "queued" | "working" | "done" | "failed";
+  status: "draft" | "queued" | "working" | "done" | "failed";
   error: string | null;
   watermark_id: string | null;
   size_pct: number;

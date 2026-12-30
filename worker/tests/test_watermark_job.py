@@ -58,7 +58,8 @@ class FakeDb:
 
     def update_job(self, i, fields):
         self.jobs[i] = {**self.jobs[i], **fields}
-        self.history.append(fields["status"])
+        if "status" in fields:
+            self.history.append(fields["status"])
 
     def download(self, path, dst):
         src = self.tmp / ("logo.png" if "watermarks" in path else "src.jpg")
@@ -130,3 +131,47 @@ def test_someone_elses_file_is_refused(tmp_path, no_faces):
     db.files[FILE]["owner_id"] = "55555555-5555-4555-8555-555555555555"
     assert watermark.run_job(db, JOB) == "failed"
     assert not db.uploaded and not db.inserted
+
+
+def test_a_draft_gets_its_faces_and_nothing_is_made(tmp_path, no_faces):
+    db = FakeDb(tmp_path)
+    db.jobs[JOB]["status"] = "draft"
+    assert watermark.find_faces(db, JOB) == "found"
+    layout = db.jobs[JOB]["layout"]
+    assert layout["width"] == 540 and layout["height"] == 960
+    assert layout["faces"] == [{"x": 0.3704, "y": 0.2083, "w": 0.1852, "h": 0.125}]
+    assert layout["weights"] == [1.0]
+    assert db.jobs[JOB]["status"] == "draft"
+    assert not db.uploaded and not db.inserted
+
+
+def test_making_reuses_the_faces_found_earlier(tmp_path, monkeypatch):
+    db = FakeDb(tmp_path)
+    db.jobs[JOB]["layout"] = {
+        "faces": [{"x": 0.37, "y": 0.21, "w": 0.19, "h": 0.13}],
+        "weights": [1.0],
+        "width": 540,
+        "height": 960,
+    }
+
+    def boom(*a, **k):
+        raise AssertionError("looked for faces again")
+
+    monkeypatch.setattr(watermark.face_finder, "still_faces", boom)
+    assert watermark.run_job(db, JOB) == "done"
+    layout = db.jobs[JOB]["layout"]
+    assert layout["faces"] == [{"x": 0.37, "y": 0.21, "w": 0.19, "h": 0.13}] and "box" in layout
+
+
+def test_find_faces_only_for_drafts(tmp_path, no_faces):
+    db = FakeDb(tmp_path)
+    assert watermark.find_faces(db, JOB) == "skipped"
+
+
+def test_stored_faces_ignores_junk():
+    assert watermark.stored_faces(None) is None
+    assert watermark.stored_faces({"faces": [], "width": "x", "height": 3}) is None
+    w, h, found = watermark.stored_faces(
+        {"faces": [{"x": 0.5, "y": 0.5, "w": 0.1, "h": 0.1}], "width": 100, "height": 200}
+    )
+    assert (w, h) == (100, 200) and found[0][0].x == 50 and found[0][1] == 1.0

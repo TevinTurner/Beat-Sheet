@@ -3,11 +3,14 @@ import { fail, guard, isUuid } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
 import { jobViews } from "@/lib/watermark-data";
 import { MAX_JOBS, MAX_JOBS_PER_HOUR, OPACITY, readSettings, SIZE, WATERMARK_KINDS } from "@/lib/watermarks";
-import { requestWatermark, workerReady } from "@/lib/worker";
+import { requestFaces, workerReady } from "@/lib/worker";
+
+const FACES_MISSED = "Couldn't look for faces in this one yet. Try again.";
 
 /**
- * Starts watermarking: { fileIds, watermarkId, size, opacity, placement }, one job per file.
- * With { replaceJobId }, redoes one file with new settings and removes the copy it made before.
+ * Adds files to the station: { fileIds, watermarkId, size, opacity, placement }, one draft job per
+ * file. The worker finds each file's faces straight away so the logo can be placed live; nothing is
+ * made until /make.
  */
 export async function POST(request: NextRequest) {
   const owner = await guard(request);
@@ -50,37 +53,20 @@ export async function POST(request: NextRequest) {
   if (usable.length !== fileIds.length)
     return fail(400, "Only ready stills and episodes from the library can be watermarked.");
 
-  if (isUuid(body.replaceJobId)) {
-    const { data: old } = await supabase
-      .from("watermark_jobs")
-      .select("id, file_id, status, result_file_id")
-      .eq("id", body.replaceJobId)
-      .maybeSingle();
-    if (!old || fileIds.length !== 1 || old.file_id !== fileIds[0])
-      return fail(400, "That job doesn't match this file.");
-    if (old.status === "queued" || old.status === "working") return fail(409, "This one is still being made.");
-    if (old.result_file_id) await removeCopy(supabase, old.result_file_id);
-    await supabase.from("watermark_jobs").delete().eq("id", old.id);
-  }
-
   const rows = fileIds.map((file_id) => ({
     file_id,
     watermark_id: mark.id,
+    status: "draft",
     ...(settings.ok as Required<typeof settings.ok>),
   }));
   const made = await supabase.from("watermark_jobs").insert(rows).select("id");
-  if (made.error || !made.data) return fail(500, "Couldn't start. Try again.");
+  if (made.error || !made.data) return fail(500, "Couldn't add them. Try again.");
   const jobIds = made.data.map((j) => j.id);
 
-  // After answering, hand each job to the worker. A job it couldn't take is marked so it can be retried.
   after(async () => {
-    const sent = await Promise.all(jobIds.map((id) => requestWatermark(id)));
+    const sent = await Promise.all(jobIds.map((id) => requestFaces(id)));
     const missed = jobIds.filter((_, i) => !sent[i]);
-    if (missed.length)
-      await supabase
-        .from("watermark_jobs")
-        .update({ status: "failed", error: "The worker didn't answer. Try again." })
-        .in("id", missed);
+    if (missed.length) await supabase.from("watermark_jobs").update({ error: FACES_MISSED }).in("id", missed);
   });
   return NextResponse.json({ jobs: await jobViews(supabase, { ids: jobIds }) });
 }
@@ -93,17 +79,4 @@ export async function GET(request: NextRequest) {
   if (!ids.length) return NextResponse.json({ jobs: [] });
   const supabase = await createClient();
   return NextResponse.json({ jobs: await jobViews(supabase, { ids }) }, { headers: { "cache-control": "no-store" } });
-}
-
-async function removeCopy(supabase: Awaited<ReturnType<typeof createClient>>, fileId: string) {
-  const { data: copy } = await supabase
-    .from("files")
-    .select("id, storage_path, thumb_path, source_file_id")
-    .eq("id", fileId)
-    .maybeSingle();
-  if (!copy?.source_file_id) return; // only ever removes a watermarked copy
-  await supabase.storage
-    .from("vault")
-    .remove(copy.thumb_path ? [copy.storage_path, copy.thumb_path] : [copy.storage_path]);
-  await supabase.from("files").delete().eq("id", copy.id);
 }

@@ -1,7 +1,10 @@
+import { place, safeArea, type Weighted } from "./placement";
+
 /** Rules for watermarks and the watermark station, shared by the pages and the API. Free of server code so it can be tested. */
 
 export const PLACEMENTS = ["action", "centre", "corner"] as const;
 export type Placement = (typeof PLACEMENTS)[number];
+export { safeArea };
 export const PLACEMENT_LABEL: Record<Placement, string> = {
   action: "Near the action",
   centre: "Centre",
@@ -99,9 +102,10 @@ export function logoProblem(info: PngInfo | null): string | null {
 }
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type Layout = { box: Box; faces: Box[]; width: number; height: number };
+/** What the worker records: the faces it found (with weights) and, once a copy is made, where the logo went. */
+export type Layout = { box: Box | null; faces: Box[]; weights: number[]; width: number; height: number };
 
-/** The layout the worker records, or null if it's missing or odd. Values are shares of the frame (0 to 1). */
+/** The layout the worker records, or null if it's missing or odd. Boxes are shares of the frame (0 to 1). */
 export function readLayout(value: unknown): Layout | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
@@ -113,21 +117,22 @@ export function readLayout(value: unknown): Layout | null {
       ? ({ x: r.x, y: r.y, w: r.w, h: r.h } as Box)
       : null;
   };
-  const main = box(v.box);
-  if (!main || typeof v.width !== "number" || typeof v.height !== "number") return null;
-  const faces = Array.isArray(v.faces) ? v.faces.map(box).filter((b): b is Box => b !== null) : [];
-  return { box: main, faces, width: v.width, height: v.height };
-}
-
-/** The part of the frame the apps' buttons don't cover (matches the worker's placement.py). */
-export function safeArea(width: number, height: number): Box {
-  const [left, right, top, bottom] = height / width >= 1.5 ? [0.04, 0.18, 0.09, 0.2] : [0.05, 0.05, 0.05, 0.05];
-  return { x: width * left, y: height * top, w: width * (1 - left - right), h: height * (1 - top - bottom) };
+  if (typeof v.width !== "number" || typeof v.height !== "number" || v.width <= 0 || v.height <= 0) return null;
+  if (!Array.isArray(v.faces)) return null;
+  const pairs = v.faces.map((f, i) => [box(f), Array.isArray(v.weights) ? v.weights[i] : 1] as const);
+  const kept = pairs.filter((p): p is readonly [Box, unknown] => p[0] !== null);
+  return {
+    box: box(v.box),
+    faces: kept.map(([b]) => b),
+    weights: kept.map(([, w]) => (typeof w === "number" && w >= 0 && w <= 1 ? w : 1)),
+    width: v.width,
+    height: v.height,
+  };
 }
 
 /**
- * Where the logo would go on a frame with no faces, as shares of the frame. Only for the preview in
- * Settings; the worker places each real file around the faces it finds.
+ * Where the logo would go on a frame with no faces, as shares of the frame. For the preview in
+ * Settings; the station places each file around the faces found in it.
  */
 export function previewBox(
   placement: Placement,
@@ -137,25 +142,22 @@ export function previewBox(
   width = 1080,
   height = 1920,
 ): Box {
-  const area = safeArea(width, height);
-  let w = Math.min((width * sizePct) / 100, area.w);
-  let h = (w * logoH) / logoW;
-  if (h > area.h) {
-    h = area.h;
-    w = (h * logoW) / logoH;
-  }
-  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-  let x: number;
-  let y: number;
-  if (placement === "corner") {
-    x = area.x;
-    y = area.y + area.h - h;
-  } else if (placement === "centre") {
-    x = (width - w) / 2;
-    y = height / 2 - h / 2;
-  } else {
-    x = clamp(width / 2 - w / 2, area.x, area.x + area.w - w);
-    y = clamp(height * 0.6 - h / 2, area.y, area.y + area.h - h);
-  }
-  return { x: x / width, y: y / height, w: w / width, h: h / height };
+  return share(place(width, height, logoW, logoH, [], placement, sizePct), width, height);
+}
+
+/** The logo's box, as shares of the frame, for a file whose faces are known. Matches the worker. */
+export function liveBox(layout: Layout, placement: Placement, sizePct: number, logoW: number, logoH: number): Box {
+  const { width: w, height: h } = layout;
+  const faces: Weighted[] = layout.faces.map((f, i) => [
+    { x: f.x * w, y: f.y * h, w: f.w * w, h: f.h * h },
+    layout.weights[i] ?? 1,
+  ]);
+  return share(place(w, h, logoW, logoH, faces, placement, sizePct), w, h);
+}
+
+const share = (b: Box, w: number, h: number): Box => ({ x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h });
+
+/** The safe area as shares of the frame, for drawing it. */
+export function safeShare(width: number, height: number): Box {
+  return share(safeArea(width, height), width, height);
 }

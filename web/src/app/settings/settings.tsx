@@ -51,6 +51,8 @@ export function SettingsScreen({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // The preview takes the still's own shape, so the logo is placed on the picture, not around it.
+  const [frame, setFrame] = useState({ w: 1080, h: 1920 });
 
   const current = watermarks.find((w) => w.id === picked) ?? watermarks[0] ?? null;
   const draft: Draft | null = current
@@ -110,7 +112,9 @@ export function SettingsScreen({
     }, "Saved.");
 
   const box =
-    current && draft ? previewBox(draft.placement, draft.size_pct, current.width_px, current.height_px) : null;
+    current && draft
+      ? previewBox(draft.placement, draft.size_pct, current.width_px, current.height_px, frame.w, frame.h)
+      : null;
 
   return (
     <div className={s.page}>
@@ -271,6 +275,8 @@ export function SettingsScreen({
               <figure className={s.preview}>
                 <Frame
                   src={previewUrl}
+                  ratio={frame.w / frame.h}
+                  onSize={(w, h) => w && h && (w !== frame.w || h !== frame.h) && setFrame({ w, h })}
                   logo={current.logo_url ? { url: current.logo_url, box, opacity: draft.opacity_pct / 100 } : null}
                 />
                 <figcaption className={lib.muted}>

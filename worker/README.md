@@ -32,10 +32,12 @@ Scripts and songs get no thumbnail. If the worker is down, uploads still work; r
 
 ## The watermark station (milestone 2)
 
-The web app makes one `watermark_jobs` row per file and sends `POST /watermark {"jobId"}` with the `x-worker-secret` header. The worker checks the secret, answers at once, and in the background (`beat_sheet_worker/watermark.py`):
+When files are chosen in the station, the web app makes one draft `watermark_jobs` row per file and sends `POST /faces {"jobId"}`. The worker finds the faces and records them in the job's `layout` (with their weights), so the station can draw the logo live; `web/src/lib/placement.ts` repeats `placement.py` exactly, and its test checks it against answers recorded from `placement.py` (`placement.fixture.json`; regenerate it if the placement rules change).
+
+When Make is pressed, the web app sends `POST /watermark {"jobId"}` with the `x-worker-secret` header. The worker checks the secret, answers at once, and in the background (`beat_sheet_worker/watermark.py`):
 
 1. marks the job working, then downloads the original and the chosen logo from the private `vault` bucket;
-2. finds faces with YuNet (`faces.py`): once on a still; on an episode, about one frame a second (at most 60), each face weighted by how much of the episode it's in;
+2. uses the faces recorded when the file was chosen, or finds them with YuNet (`faces.py`): once on a still; on an episode, about one frame a second (at most 60), each face weighted by how much of the episode it's in;
 3. chooses the logo's box (`placement.py`): Near the action (close to the people, off every face, inside the area TikTok's and Instagram's buttons don't cover), Centre (the middle third, moved off faces) or Corner;
 4. stamps the logo (`stamp.py`): Pillow for stills; ffmpeg for episodes, re-encoded with H.264 and the sound copied untouched, trying a smaller encode once if the result is over 50 MB;
 5. saves the copy at `<owner>/<new id>/watermarked.<ext>` with a thumbnail, adds a `files` row next to the original (`source_file_id` points back to it), and marks the job done with the box and faces, so the station can show them.
@@ -46,7 +48,7 @@ The face model is downloaded when the image is built, from OpenCV's model zoo, a
 
 ### Setting it up (once)
 
-1. Apply the database change in `supabase/migrations/20261230040000_m2_watermarks.sql`.
+1. Apply the database changes in `supabase/migrations/20261230040000_m2_watermarks.sql` and `20261230050000_m2_watermark_drafts.sql`.
 2. Redeploy the worker from the `worker` folder: `modal deploy -m beat_sheet_worker.app`. The first build takes a few minutes longer (OpenCV and the face model).
 3. Nothing changes in Vercel: the station uses the same `WORKER_URL` and `WORKER_SHARED_SECRET`.
 4. In Beat Sheet, open Settings → Watermarks and add your logo as a see-through PNG.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { requestThumbnail, requestWatermark, workerReady } = await import("./worker");
+const { requestFaces, requestThumbnail, requestWatermark, workerReady } = await import("./worker");
 
 const ID = "22222222-2222-4222-8222-222222222222";
 
@@ -60,5 +60,16 @@ describe("requestWatermark", () => {
     vi.stubEnv("WORKER_SHARED_SECRET", "s".repeat(40));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 401 })));
     await expect(requestWatermark(ID)).resolves.toBe(false);
+  });
+});
+
+describe("requestFaces", () => {
+  it("sends the job id to /faces", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubEnv("WORKER_URL", "https://worker.example");
+    vi.stubEnv("WORKER_SHARED_SECRET", "s".repeat(40));
+    await expect(requestFaces(ID)).resolves.toBe(true);
+    expect(fetcher.mock.calls[0][0]).toBe("https://worker.example/faces");
   });
 });

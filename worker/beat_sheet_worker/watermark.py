@@ -1,5 +1,9 @@
 """One watermark job, start to finish. Takes the database as an argument so it can be tested with a fake.
 
+A job starts as a draft: as soon as a file is chosen, find_faces looks for faces and records them,
+so the station can draw the logo live while settings change. Pressing Make queues the job, and
+run_job makes the copy, reusing those faces:
+
 1. Mark the job working.
 2. Download the original and the logo.
 3. Find faces, choose the box, stamp the logo.
@@ -69,6 +73,71 @@ def _norm(box: Box, w: int, h: int) -> dict:
     }
 
 
+MAX_FACES = 300  # an episode can have many sightings; the strongest are kept
+
+
+def faces_record(w: int, h: int, found: list[tuple[Box, float]]) -> dict:
+    """Faces as shares of the frame, strongest first, with their weights, for the station to place live."""
+    strongest = sorted(found, key=lambda f: -f[1])[:MAX_FACES]
+    return {
+        "faces": [_norm(f, w, h) for f, _ in strongest],
+        "weights": [round(weight, 4) for _, weight in strongest],
+        "width": w,
+        "height": h,
+    }
+
+
+def stored_faces(layout: dict | None) -> tuple[int, int, list[tuple[Box, float]]] | None:
+    """The faces find_faces recorded, back in pixels, or None if there are none yet."""
+    if not isinstance(layout, dict) or "faces" not in layout:
+        return None
+    w, h = layout.get("width"), layout.get("height")
+    if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:
+        return None
+    faces = layout["faces"] if isinstance(layout["faces"], list) else []
+    weights = layout.get("weights") or [1.0] * len(faces)
+    found = [
+        (Box(f["x"] * w, f["y"] * h, f["w"] * w, f["h"] * h), float(weight))
+        for f, weight in zip(faces, weights, strict=False)
+    ]
+    return w, h, found
+
+
+def _detect(file: dict, src: Path, model: Path) -> tuple[int, int, list[tuple[Box, float]]]:
+    try:
+        if file["kind"] == "still":
+            return face_finder.still_faces(src, model)
+        w, h = video_size(src)
+        return w, h, face_finder.video_faces(src, video_seconds(src), model)
+    except Exception as err:
+        raise JobError("This file couldn't be read. Try uploading it again.") from err
+
+
+def find_faces(db: Db, job_id: str, model: Path = face_finder.MODEL) -> str:
+    """For a draft job: looks for faces in its file and records them. Makes nothing."""
+    job = db.job(job_id)
+    if not job or job["status"] != "draft":
+        return "skipped"
+    file = db.file(job["file_id"])
+    if (
+        not file
+        or file["status"] != "ready"
+        or file["kind"] not in KINDS
+        or file.get("owner_id") != job.get("owner_id")
+    ):
+        db.update_job(job_id, {"error": "The original isn't in the library any more."})
+        return "failed"
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = db.download(file["storage_path"], Path(tmp) / "source")
+            w, h, found = _detect(file, src, model)
+    except JobError as err:
+        db.update_job(job_id, {"error": str(err)[:300]})
+        return "failed"
+    db.update_job(job_id, {"layout": faces_record(w, h, found), "error": None})
+    return "found"
+
+
 def run_job(db: Db, job_id: str, model: Path = face_finder.MODEL) -> str:
     job = db.job(job_id)
     if not job or job["status"] not in ("queued", "working"):
@@ -109,14 +178,8 @@ def _work(db: Db, job: dict, model: Path) -> dict:
         logo = db.download(mark["storage_path"], t / "logo.png")
         lw, lh = logo_size(logo)
         out = t / Path(path).name
-        try:
-            if file["kind"] == "still":
-                w, h, found = face_finder.still_faces(src, model)
-            else:
-                w, h = video_size(src)
-                found = face_finder.video_faces(src, video_seconds(src), model)
-        except Exception as err:
-            raise JobError("This file couldn't be read. Try uploading it again.") from err
+        # Reuse the faces found when the file was chosen, so the copy matches the live preview.
+        w, h, found = stored_faces(job.get("layout")) or _detect(file, src, model)
         box = place(w, h, lw, lh, found, job["placement"], job["size_pct"])
         if file["kind"] == "still":
             stamp_still(src, logo, box, job["opacity_pct"], out)
@@ -150,13 +213,4 @@ def _work(db: Db, job: dict, model: Path) -> dict:
                 "ready_at": datetime.now(UTC).isoformat(),
             }
         )
-    strongest = sorted(found, key=lambda f: -f[1])[:12]
-    return {
-        "result_file_id": new_id,
-        "layout": {
-            "box": _norm(box, w, h),
-            "faces": [_norm(f, w, h) for f, _ in strongest],
-            "width": w,
-            "height": h,
-        },
-    }
+    return {"result_file_id": new_id, "layout": {**faces_record(w, h, found), "box": _norm(box, w, h)}}
