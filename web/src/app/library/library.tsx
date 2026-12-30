@@ -16,6 +16,7 @@ import {
   type Kind,
 } from "@/lib/files";
 import { sendFile, type Prepared } from "./upload";
+import { Tabs } from "../tabs";
 import { IdleGuard } from "./idle-guard";
 import { Viewer } from "./viewer";
 import s from "./library.module.css";
@@ -39,7 +40,7 @@ type FileRow = {
 };
 export type LibraryData = { series: Series[]; seasons: Season[]; episodes: Episode[]; folders: Folder[]; files: FileRow[] };
 
-type View = { type: "all" } | { type: "logos" } | { type: "series"; id: string } | { type: "folder"; id: string };
+export type View = { type: "all" } | { type: "logos" } | { type: "series"; id: string } | { type: "folder"; id: string };
 type Pending = { file: File; kind: Kind | ""; episode: string; problem: string | null };
 type Job = {
   key: string;
@@ -67,16 +68,20 @@ function problemWith(file: File): string | null {
 export function Library({
   data,
   loadError,
+  start = null,
+  openPicker = false,
   storageEndpoint,
   publishableKey,
 }: {
   data: LibraryData;
   loadError: boolean;
+  start?: View | null;
+  openPicker?: boolean;
   storageEndpoint: string;
   publishableKey: string;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<View>(data.series[0] ? { type: "series", id: data.series[0].id } : { type: "all" });
+  const [view, setView] = useState<View>(start ?? (data.series[0] ? { type: "series", id: data.series[0].id } : { type: "all" }));
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -112,6 +117,14 @@ export function Library({
     setNaming(kind);
   }
   const picker = useRef<HTMLInputElement>(null);
+
+  // From Home's Add files: open the file picker straight away where the browser allows it
+  // (some only open it on a click on this page), then tidy the address.
+  useEffect(() => {
+    if (!openPicker) return;
+    picker.current?.click();
+    router.replace("/library", { scroll: false });
+  }, [openPicker, router]);
 
   const seriesTitle = (id: string | null) => data.series.find((x) => x.id === id)?.title;
   const seasonOf = (id: string | null) => data.seasons.find((x) => x.id === id);
@@ -273,7 +286,7 @@ export function Library({
           <span aria-hidden="true" className={s.burger} />
         </button>
         <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet" width={150} height={39} className={s.mark} />
-        <span className={s.where}>Library</span>
+        <Tabs current="Library" />
         <form action="/auth/signout" method="post" className={s.signout}>
           <button type="submit" className={s.ghost}>
             Sign out

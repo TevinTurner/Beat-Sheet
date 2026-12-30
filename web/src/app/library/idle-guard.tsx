@@ -74,7 +74,7 @@ export function IdleGuard({ busy }: { busy: boolean }) {
     // A fresh sign-in starts the clock. Otherwise, opening Beat Sheet after a long gap
     // (a browser that kept you signed in overnight) signs out straight away.
     const fresh = document.cookie.split("; ").includes(`${FRESH_SIGN_IN_COOKIE}=1`);
-    if (fresh) document.cookie = `${FRESH_SIGN_IN_COOKIE}=; Max-Age=0; Path=/library; SameSite=Lax; Secure`;
+    if (fresh) document.cookie = `${FRESH_SIGN_IN_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax; Secure`;
     const last = readStamp(read(LAST_ACTIVE_KEY));
     if (fresh || last === null || idleState(last, Date.now()).phase !== "expired") markActive(true);
 
