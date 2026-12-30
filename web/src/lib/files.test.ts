@@ -6,6 +6,7 @@ import {
   isAllowed,
   mimeFromName,
   safeName,
+  signedUploadEndpoint,
   sniff,
   storagePath,
 } from "./files";
@@ -99,5 +100,18 @@ describe("safe storage paths", () => {
 
   it("puts every file under the owner's folder", () => {
     expect(storagePath("u1", "f1", "../x.mp4")).toBe("u1/f1/x.mp4");
+  });
+});
+
+describe("signedUploadEndpoint", () => {
+  it("sends signed uploads to the /sign route on the direct storage host", () => {
+    expect(signedUploadEndpoint("https://abcd.supabase.co")).toBe(
+      "https://abcd.storage.supabase.co/storage/v1/upload/resumable/sign",
+    );
+  });
+  it("ignores a trailing slash", () => {
+    expect(signedUploadEndpoint("https://abcd.supabase.co/")).toBe(
+      "https://abcd.storage.supabase.co/storage/v1/upload/resumable/sign",
+    );
   });
 });

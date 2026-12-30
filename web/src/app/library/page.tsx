@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireOwnerPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Library, type LibraryData } from "./library";
+import { signedUploadEndpoint } from "@/lib/files";
 
 export const metadata: Metadata = { title: "Library · Beat Sheet" };
 
@@ -34,7 +35,7 @@ export default async function LibraryPage() {
     <Library
       data={data}
       loadError={failed}
-      storageEndpoint={`${process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(".supabase.co", ".storage.supabase.co")}/storage/v1/upload/resumable`}
+      storageEndpoint={signedUploadEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)}
       publishableKey={process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}
     />
   );
