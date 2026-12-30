@@ -1,6 +1,8 @@
 import "server-only";
 import { THUMB_SECONDS } from "@/lib/files";
+import { storageUsed } from "@/lib/storage-use";
 import { createClient } from "@/lib/supabase/server";
+import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
@@ -14,7 +16,7 @@ export async function loadLibrary() {
     supabase
       .from("files")
       .select(
-        "id, kind, series_id, season_id, episode_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
+        "id, kind, series_id, season_id, episode_id, replaces_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
       )
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -28,7 +30,10 @@ export async function loadLibrary() {
     thumb_url: thumb_path ? (urls.get(thumb_path) ?? null) : null,
   }));
 
-  // Deleted files wait in Recently deleted; everything else shows as usual.
+  // Deleted files wait in Recently deleted. Of the rest, only current versions show; earlier ones
+  // are listed with the file that replaced them.
+  const live = currentFiles(withThumbs.filter((f) => !f.deleted_at));
+  const used = await storageUsed(supabase);
   return {
     failed: [series, seasons, episodes, collections, members, files].some((r) => r.error),
     data: {
@@ -39,7 +44,9 @@ export async function loadLibrary() {
         ...c,
         file_ids: (members.data ?? []).filter((m) => m.collection_id === c.id).map((m) => m.file_id),
       })),
-      files: withThumbs.filter((f) => !f.deleted_at),
+      files: live.files,
+      earlier: live.earlier,
+      storage: { used: used ?? 0, limit: STORAGE_LIMIT_BYTES },
       deleted: withThumbs.filter((f) => f.deleted_at),
     },
   };

@@ -573,3 +573,25 @@
 .kindHead { margin: 0 0 5px 2px; color: var(--muted); font-size: 11px; font-weight: 500; opacity: 0.85; letter-spacing: 0.06em; text-transform: uppercase; }
 .steps { display: grid; gap: 8px; max-width: 520px; margin: 4px auto 0; padding-left: 20px; color: var(--muted); text-align: left; line-height: 1.5; }
 .steps b { color: var(--paper); }
+
+/* Versions, duplicates and the storage meter. */
+.versionBadge { padding: 1px 6px; border: 1px solid #4a4335; border-radius: 4px; background: none; color: var(--paper); font: inherit; font-size: 11px; cursor: pointer; }
+.versionBadge:hover { border-color: var(--safelight); }
+.outdatedBadge { border-color: #8a5a1c; color: #f0b25c; }
+.dupe { color: #f0b25c; font-size: 13px; }
+.versions { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.versionRow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.versionNo { color: var(--muted); font-family: var(--font-type), monospace; font-size: 13px; }
+.versionActions { display: flex; gap: 12px; font-size: 13px; }
+.meter { margin-top: auto; padding: 14px 4px 4px; color: var(--muted); font-size: 12px; }
+.meterHead { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.meterBar { height: 5px; overflow: hidden; border-radius: 3px; background: #2a261f; }
+.meterBar span { display: block; height: 100%; background: var(--muted); }
+.meter[data-level="warn"] .meterBar span { background: #f0b25c; }
+.meter[data-level="full"] .meterBar span { background: var(--safelight); }
+.meterNote { margin: 6px 0 0; line-height: 1.4; }
+@media (max-width: 640px) {
+  .versionRow { grid-template-columns: 30px minmax(0, 1fr); }
+  .versionActions { grid-column: 2; }
+}
+.pendingRow .dupe { grid-column: 2 / -1; }

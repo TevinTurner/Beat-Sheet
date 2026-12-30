@@ -22,6 +22,9 @@ export function FileMenu({
   onToggleCollection,
   onDownload,
   onWatermark,
+  onReplace,
+  onVersions,
+  versions,
   onDelete,
 }: {
   name: string;
@@ -34,6 +37,11 @@ export function FileMenu({
   onToggleCollection: (collectionId: string, add: boolean) => void;
   onDownload: () => void;
   onWatermark?: () => void;
+  /** Upload a new version in this file's place (originals only). */
+  onReplace?: () => void;
+  /** How many versions there are (2 or more shows Earlier versions). */
+  versions?: number;
+  onVersions?: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -157,6 +165,16 @@ export function FileMenu({
                 {onWatermark && (
                   <button role="menuitem" className={s.menuItem} onClick={() => pick(onWatermark)}>
                     Watermark
+                  </button>
+                )}
+                {onReplace && (
+                  <button role="menuitem" className={s.menuItem} onClick={() => pick(onReplace)}>
+                    Replace with a new version…
+                  </button>
+                )}
+                {onVersions && (versions ?? 1) > 1 && (
+                  <button role="menuitem" className={s.menuItem} onClick={() => pick(onVersions)}>
+                    Earlier versions ({(versions ?? 1) - 1})
                   </button>
                 )}
                 <hr className={s.menuRule} />
