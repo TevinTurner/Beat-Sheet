@@ -99,3 +99,14 @@ When the owner presses **Read with AI** on an episode, the web app checks that t
 6. Saves the notes in `shot_notes` and settles the real cost in `ai_usage`.
 
 Frames of unreleased episodes are sent to Anthropic and held under its standard 30-day retention, which Opus 5.6 requires (decided December 31, 2026).
+
+## Angles and the first cut (milestone 4, part 2)
+
+`first_cut.py`, run by the `angles` and `first_cut` functions when the owner presses Suggest angles, Make the first cut or "cut without AI help" on a cut's page (`POST /angles {"cutId"}`, `POST /first-cut {"cutId", "ai"}`).
+
+- **The shot pool** (plain code, free): every shot of the cut's episodes, marked safe or held back. Held back: any shot the shot notes say gives something away or didn't check, and everything from the episode's spoiler point on, by scene and by time (the first turn, ending or cliffhanger for "this episode only"; the ending or cliffhanger for "the series set-up"). An episode without shot notes holds back its last quarter as the ending.
+- **Angles and picks** (Claude Opus, text only, effort medium, a few cents each, under "Creative help" in Usage): Claude only ever reads the safe shots and the story beats before the spoiler point, so nothing it writes can give the ending away. Every shot it names is checked against the safe pool.
+- **Fitting** (plain code, free): the picks are trimmed around their middle so every cut lands on a beat of the song (from its first downbeat), the last shot is held twice as long, and the cut stays inside the mode's length. Without AI help, the most charged safe shots are used in story order, ending on the strongest.
+- The result is saved as a new row in `cut_versions` (`made_by` first_cut); progress and errors go on the cut's row (`job`, `job_status`, `job_error`).
+
+No new secrets. Redeploy the worker after merging.

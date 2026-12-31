@@ -73,9 +73,9 @@ export type Database = {
         Relationships: [];
       };
       cuts: {
-        Row: { id: string; owner_id: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id: string | null; reveal: string; platform: string; angle: string | null; created_at: string; updated_at: string };
-        Insert: { id?: string; owner_id?: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string };
-        Update: { id?: string; owner_id?: string; series_id?: string; title?: string; mode?: string; episode_ids?: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string };
+        Row: { id: string; owner_id: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id: string | null; reveal: string; platform: string; angle: string | null; created_at: string; updated_at: string; job: string | null; job_status: string | null; job_error: string | null; job_usage_id: string | null; job_updated_at: string | null; angles: Json | null };
+        Insert: { id?: string; owner_id?: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string; job?: string | null; job_status?: string | null; job_error?: string | null; job_usage_id?: string | null; job_updated_at?: string | null; angles?: Json | null };
+        Update: { id?: string; owner_id?: string; series_id?: string; title?: string; mode?: string; episode_ids?: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string; job?: string | null; job_status?: string | null; job_error?: string | null; job_usage_id?: string | null; job_updated_at?: string | null; angles?: Json | null };
         Relationships: [];
       };
       cut_versions: {

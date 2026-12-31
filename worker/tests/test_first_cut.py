@@ -1,0 +1,255 @@
+"""Pick an angle and the first cut: the shot pool's spoiler rules, what Claude sees, checking its
+answers, fitting to the beats, and both runs, with a fake database and a fake Claude."""
+
+from beat_sheet_worker import first_cut as fc
+from beat_sheet_worker.usage import Usage
+
+READING = {
+    "episodes": [
+        {
+            "number": 1,
+            "scenes": [
+                {"id": "e1s1", "heading": "INT. FLAT - NIGHT", "lines": []},
+                {"id": "e1s2", "heading": "INT. CAR - DAY", "lines": []},
+                {"id": "e1s3", "heading": "EXT. ROOF - NIGHT", "lines": []},
+            ],
+        }
+    ]
+}
+STORY = {
+    "episodes": [
+        {
+            "number": 1,
+            "beats": [
+                {"kind": "setup", "scene": "e1s1", "summary": "Maya finds a key."},
+                {"kind": "turn", "scene": "e1s2", "summary": "SECRET: Jonah was in the car."},
+                {"kind": "ending", "scene": "e1s3", "summary": "SECRET: the roof."},
+            ],
+            "keep_out": [{"scene": "e1s2", "lines": [], "why": "SECRET flashback"}],
+            "strong_lines": [{"line": "e1s1l1", "text": "This isn't mine.", "speaker": "MAYA"}],
+        }
+    ]
+}
+SHOTS = {
+    "duration": 20.0,
+    "shots": [
+        {"start": 0.0, "end": 4.0},
+        {"start": 4.0, "end": 8.0},
+        {"start": 8.0, "end": 12.0},
+        {"start": 12.0, "end": 16.0},
+        {"start": 16.0, "end": 20.0},
+    ],
+}
+
+
+def note(i, scene, charge=3, reveals=False, why="", line_text=None, checked=True):
+    s = SHOTS["shots"][i - 1]
+    return {
+        "shot": f"sh{i}",
+        "start": s["start"],
+        "end": s["end"],
+        "checked": checked,
+        "scene": scene,
+        "characters": ["MAYA"],
+        "action": f"action {i}",
+        "line_text": line_text,
+        "speaker": "MAYA" if line_text else None,
+        "charge": charge,
+        "reveals": reveals,
+        "why": why,
+    }
+
+
+NOTES = {
+    "episode": 1,
+    "shots": [
+        note(1, "e1s1", 3, line_text="This isn't mine."),
+        note(2, "e1s1", 5),
+        note(3, None, 4),  # scene unknown, but before the turn plays
+        note(4, "e1s2", 4, reveals=True, why="SECRET flashback"),
+        note(5, "e1s3", 5),
+    ],
+}
+SONG = {"bpm": 120, "beats": [round(0.5 * i, 3) for i in range(80)], "downbeats": [0.0, 2.0]}
+
+
+def ctx(reveal="episode", mode="teaser", notes=NOTES, song=SONG, angle="Tension"):
+    return {
+        "cut": {
+            "id": "c1",
+            "owner_id": "o1",
+            "title": "Teaser · Episode 1",
+            "mode": mode,
+            "reveal": reveal,
+            "angle": angle,
+            "song_file_id": "song" if song else None,
+        },
+        "parts": [
+            {"episode": {"number": 1, "title": "The Key"}, "file_id": "v1", "shots": SHOTS, "notes": notes}
+        ],
+        "reading": READING,
+        "story_notes": STORY,
+        "song": song,
+    }
+
+
+def safe_ids(pool):
+    return [c["id"] for c in pool if c["safe"]]
+
+
+def test_pool_holds_back_reveals_and_everything_from_the_spoiler_point():
+    pool = fc.build_pool(ctx("episode"))
+    assert safe_ids(pool) == ["1.sh1", "1.sh2", "1.sh3"]
+    # The trailer's series set-up allows up to the ending, but never a shot that gives something away.
+    pool = fc.build_pool(ctx("setup"))
+    assert safe_ids(pool) == ["1.sh1", "1.sh2", "1.sh3"]
+    assert [c["why_out"] for c in pool if not c["safe"]] == [
+        "SECRET flashback",
+        "Past the point this cut may reveal.",
+    ]
+
+
+def test_pool_guards_forward_by_time_and_holds_unchecked_shots():
+    notes = {**NOTES, "shots": [*NOTES["shots"][:3], note(4, "e1s1", 2), note(5, None, 5)]}
+    notes["shots"][1] = note(2, "e1s1", 5, checked=False)
+    # sh5's scene is unknown, but sh4 is fine and no shot reaches the turn: only sh2 is out.
+    assert safe_ids(fc.build_pool(ctx(notes=notes))) == ["1.sh1", "1.sh3", "1.sh4", "1.sh5"]
+    # Shots found again since the notes were made (times moved) are held back.
+    moved = {**NOTES, "shots": [{**n, "start": n["start"] + 1} for n in NOTES["shots"]]}
+    assert safe_ids(fc.build_pool(ctx(notes=moved))) == []
+
+
+def test_without_notes_the_last_quarter_is_the_ending():
+    pool = fc.build_pool(ctx(notes=None))
+    assert safe_ids(pool) == ["1.sh1", "1.sh2", "1.sh3", "1.sh4"]
+    assert pool[-1]["why_out"].startswith("Held back as the ending")
+
+
+def test_claude_only_sees_safe_material():
+    c = ctx("episode")
+    text = fc.render_material(c, fc.build_pool(c))
+    assert "SECRET" not in text
+    assert "[1.sh4]" not in text and "[1.sh5]" not in text
+    assert "[1.sh1]" in text and 'Line: MAYA: "This isn\'t mine."' in text
+    assert "Maya finds a key." in text and "This isn't mine." in text
+    assert "SECRET" not in fc.angles_request(c, fc.build_pool(c), SONG)["messages"][0]["content"]
+    req = fc.picks_request(c, fc.build_pool(c), SONG)
+    assert (
+        "The angle: Tension" in req["messages"][0]["content"] and "120 BPM" in req["messages"][0]["content"]
+    )
+    assert req["output_config"]["effort"] == "medium"
+
+
+def test_answers_are_checked():
+    assert fc.clean_angles(
+        {"angles": [{"title": "Tension", "line": "Open on the key."}, {"title": ""}, "x"]}
+    ) == [{"title": "Tension", "line": "Open on the key."}]
+    pool = fc.build_pool(ctx())
+    picks = fc.clean_picks(
+        {
+            "shots": [
+                {"id": "1.sh4", "sound": "song"},  # held back
+                {"id": "1.sh2", "sound": "both"},
+                {"id": "1.sh2", "sound": "song"},  # twice
+                {"id": "9.sh1", "sound": "song"},  # made up
+                {"id": "1.sh1", "sound": "loud"},
+            ]
+        },
+        pool,
+    )
+    assert [(p["cand"]["id"], p["sound"]) for p in picks] == [("1.sh2", "both"), ("1.sh1", "song")]
+
+
+def test_plain_picks_end_on_the_strongest_shot_in_story_order():
+    picks = fc.plain_picks(fc.build_pool(ctx()), "teaser")
+    assert [p["cand"]["id"] for p in picks] == ["1.sh1", "1.sh3", "1.sh2"]
+    assert picks[0]["sound"] == "both"  # it has a line
+
+
+def test_fit_lands_every_cut_on_a_beat_and_holds_the_last_shot():
+    pool = fc.build_pool(ctx())
+    picks = fc.plain_picks(pool, "teaser")
+    made = fc.fit(picks, "teaser", SONG)
+    assert made["songStart"] == 0.0 and made["v"] == 1
+    t = 0.0
+    for item in made["items"]:
+        t += item["out"] - item["in"]
+        assert abs(round(t / 0.5) * 0.5 - t) < 1e-6  # every cut on a beat
+        assert item["out"] - item["in"] <= 4.0
+    assert [i["shot"] for i in made["items"]] == ["sh1", "sh3", "sh2"]
+    assert made["items"][-1]["out"] - made["items"][-1]["in"] == 4.0  # held: twice the usual
+    assert made["items"][0]["sound"] == "both"
+
+
+def test_fit_without_a_song_uses_clip_sound_and_stays_under_the_maximum():
+    many = [{"cand": c, "sound": "song"} for c in fc.build_pool(ctx(notes=None)) if c["safe"]] * 10
+    made = fc.fit(many, "promo", None)
+    assert made["songStart"] == 0 and all(i["sound"] == "clip" for i in made["items"])
+    assert fc.cut_length(made) <= fc.MODES["promo"]["max"]
+
+
+class FakeDB:
+    def __init__(self, c):
+        self.c = c
+        self.saved = {}
+        self.versions = []
+        self.ledger = []
+
+    def cut_context(self, cut_id):
+        return self.c
+
+    def save_cut_job(self, cut_id, fields):
+        self.saved.update(fields)
+
+    def add_cut_version(self, cut_id, owner_id, made_by, cut):
+        self.versions.append((made_by, cut))
+        return len(self.versions) + 1
+
+    def reserve_ai(self, owner_id, purpose, label, file_id, model, batch, estimate):
+        self.ledger.append(("reserve", purpose, label, estimate))
+        return "u1"
+
+    def settle_ai(self, usage_id, status, usage, cost, error):
+        self.ledger.append(("settle", status))
+
+
+class FakeClient:
+    class messages:  # noqa: N801
+        @staticmethod
+        def count_tokens(**_):
+            raise RuntimeError("offline")
+
+
+def test_angles_run_saves_the_checked_angles():
+    db = FakeDB(ctx())
+    ask = lambda client, req: ({"angles": [{"title": "Tension", "line": "Open on the key."}]}, Usage(100, 50))  # noqa: E731
+    assert fc.run_angles(db, "c1", FakeClient, ask=ask) == "done"
+    assert db.saved["angles"] == [{"title": "Tension", "line": "Open on the key."}]
+    assert db.saved["job_status"] == "done" and db.saved["job_usage_id"] == "u1"
+    assert db.ledger[0][1] == "creative_help" and db.ledger[-1] == ("settle", "done")
+
+
+def test_first_cut_with_ai_saves_a_version_of_only_safe_shots():
+    db = FakeDB(ctx())
+    ask = lambda client, req: (  # noqa: E731
+        {"shots": [{"id": "1.sh5", "sound": "song", "why": ""}, {"id": "1.sh2", "sound": "song", "why": ""}]},
+        Usage(100, 50),
+    )
+    assert fc.run_first_cut(db, "c1", FakeClient, ai=True, ask=ask) == "done"
+    made_by, cut = db.versions[0]
+    assert made_by == "first_cut" and [i["shot"] for i in cut["items"]] == ["sh2"]
+
+
+def test_first_cut_without_ai_needs_no_notes_or_claude():
+    db = FakeDB(ctx(notes=None))
+    assert fc.run_first_cut(db, "c1", None, ai=False) == "done"
+    assert db.ledger == [] and db.versions and db.saved["job_status"] == "done"
+
+
+def test_problems_are_reported_in_plain_words():
+    db = FakeDB(ctx(notes=None))
+    assert fc.run_angles(db, "c1", FakeClient) == "failed"
+    assert "no shot notes yet" in db.saved["job_error"]
+    db = FakeDB({**ctx(), "song": {"beats": []}})
+    assert fc.run_first_cut(db, "c1", None, ai=False) == "failed"
+    assert "beats haven't been found" in db.saved["job_error"]

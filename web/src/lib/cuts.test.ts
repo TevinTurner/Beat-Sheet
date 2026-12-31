@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { checkCut, cutSeconds, cutTitle, defaultReveal, emptyCut, MAX_EPISODES, readSettings } from "./cuts";
+import {
+  ANGLES_MAX_TOKENS,
+  checkCut,
+  creativeCeilingUsd,
+  cutProblem,
+  cutSeconds,
+  cutTitle,
+  defaultReveal,
+  emptyCut,
+  jobState,
+  MAX_EPISODES,
+  PICKS_MAX_TOKENS,
+  readSettings,
+  totalShots,
+} from "./cuts";
 
 const ep = (number: number, season = 1) => ({ id: `e${season}-${number}`, number, season });
 
@@ -81,5 +95,40 @@ describe("the cut file", () => {
       "Item 5: a card lasts between 0.2 and 10 seconds.",
       "Item 6 isn't a shot or a card.",
     ]);
+  });
+});
+
+describe("pick an angle and the first cut", () => {
+  const job = { job: null, job_status: null, job_error: null, job_updated_at: null, angles: null } as const;
+  const ready = {
+    episodes: [{ number: 1, video: true, shots: 5, notes: true }],
+    storyNotes: true,
+    songBeats: true as boolean | null,
+  };
+
+  it("knows what the worker is doing, and gives up on a job that went quiet", () => {
+    const now = Date.parse("2026-12-31T12:00:00Z");
+    expect(jobState(job, now)).toBe("idle");
+    expect(jobState({ ...job, job_status: "working", job_updated_at: "2026-12-31T11:55:00Z" }, now)).toBe("working");
+    expect(jobState({ ...job, job_status: "working", job_updated_at: "2026-12-31T11:40:00Z" }, now)).toBe("failed");
+    expect(jobState({ ...job, job_status: "done" }, now)).toBe("done");
+  });
+
+  it("says what's missing, and only asks for notes when AI is used", () => {
+    expect(cutProblem(ready, true)).toBeNull();
+    const noNotes = { ...ready, episodes: [{ ...ready.episodes[0], notes: false }], storyNotes: false };
+    expect(cutProblem(noNotes, true)).toMatch(/no shot notes yet/);
+    expect(cutProblem(noNotes, false)).toBeNull();
+    expect(cutProblem({ ...ready, songBeats: false }, false)).toMatch(/beats haven't been found/);
+    expect(cutProblem({ ...ready, songBeats: null }, false)).toBeNull();
+    expect(cutProblem({ ...ready, episodes: [{ number: 2, video: false, shots: 0, notes: false }] }, false)).toBe(
+      "Episode 2 has no episode video yet.",
+    );
+    expect(totalShots({ ...ready, episodes: [...ready.episodes, { ...ready.episodes[0], shots: 7 }] })).toBe(12);
+  });
+
+  it("puts a ceiling on what creative help can cost", () => {
+    expect(creativeCeilingUsd(ANGLES_MAX_TOKENS, 0)).toBeCloseTo(0.13, 2);
+    expect(creativeCeilingUsd(PICKS_MAX_TOKENS, 100)).toBeCloseTo(0.246, 4);
   });
 });

@@ -221,6 +221,103 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def cut_context(self, cut_id: str) -> dict | None:
+        """What Pick an angle and the first cut need: the cut, and for each of its episodes the
+        newest ready original episode video with its shots and shot notes; the series' newest
+        script reading and story notes; and the song's beats. Missing parts are None."""
+        cut = self._one("cuts", cut_id)
+        if not cut:
+            return None
+        ids = ",".join(cut["episode_ids"])
+        episodes = self._rows("episodes", {"id": f"in.({ids})", "select": "id,number,title"})
+        parts = []
+        for ep in sorted(episodes, key=lambda e: e["number"]):
+            videos = self._rows(
+                "files",
+                {
+                    "episode_id": f"eq.{ep['id']}",
+                    "kind": "eq.episode",
+                    "status": "eq.ready",
+                    "source_file_id": "is.null",
+                    "deleted_at": "is.null",
+                    "select": "id",
+                    "order": "created_at.desc",
+                    "limit": "1",
+                },
+            )
+            file_id = videos[0]["id"] if videos else None
+            shots = notes = None
+            if file_id:
+                got = self._rows(
+                    "media_readings", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "result"}
+                )
+                shots = got[0]["result"] if got else None
+                got = self._rows(
+                    "shot_notes", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "notes"}
+                )
+                notes = got[0]["notes"] if got else None
+            parts.append({"episode": ep, "file_id": file_id, "shots": shots, "notes": notes})
+        scripts = self._rows(
+            "files",
+            {
+                "series_id": f"eq.{cut['series_id']}",
+                "kind": "eq.script",
+                "status": "eq.ready",
+                "source_file_id": "is.null",
+                "deleted_at": "is.null",
+                "select": "id",
+                "order": "created_at.desc",
+                "limit": "1",
+            },
+        )
+        reading = story = None
+        if scripts:
+            got = self._rows("script_readings", {"file_id": f"eq.{scripts[0]['id']}", "select": "reading"})
+            reading = got[0]["reading"] if got else None
+            got = self._rows(
+                "story_notes", {"file_id": f"eq.{scripts[0]['id']}", "status": "eq.done", "select": "notes"}
+            )
+            story = got[0]["notes"] if got else None
+        song = None
+        if cut.get("song_file_id"):
+            got = self._rows(
+                "media_readings",
+                {"file_id": f"eq.{cut['song_file_id']}", "status": "eq.done", "select": "result"},
+            )
+            song = got[0]["result"] if got else None
+        return {"cut": cut, "parts": parts, "reading": reading, "story_notes": story, "song": song}
+
+    def save_cut_job(self, cut_id: str, fields: dict) -> None:
+        """Reports the worker's progress on a cut's row."""
+        res = self.http.patch(
+            f"{self.url}/rest/v1/cuts",
+            params={"id": f"eq.{cut_id}"},
+            json={**fields, "job_updated_at": datetime.now(UTC).isoformat()},
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
+    def add_cut_version(self, cut_id: str, owner_id: str, made_by: str, cut: dict) -> int:
+        """Saves a new version of a cut, numbered after the newest, and marks the cut changed."""
+        got = self._rows(
+            "cut_versions",
+            {"cut_id": f"eq.{cut_id}", "select": "number", "order": "number.desc", "limit": "1"},
+        )
+        number = (got[0]["number"] if got else 0) + 1
+        res = self.http.post(
+            f"{self.url}/rest/v1/cut_versions",
+            json={"cut_id": cut_id, "owner_id": owner_id, "number": number, "made_by": made_by, "cut": cut},
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+        self.http.patch(
+            f"{self.url}/rest/v1/cuts",
+            params={"id": f"eq.{cut_id}"},
+            json={"updated_at": datetime.now(UTC).isoformat()},
+            headers={"prefer": "return=minimal"},
+        ).raise_for_status()
+        return number
+
     def missing_readings(self) -> list[dict]:
         """Ready originals (not watermarked copies) that are episodes or songs with no shots or beats yet."""
         res = self.http.get(
