@@ -10,7 +10,10 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 export async function loadLibrary() {
   const supabase = await createClient();
   const [series, seasons, episodes, collections, members, files, watermarks, readings, media] = await Promise.all([
-    supabase.from("series").select("id, title, description, default_watermark_id, deleted_at").order("created_at"),
+    supabase
+      .from("series")
+      .select("id, title, description, default_watermark_id, frame, deleted_at")
+      .order("created_at"),
     supabase.from("seasons").select("id, series_id, number").order("number"),
     supabase
       .from("episodes")

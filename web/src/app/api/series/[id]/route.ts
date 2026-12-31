@@ -5,8 +5,8 @@ import { removeForGood } from "@/lib/remove-files";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Renames a series, edits its description, and sets its default watermark (`defaultWatermarkId`,
- * or null for the account-wide default). Send any of them.
+ * Renames a series, edits its description, sets its default watermark (`defaultWatermarkId`,
+ * or null for the account-wide default), and its frame (`frame`: "vertical" or "wide"). Send any of them.
  * Or `{ deleted: true }` to move the series and all its files to Recently deleted, and
  * `{ deleted: false }` to restore them (only the files deleted with the series come back).
  */
@@ -21,7 +21,12 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/series
     return body.deleted ? deleteSeries(id) : restoreSeries(id);
   }
 
-  const update: { title?: string; description?: string | null; default_watermark_id?: string | null } = {};
+  const update: {
+    title?: string;
+    description?: string | null;
+    default_watermark_id?: string | null;
+    frame?: "vertical" | "wide";
+  } = {};
   if (body && "title" in body) {
     const title = cleanText(body.title, LIMITS.seriesTitle);
     if (!title) return fail(400, `Give the series a name (up to ${LIMITS.seriesTitle} characters).`);
@@ -31,6 +36,10 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/series
     const description = cleanText(body.description, LIMITS.description);
     if (description === undefined) return fail(400, `Keep the description under ${LIMITS.description} characters.`);
     update.description = description;
+  }
+  if (body && "frame" in body) {
+    if (body.frame !== "vertical" && body.frame !== "wide") return fail(400, "Choose vertical or widescreen.");
+    update.frame = body.frame;
   }
   const supabase = await createClient();
   if (body && "defaultWatermarkId" in body) {

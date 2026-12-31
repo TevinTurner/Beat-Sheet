@@ -39,7 +39,11 @@ export type Series = {
   description: string | null;
   /** The watermark the Watermark tab starts with for this series; empty means the account default. */
   default_watermark_id?: string | null;
+  /** The shape the series is shot in: vertical (9:16) or widescreen (16:9). */
+  frame?: "vertical" | "wide";
 };
+
+export const FRAME_LABEL = { vertical: "Vertical · 9:16", wide: "Widescreen · 16:9" } as const;
 /** A series in Recently deleted. */
 export type DeletedSeries = { id: string; title: string; deleted_at: string; files: number };
 export type Season = { id: string; series_id: string; number: number };
@@ -930,6 +934,11 @@ export function Library({
               </p>
             )}
             {openEpisode?.synopsis && <p className={s.description}>{openEpisode.synopsis}</p>}
+            {view.type === "series" && data.series.some((x) => x.id === view.id) && (
+              <p className={s.frameLine}>
+                {FRAME_LABEL[data.series.find((x) => x.id === view.id)!.frame ?? "vertical"]}
+              </p>
+            )}
             {view.type === "series" && data.series.find((x) => x.id === view.id)?.description && (
               <p className={s.description}>{data.series.find((x) => x.id === view.id)!.description}</p>
             )}
@@ -2295,6 +2304,7 @@ function Editor({
       title: series.title,
       description: series.description ?? "",
       defaultWatermarkId: series.default_watermark_id ?? "",
+      frame: series.frame ?? "vertical",
     };
     const saveSeries = async (values: Record<string, string>) => {
       const changes: Record<string, string | null> = changedOnly(values, initial);
@@ -2323,6 +2333,18 @@ function Editor({
             max: LIMITS.description,
             initial: initial.description,
             hint: "A logline or short summary. Shows on Home and at the top of the series.",
+          },
+          {
+            key: "frame",
+            label: "Frame",
+            kind: "choice" as const,
+            max: 0,
+            initial: initial.frame,
+            options: [
+              { value: "vertical", label: "Vertical (9:16), made for phones" },
+              { value: "wide", label: "Widescreen (16:9), for a bigger screen" },
+            ],
+            hint: "The shape the whole series is shot in. Episodes export in it; a widescreen series also gets tall promos for TikTok and Reels.",
           },
           ...(marks.length > 1
             ? [

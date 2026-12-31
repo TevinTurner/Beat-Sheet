@@ -359,6 +359,8 @@
 
 .headText { display: grid; gap: 6px; min-width: 0; }
 .headText .description { margin: 0; }
+.frameLine { margin: -10px 0 10px; font-size: 13px; letter-spacing: 0.06em; color: var(--paper); opacity: 0.6; }
+.headText .frameLine { margin: 0; }
 .tools { margin-left: auto; align-self: flex-start; display: flex; align-items: center; gap: 10px; }
 .head .tools .primary { margin-left: 0; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
