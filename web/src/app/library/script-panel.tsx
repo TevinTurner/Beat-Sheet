@@ -31,7 +31,7 @@ async function post(url: string, body: unknown) {
 }
 
 /**
- * What the series script contains, read in plain code when it was uploaded: its season, each
+ * Shown in the series kit, right under the script's row. What the series script contains, read in plain code when it was uploaded: its season, each
  * episode with its scenes and lines, who speaks, and anything worth fixing in the script. Then
  * each script episode is matched to a Library episode by number, and the owner confirms it.
  */
@@ -72,11 +72,8 @@ export function ScriptPanel({
 
   if (!reading)
     return (
-      <section className={s.season} aria-labelledby="script-h">
-        <h2 id="script-h" className={s.h2}>
-          The script
-        </h2>
-        <div className={s.epCard}>
+      <div className={s.scriptInKit}>
+        <div className={s.scriptInKitBody}>
           <p className={s.muted}>
             <b>{file.original_name}</b> hasn&apos;t been read yet. Reading it finds the episodes, scenes and who speaks.
             It&apos;s plain code, so it costs nothing.
@@ -92,7 +89,7 @@ export function ScriptPanel({
             </p>
           )}
         </div>
-      </section>
+      </div>
     );
 
   const { outline } = reading;
@@ -115,11 +112,8 @@ export function ScriptPanel({
   ].filter(Boolean);
 
   return (
-    <section className={s.season} aria-labelledby="script-h">
-      <h2 id="script-h" className={s.h2}>
-        What the script contains
-      </h2>
-      <div className={s.epCard}>
+    <div className={s.scriptInKit} aria-label="What the script contains">
+      <div className={s.scriptInKitBody}>
         <p className={s.scriptFacts}>
           {outline.title && <b>{outline.title}. </b>}
           {facts.join(" · ")}
@@ -224,7 +218,7 @@ export function ScriptPanel({
           </p>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 

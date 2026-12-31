@@ -1465,7 +1465,12 @@ function Status({ f, now }: { f: FileRow; now: number }) {
   );
 }
 
-type ListProps = RowActions & { files: FileRow[]; describe?: (f: FileRow) => string };
+type ListProps = RowActions & {
+  files: FileRow[];
+  describe?: (f: FileRow) => string;
+  /** One list in kind order, without the small headings (a series kit or an episode, where each row says its kind). */
+  flat?: boolean;
+};
 
 /** Files group by what they are, in this order, under small headings (only when there's more than one kind). */
 const KIND_ORDER = ["episode", "still", "script", "song", "logo"];
@@ -1477,7 +1482,11 @@ const KIND_GROUP: Record<string, string> = {
   logo: "Logos",
 };
 
-function FileList({ files, ...rest }: ListProps) {
+function FileList({ files, flat, ...rest }: ListProps) {
+  if (flat) {
+    const rank = (k: string) => (KIND_ORDER.includes(k) ? KIND_ORDER.indexOf(k) : KIND_ORDER.length);
+    return <OneKind files={[...files].sort((a, b) => rank(a.kind) - rank(b.kind))} {...rest} />;
+  }
   const kinds = KIND_ORDER.filter((k) => files.some((f) => f.kind === k));
   const others = files.filter((f) => !KIND_ORDER.includes(f.kind));
   if (kinds.length + (others.length ? 1 : 0) < 2) return <OneKind files={files} {...rest} />;
@@ -1694,38 +1703,45 @@ function SeriesView({
   onOpenEpisode: (ep: Episode) => void;
   dropProps: DropProps;
 }) {
-  // Everything for the whole series (the script, a poster) sits together at the top.
+  // The series kit: everything for the whole series (the script and what it contains, songs, a
+  // poster) in one card at the top.
   const seriesWide = files.filter((f) => !f.season_id);
-  const scripts = seriesWide.filter((f) => f.kind === "script" && !f.source_file_id);
+  const scriptFiles = seriesWide.filter((f) => f.kind === "script");
+  const restOfKit = seriesWide.filter((f) => f.kind !== "script");
+  const scripts = scriptFiles.filter((f) => !f.source_file_id);
   // The series' script (the newest, if there are several), even while the list is filtered.
   const script = allFiles.find(
     (f) => f.kind === "script" && f.series_id === seriesId && !f.season_id && !f.source_file_id && f.status === "ready",
   );
+  const showScript = Boolean(script && scriptFiles.some((f) => f.id === script.id));
   return (
     <div className={s.series}>
       {seriesWide.length > 0 && (
-        <section className={s.season}>
-          <h2 className={s.h2}>For the whole series</h2>
+        <section className={s.season} aria-labelledby="kit-h">
+          <h2 id="kit-h" className={s.h2}>
+            Series kit
+          </h2>
           <div className={s.epCard}>
-            <FileList files={seriesWide} {...actions} />
+            {scriptFiles.length > 0 && <FileList files={scriptFiles} flat {...actions} />}
+            {showScript && script && (
+              <ScriptPanel
+                file={script}
+                reading={readings.find((r) => r.file_id === script.id) ?? null}
+                notes={storyNotes.find((n) => n.file_id === script.id) ?? null}
+                seasons={seasons}
+                episodes={episodes}
+                onChanged={onChanged}
+              />
+            )}
             {scripts.length > 1 && (
               <p className={s.muted}>
                 A series has one script. To update it, choose <b>Replace with a new version</b> in its ⋯ menu; the old
                 one is kept as an earlier version.
               </p>
             )}
+            {restOfKit.length > 0 && <FileList files={restOfKit} flat {...actions} />}
           </div>
         </section>
-      )}
-      {script && (
-        <ScriptPanel
-          file={script}
-          reading={readings.find((r) => r.file_id === script.id) ?? null}
-          notes={storyNotes.find((n) => n.file_id === script.id) ?? null}
-          seasons={seasons}
-          episodes={episodes}
-          onChanged={onChanged}
-        />
       )}
       {seasons.map((season) => {
         const inSeason = files.filter((f) => f.season_id === season.id);
@@ -1746,7 +1762,7 @@ function SeriesView({
                 <div className={s.epHead}>
                   <h3 className={s.epName}>For the whole season</h3>
                 </div>
-                <FileList files={seasonWide} {...actions} />
+                <FileList files={seasonWide} flat {...actions} />
               </div>
             )}
             {eps.map((ep) => {
@@ -1773,7 +1789,7 @@ function SeriesView({
                     </button>
                   </div>
                   {ep.synopsis && <p className={s.synopsis}>{ep.synopsis}</p>}
-                  <FileList files={inEp} {...actions} />
+                  <FileList files={inEp} flat {...actions} />
                 </article>
               );
             })}
@@ -1959,7 +1975,7 @@ function EpisodeView({
       <section className={s.season}>
         <h2 className={s.h2}>Files</h2>
         {files.length ? (
-          <FileList files={files} {...actions} />
+          <FileList files={files} flat {...actions} />
         ) : (
           <div className={s.empty}>
             <p className={s.emptyTitle}>No files in this episode yet.</p>
