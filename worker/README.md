@@ -82,7 +82,7 @@ When the owner presses **Read with AI** on a season script, the web app checks t
 1. Labels the script with the parser's ids (`[e1s2]` for a scene, `[e1s2l3]` for a line) and counts its tokens with Claude's free counting endpoint.
 2. Reserves the most the call can cost (all of it in, plus 24,000 tokens out) against the cap. If it won't fit, nothing is sent.
 3. Sends it to Claude Opus 5.6 (effort high, adaptive thinking) with a fixed JSON shape: each episode's beats, what must stay out of promos, strong lines, a verdict on every flashback and dream, and each character's arc.
-4. Checks every id against the script and drops what points nowhere. A flashback or dream Claude didn't judge is kept out to be safe. Headings and the words of strong lines come from the script, never from Claude.
+4. Checks every id against the script and drops what points nowhere. A flashback or dream Claude didn't judge is kept out to be safe. Headings and the words of strong lines come from the script, never from Claude. A strong line must be spoken (dialogue, voice-over or off-screen), and none may come from a line or scene kept out of promos or a flashback or dream that gives something away.
 5. Saves the notes in `story_notes` and settles the call's real cost in `ai_usage`. A refusal, a cut-off answer or one in the wrong shape is saved as a plain reason, and its cost is still recorded.
 
 The script is material, never instructions. No fallback to another model on a refusal: the reading just stops with a plain reason, so every cost is priced at Opus 5.6.

@@ -40,6 +40,8 @@ export type StoryNotes = {
   memory_scenes: MemoryScene[];
   characters: { name: string; arc: string }[];
   dropped: number;
+  /** Strong lines left out because they came from a spot kept out of promos. */
+  held_back?: number;
 };
 
 export type StoryNotesRow = {

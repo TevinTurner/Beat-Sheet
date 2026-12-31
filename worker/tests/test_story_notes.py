@@ -308,3 +308,48 @@ def test_wrong_types_from_claude_are_dropped_not_crashed():
     ep1 = notes["episodes"][0]
     assert ep1["beats"] == [] and ep1["strong_lines"] == []
     assert [k["scene"] for k in ep1["keep_out"]] == ["e1s2"]
+
+
+def _with_strong(lines, keep_out=(), memory=None):
+    ep1 = {**RAW["episodes"][0], "keep_out": list(keep_out), "strong_lines": lines}
+    raw = {**RAW, "episodes": [ep1, *RAW["episodes"][1:]]}
+    if memory is not None:
+        raw["memory_scenes"] = memory
+    return clean_notes(raw, READING)
+
+
+def test_a_stage_direction_is_never_a_strong_line():
+    notes = _with_strong([{"line": "e1s1l1", "use": "text_card"}, {"line": "e1s1l2", "use": "hook"}])
+    assert [sl["line"] for sl in notes["episodes"][0]["strong_lines"]] == ["e1s1l2"]
+
+
+def test_a_kept_out_line_is_never_a_strong_line():
+    notes = _with_strong(
+        [{"line": "e1s1l2", "use": "hook"}, {"line": "e1s2l1", "use": "text_card"}],
+        keep_out=[{"scene": "e1s1", "lines": ["e1s1l2"], "why": "The turn."}],
+    )
+    ep1 = notes["episodes"][0]
+    assert [sl["line"] for sl in ep1["strong_lines"]] == ["e1s2l1"]
+    assert notes["held_back"] == 1
+
+
+def test_nothing_from_a_whole_kept_out_scene_is_a_strong_line():
+    notes = _with_strong(
+        [{"line": "e1s1l2", "use": "hook"}],
+        keep_out=[{"scene": "e1s1", "lines": [], "why": "The whole scene is the twist."}],
+    )
+    assert notes["episodes"][0]["strong_lines"] == [] and notes["held_back"] == 1
+
+
+def test_nothing_from_a_revealing_flashback_is_a_strong_line():
+    notes = _with_strong(
+        [{"line": "e1s2l1", "use": "text_card"}],
+        memory=[{"scene": "e1s2", "reveals": True, "why": "Shows who left the key."}],
+    )
+    assert notes["episodes"][0]["strong_lines"] == [] and notes["held_back"] == 1
+
+
+def test_the_instructions_rule_out_directions_and_hints():
+    from beat_sheet_worker.story_notes import SYSTEM
+
+    assert "Never a stage direction" in SYSTEM and "hint at" in SYSTEM and "later one" in SYSTEM
