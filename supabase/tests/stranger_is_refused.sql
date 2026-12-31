@@ -24,6 +24,15 @@ begin
   if n <> 0 then raise exception 'FAIL: stranger can see files'; end if;
   select count(*) into n from storage.objects where bucket_id = 'vault';
   if n <> 0 then raise exception 'FAIL: stranger can see vault objects'; end if;
+  select count(*) into n from public.script_readings;
+  if n <> 0 then raise exception 'FAIL: stranger can see script readings'; end if;
+
+  begin
+    insert into public.script_readings (owner_id, file_id, series_id, parser, outline, reading)
+    values (stranger, gen_random_uuid(), s_id, 1, '{}', '{}');
+    raise exception 'FAIL: stranger could add a script reading';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.series (owner_id, title) values (stranger, 'Stranger series');
@@ -58,6 +67,11 @@ begin
   begin
     select count(*) into n from public.series;
     raise exception 'FAIL: signed-out visitor could read series';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into n from public.script_readings;
+    raise exception 'FAIL: signed-out visitor could read script readings';
   exception when insufficient_privilege then null;
   end;
 

@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
 import { allowedDescription, isAllowed, KIND_LABEL, mimeOf, sniff, THUMB_KINDS, type Kind } from "@/lib/files";
+import { readScriptFile } from "@/lib/script-reading";
 import { requestThumbnail } from "@/lib/worker";
 
 /**
@@ -64,6 +65,9 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/uploads
         { onConflict: "collection_id,file_id", ignoreDuplicates: true },
       );
   }
+  // A script is read straight away, in plain code (a few milliseconds). If it can't be, the upload
+  // still counts, and the Library offers to read it again.
+  if (kind === "script") await readScriptFile(supabase, { ...file, status: "ready" });
   // After the response is sent, ask the worker for a thumbnail.
   if (THUMB_KINDS.includes(kind)) after(() => requestThumbnail(id));
   return NextResponse.json({ status: "ready" });

@@ -652,3 +652,12 @@
 .zoomBar button:disabled { opacity: 0.4; cursor: default; }
 .zoomBar button[aria-pressed="true"] { background: #2f2a22; }
 .zoomLevel { min-width: 48px; text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* What the script contains */
+.scriptFacts { margin: 0; font-size: 15px; }
+.scriptEps { list-style: none; margin: 0; padding: 0; display: grid; }
+.scriptEps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.scriptEps li:last-child { border-bottom: 1px solid var(--line); }
+.scriptEpDone b { color: var(--muted); }
+.scriptAsk { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.scriptNotes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
