@@ -26,6 +26,7 @@ export function StoryNotesPanel({
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [about, setAbout] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const state = storyState(row, now);
@@ -61,8 +62,7 @@ export function StoryNotesPanel({
 
   const cost = (
     <>
-      The most it can cost is <b>{formatUsd(ceilingUsd)}</b>, usually much less, counted toward this month&apos;s AI cap
-      (
+      What it costs counts toward this month&apos;s AI cap (
       <Link className={s.link} href="/settings#usage">
         Settings → Usage
       </Link>
@@ -78,17 +78,23 @@ export function StoryNotesPanel({
 
       {(state === "none" || state === "failed" || state === "stuck") && (
         <>
-          <p className={s.muted}>
-            Claude reads the whole script once and notes each episode&apos;s turning points, what a promo must never
-            show, and its strongest lines. Every cut uses these notes. {cost}
-          </p>
           {state === "failed" && row?.error && <p className={s.error}>{row.error}</p>}
           {state === "stuck" && <p className={s.error}>The last reading didn&apos;t finish. Nothing was saved.</p>}
-          <div>
+          <div className={s.storyAsk}>
             <button className={s.aiButton} disabled={busy} onClick={read}>
               {busy ? "Starting…" : state === "none" ? "Read with AI" : "Try again"}
             </button>
+            <span className={s.muted}>Up to {formatUsd(ceilingUsd)}, usually much less.</span>
+            <button className={s.link} aria-expanded={about} onClick={() => setAbout(!about)}>
+              {about ? "Hide" : "What it does"}
+            </button>
           </div>
+          {about && (
+            <p className={s.muted}>
+              Claude reads the whole script once and notes each episode&apos;s turning points, what a promo must never
+              show, and its strongest lines. Every cut uses these notes. {cost}
+            </p>
+          )}
         </>
       )}
 
