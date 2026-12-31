@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatUsd } from "@/lib/ai-usage";
 import { BEAT_LABEL, storyState, USE_LABEL, type EpisodeNotes, type StoryNotesRow } from "@/lib/story-notes";
@@ -61,7 +62,11 @@ export function StoryNotesPanel({
   const cost = (
     <>
       The most it can cost is <b>{formatUsd(ceilingUsd)}</b>, usually much less, counted toward this month&apos;s AI cap
-      (Settings → Usage).
+      (
+      <Link className={s.link} href="/settings#usage">
+        Settings → Usage
+      </Link>
+      ).
     </>
   );
 

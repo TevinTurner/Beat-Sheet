@@ -194,7 +194,8 @@ export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  // "1 GB", "1.5 GB", "1.25 GB": no trailing zeros, so the limit reads the same everywhere.
+  return `${Number((n / 1024 / 1024 / 1024).toFixed(2))} GB`;
 }
 
 /**

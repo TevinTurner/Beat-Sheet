@@ -89,3 +89,10 @@
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .capField { display: flex; gap: 8px; align-items: center; max-width: 260px; }
 .capField .input { width: 90px; }
+
+/* The page title, a jump to each part, and each part's heading. */
+.jump { display: flex; gap: 18px; margin: 4px 0 26px; font-size: 14px; }
+.jump a { color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; }
+.jump a:hover { color: var(--paper); border-bottom-color: var(--safelight); }
+.jump a:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; border-radius: 2px; }
+.section { margin: 0 0 6px; font-family: var(--font-type), monospace; font-size: 22px; scroll-margin-top: 20px; }

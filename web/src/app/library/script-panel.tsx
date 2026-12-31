@@ -53,6 +53,7 @@ export function ScriptPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState(false);
 
   async function run(url: string, body: unknown) {
     setBusy(true);
@@ -99,6 +100,9 @@ export function ScriptPanel({
   const matches = matchEpisodes(outline, seasons, episodes);
   const waiting = matches.filter((m) => m.state !== "confirmed");
   const c = outline.counts;
+  // Once every episode is matched there's nothing to do here, so it folds to one line.
+  const allMatched = matches.length > 0 && waiting.length === 0;
+  const folded = allMatched && !details;
   const facts = [
     // The title page usually names the season already.
     outline.title?.includes(`Season ${season}`) ? null : `Season ${season}`,
@@ -120,16 +124,26 @@ export function ScriptPanel({
           {outline.title && <b>{outline.title}. </b>}
           {facts.join(" · ")}
         </p>
-        {!outline.season && c.episodes > 0 && (
+        {folded && (
+          <p className={s.muted}>
+            <span className={s.ok}>
+              ✓ {matches.length === 1 ? "Its episode is" : `All ${matches.length} episodes are`} matched.
+            </span>{" "}
+            <button className={s.link} aria-expanded={false} onClick={() => setDetails(true)}>
+              Show details
+            </button>
+          </p>
+        )}
+        {!folded && !outline.season && c.episodes > 0 && (
           <p className={s.muted}>The script doesn&apos;t say its season, so it&apos;s matched to Season {season}.</p>
         )}
-        {outline.characters.length > 0 && (
+        {!folded && outline.characters.length > 0 && (
           <p className={s.muted}>
             <b>Who speaks:</b> {outline.characters.map((x) => `${x.name} (${x.lines})`).join(", ")}
           </p>
         )}
 
-        {matches.length > 0 && (
+        {!folded && matches.length > 0 && (
           <>
             <div className={s.epHead}>
               <h3 className={s.epName}>Episodes in the script</h3>
@@ -159,6 +173,14 @@ export function ScriptPanel({
               Confirming ties each script episode to its place in the Library, so its video can be checked against the
               script later. An episode the Library doesn&apos;t have yet is added, and an empty title takes the
               script&apos;s.
+              {allMatched && (
+                <>
+                  {" "}
+                  <button className={s.link} aria-expanded={true} onClick={() => setDetails(false)}>
+                    Hide details
+                  </button>
+                </>
+              )}
             </p>
           </>
         )}
@@ -173,7 +195,7 @@ export function ScriptPanel({
           />
         )}
 
-        {reading.warnings.length > 0 && (
+        {!folded && reading.warnings.length > 0 && (
           <div>
             <button className={s.link} aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? "Hide" : "Show"} {plural(reading.warnings.length, "note")} on the script

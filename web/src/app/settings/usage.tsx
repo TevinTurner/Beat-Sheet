@@ -53,13 +53,13 @@ export function UsagePanel({ rows, capUsd }: { rows: AiUsageRow[]; capUsd: numbe
   }
 
   return (
-    <section className={s.usage} aria-labelledby={`${capId}-h`}>
-      <h1 id={`${capId}-h`} className={s.h1}>
+    <section id="usage" className={s.usage} aria-labelledby={`${capId}-h`}>
+      <h2 id={`${capId}-h`} className={s.section}>
         Usage
-      </h1>
+      </h2>
       <p className={lib.muted}>
-        What the AI has cost this month. When the cap is reached, the AI step pauses until the 1st and you can still cut
-        without AI help.
+        What the AI has cost this month. When the cap is reached, Read with AI stops until the 1st or until you raise
+        the cap. Everything else keeps working.
       </p>
 
       <div className={s.meter}>

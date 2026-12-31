@@ -11,7 +11,7 @@ import type { LibraryData } from "../library/library";
 import { Viewer } from "../library/viewer";
 import { StageTrack } from "../library/stage-track";
 import { KindIcon } from "../library/tile";
-import { episodeProgress, formatDay } from "@/lib/stages";
+import { episodeProgress, formatDay, nextStepHref } from "@/lib/stages";
 import { Tabs } from "../tabs";
 import lib from "../library/library.module.css";
 import s from "./home.module.css";
@@ -96,9 +96,6 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
             <h1 className={s.h1}>Home</h1>
           </div>
           <div className={s.actions}>
-            <Link href="/library" className={lib.ghost}>
-              Open library
-            </Link>
             <Link href="/library?add=1" className={lib.primary}>
               Add files
             </Link>
@@ -123,7 +120,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                 <ul className={s.next}>
                   {upNext.map(({ series, season, episode, progress }) => (
                     <li key={episode.id}>
-                      <Link href={`/library?episode=${episode.id}`} className={s.nextRow}>
+                      <Link href={nextStepHref(episode.id, progress)} className={s.nextRow}>
                         <span className={s.nextName}>
                           <b>
                             Episode {episode.number}
@@ -266,7 +263,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                 />
               </div>
               <p className={s.big}>
-                {formatBytes(used)} <span className={lib.muted}>of 1 GB</span>
+                {formatBytes(used)} <span className={lib.muted}>of {formatBytes(STORAGE_LIMIT_BYTES)}</span>
               </p>
               <p className={lib.muted}>
                 Everything you&apos;ve uploaded, including watermarked copies and files in Recently deleted. A finished
@@ -348,7 +345,9 @@ function NeedsAttention({ items }: { items: Attention[] }) {
               return (
                 <li key={`script-${item.seasonId}`} className={s.item}>
                   <b>{item.label} has no script</b>
-                  <span className={lib.muted}>Cutting teasers from the script needs it (milestone 3).</span>
+                  <span className={lib.muted}>
+                    The AI reads the script to find each episode&apos;s turning points and what promos must never show.
+                  </span>
                   <Link className={lib.link} href={`/library?series=${item.seriesId}&add=1`}>
                     Add the script
                   </Link>
