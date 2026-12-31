@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { capFrom, monthStart, type AiUsageRow } from "@/lib/ai-usage";
 import { requireOwnerPage } from "@/lib/auth";
 import { signedUploadEndpoint, THUMB_SECONDS } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
@@ -27,8 +28,20 @@ export default async function SettingsPage() {
     ? (await supabase.storage.from("vault").createSignedUrl(still.thumb_path, THUMB_SECONDS)).data?.signedUrl
     : null;
 
+  // Usage: this month's AI calls, newest first, and the cap.
+  const [{ data: calls }, { data: saved }] = await Promise.all([
+    supabase
+      .from("ai_usage")
+      .select("id, created_at, purpose, label, batch, status, estimate_usd, cost_usd")
+      .gte("created_at", monthStart())
+      .order("created_at", { ascending: false })
+      .limit(500),
+    supabase.from("settings").select("data").maybeSingle(),
+  ]);
+
   return (
     <SettingsScreen
+      usage={{ rows: (calls ?? []) as AiUsageRow[], capUsd: capFrom(saved?.data) }}
       watermarks={watermarks}
       previewUrl={preview ?? null}
       storageEndpoint={signedUploadEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)}

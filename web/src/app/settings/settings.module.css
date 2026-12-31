@@ -74,3 +74,18 @@
   .addRow .addState { grid-column: 1 / -1; }
   .addRow .addBad { grid-row: 3; }
 }
+
+/* Usage: the month's AI spend against the cap. */
+.usage { margin-top: 44px; padding-top: 26px; border-top: 1px solid var(--line); display: grid; gap: 14px; max-width: 720px; }
+.meter { display: grid; gap: 8px; }
+.meterLine { font-size: 15px; }
+.meterBar { height: 10px; border-radius: 5px; background: var(--room); border: 1px solid var(--line); overflow: hidden; }
+.meterBar span { display: block; height: 100%; background: var(--paper); }
+.meterBar span[data-full] { background: var(--safelight); }
+.calls { width: 100%; border-collapse: collapse; font-size: 14px; }
+.calls th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.calls td { padding: 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.calls td:first-child { width: 80px; color: var(--muted); }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.capField { display: flex; gap: 8px; align-items: center; max-width: 260px; }
+.capField .input { width: 90px; }
