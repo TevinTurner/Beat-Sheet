@@ -1,0 +1,178 @@
+/**
+ * Cuts: a teaser, trailer, episode promo or fan montage, its settings, and the cut file.
+ *
+ * The cut file is a small description of the cut (which shot, from where to where, the sound
+ * switch; text in a later step). One file drives the browser preview and the worker's export, so
+ * what you preview is what you export. Every change saves a new version.
+ */
+
+export const MODES = ["teaser", "trailer", "promo", "montage"] as const;
+export type Mode = (typeof MODES)[number];
+export const PLATFORMS = ["tiktok", "reels", "story"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const REVEALS = ["episode", "setup"] as const;
+export type Reveal = (typeof REVEALS)[number];
+
+/** Seconds each mode aims for, from the brief. */
+export const MODE_INFO: Record<Mode, { label: string; min: number; max: number; what: string }> = {
+  teaser: { label: "Teaser", min: 10, max: 30, what: "Charged moments building to one held shot, then the title." },
+  trailer: {
+    label: "Trailer",
+    min: 30,
+    max: 60,
+    what: "Set-up, tension, the turn, a fast run of moments, the title and the date. Can use several episodes.",
+  },
+  promo: { label: "Episode promo", min: 4, max: 10, what: "“Episode 3”, one moment, the title." },
+  montage: {
+    label: "Fan montage",
+    min: 10,
+    max: 25,
+    what: "Cut hard to the song, slowing into beats and snapping back, quick push-ins on faces.",
+  },
+};
+
+export const PLATFORM_LABEL: Record<Platform, string> = { tiktok: "TikTok", reels: "Reels", story: "Story" };
+export const REVEAL_LABEL: Record<Reveal, string> = {
+  episode: "This episode only",
+  setup: "The series set-up",
+};
+export const REVEAL_HINT: Record<Reveal, string> = {
+  episode: "Nothing past this episode's set-up: no turns, twists or ending.",
+  setup: "The characters and the central tension, never later twists. For trailers.",
+};
+
+export const MAX_EPISODES = 20;
+
+/** A cut as the episode pages list it. */
+export type CutSummary = {
+  id: string;
+  series_id: string;
+  title: string;
+  mode: Mode;
+  episode_ids: string[];
+  updated_at: string;
+};
+
+/** A trailer can use several episodes and reveals the series set-up; the rest take one episode. */
+export function defaultReveal(mode: Mode): Reveal {
+  return mode === "trailer" ? "setup" : "episode";
+}
+
+type EpisodeRef = { id: string; number: number; season: number };
+
+/** "Teaser · Episode 1", "Trailer · Episodes 1–3", "Trailer · Season 1, Episodes 1 and 4". */
+export function cutTitle(mode: Mode, episodes: EpisodeRef[]): string {
+  const label = MODE_INFO[mode].label;
+  const eps = [...episodes].sort((a, b) => a.season - b.season || a.number - b.number);
+  if (eps.length === 0) return label;
+  const seasons = new Set(eps.map((e) => e.season));
+  const prefix = seasons.size > 1 ? "" : eps.length > 1 && eps[0].season > 1 ? `Season ${eps[0].season}, ` : "";
+  if (eps.length === 1) return `${label} · ${prefix}Episode ${eps[0].number}`;
+  if (seasons.size > 1) return `${label} · ${eps.length} episodes`;
+  const nums = eps.map((e) => e.number);
+  const run = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+  const list = run
+    ? `${nums[0]}–${nums[nums.length - 1]}`
+    : nums.length === 2
+      ? `${nums[0]} and ${nums[1]}`
+      : `${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`;
+  return `${label} · ${prefix}Episodes ${list}`;
+}
+
+export type CutSettings = {
+  mode: Mode;
+  episodeIds: string[];
+  songId: string | null;
+  reveal: Reveal;
+  platform: Platform;
+};
+
+/** Reads Set up a cut's form, or says what's wrong in plain words. */
+export function readSettings(body: unknown): { ok: CutSettings } | { error: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const mode = b.mode as Mode;
+  if (!MODES.includes(mode)) return { error: "Choose what you're making." };
+  const ids = Array.isArray(b.episodeIds) ? [...new Set(b.episodeIds.filter((x) => typeof x === "string"))] : [];
+  if (ids.length === 0) return { error: "Choose an episode." };
+  if (mode !== "trailer" && ids.length > 1) return { error: "Only a trailer can use more than one episode." };
+  if (ids.length > MAX_EPISODES) return { error: `A trailer can use up to ${MAX_EPISODES} episodes.` };
+  const songId = b.songId === null || b.songId === undefined || b.songId === "" ? null : b.songId;
+  if (songId !== null && typeof songId !== "string") return { error: "Choose a song, or none." };
+  const reveal = (b.reveal ?? defaultReveal(mode)) as Reveal;
+  if (!REVEALS.includes(reveal)) return { error: "Choose how much it may reveal." };
+  const platform = (b.platform ?? "tiktok") as Platform;
+  if (!PLATFORMS.includes(platform)) return { error: "Choose where it's going." };
+  return { ok: { mode, episodeIds: ids as string[], songId: songId as string | null, reveal, platform } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The cut file
+
+export const CUT_FILE_VERSION = 1;
+export const SOUNDS = ["song", "clip", "both"] as const;
+export type Sound = (typeof SOUNDS)[number];
+export const MAX_ITEMS = 200;
+export const MAX_CARD_SECONDS = 10;
+export const MIN_ITEM_SECONDS = 0.2;
+
+export type ShotItem = {
+  type: "shot";
+  /** The episode video it comes from. */
+  file: string;
+  /** Its shot in the shot notes (sh3), when it is one; a trimmed or free range has none. */
+  shot: string | null;
+  in: number;
+  out: number;
+  sound: Sound;
+};
+export type CardItem = { type: "card"; length: number };
+export type CutItem = ShotItem | CardItem;
+export type CutFile = { v: typeof CUT_FILE_VERSION; songStart: number; items: CutItem[] };
+
+/** A new cut, before its first cut is made. */
+export function emptyCut(): CutFile {
+  return { v: CUT_FILE_VERSION, songStart: 0, items: [] };
+}
+
+export function itemSeconds(item: CutItem): number {
+  return item.type === "card" ? item.length : item.out - item.in;
+}
+
+export function cutSeconds(cut: CutFile): number {
+  return Math.round(cut.items.reduce((sum, i) => sum + itemSeconds(i), 0) * 1000) / 1000;
+}
+
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+/**
+ * Checks a cut file before it's saved: its shape, every shot from a video allowed in this cut, and
+ * every range inside that video. Returns the problems in plain words (none means it's fine).
+ */
+export function checkCut(cut: unknown, videos: Record<string, { duration: number }>): string[] {
+  const c = cut as Partial<CutFile> | null;
+  if (!c || typeof c !== "object" || c.v !== CUT_FILE_VERSION)
+    return ["This cut was saved in a form the app can't read."];
+  if (!num(c.songStart) || c.songStart < 0) return ["The song's start time isn't valid."];
+  if (!Array.isArray(c.items)) return ["The cut has no list of shots."];
+  if (c.items.length > MAX_ITEMS) return [`A cut can hold up to ${MAX_ITEMS} shots and cards.`];
+  const problems: string[] = [];
+  c.items.forEach((item, i) => {
+    const at = `Item ${i + 1}`;
+    if (!item || typeof item !== "object") return problems.push(`${at} isn't a shot or a card.`);
+    if (item.type === "card") {
+      if (!num(item.length) || item.length < MIN_ITEM_SECONDS || item.length > MAX_CARD_SECONDS)
+        problems.push(`${at}: a card lasts between ${MIN_ITEM_SECONDS} and ${MAX_CARD_SECONDS} seconds.`);
+      return;
+    }
+    if (item.type !== "shot") return problems.push(`${at} isn't a shot or a card.`);
+    const video = videos[item.file];
+    if (!video) return problems.push(`${at} comes from a video that isn't in this cut.`);
+    if (item.shot !== null && (typeof item.shot !== "string" || !/^sh\d{1,4}$/.test(item.shot)))
+      problems.push(`${at} names a shot that doesn't exist.`);
+    if (!num(item.in) || !num(item.out) || item.in < 0 || item.out > video.duration + 0.05)
+      problems.push(`${at} runs outside its video.`);
+    else if (item.out - item.in < MIN_ITEM_SECONDS) problems.push(`${at} is too short to see.`);
+    if (!SOUNDS.includes(item.sound)) problems.push(`${at} has no sound setting.`);
+  });
+  return problems;
+}

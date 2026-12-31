@@ -715,3 +715,11 @@
 .shotWhy { font-size: 13px; color: #ffb4a2; }
 .shotOut { background: rgba(255, 90, 60, 0.05); }
 @media (max-width: 640px) { .shotList > li { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Cuts on an episode page */
+.cutsHead { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cutsHead .h2 { margin: 0; }
+.cutsHead .primary { text-decoration: none; }
+.cutList { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cutList li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.cutList li:first-child { border-top: 0; }

@@ -7,12 +7,13 @@ import type { Outline } from "@/lib/script-outline";
 import { shotNotesCeilingUsd, shotNotesProblem, type Shot, type ShotNotesRow } from "@/lib/shot-notes";
 import { storyNotesCeilingUsd, type StoryNotesRow } from "@/lib/story-notes";
 import { createClient } from "@/lib/supabase/server";
+import type { CutSummary } from "@/lib/cuts";
 import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story, shotRows] =
+  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story, shotRows, cuts] =
     await Promise.all([
       supabase
         .from("series")
@@ -45,6 +46,11 @@ export async function loadLibrary() {
       supabase.from("story_notes").select("file_id, status, error, notes, updated_at"),
       // What Claude saw in each episode's shots, after the worker checked it (Read with AI).
       supabase.from("shot_notes").select("file_id, status, error, notes, updated_at"),
+      supabase
+        .from("cuts")
+        .select("id, series_id, title, mode, episode_ids, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(500),
     ]);
   // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
   const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
@@ -125,6 +131,7 @@ export async function loadLibrary() {
       storyNotes: (story.data ?? []) as unknown as StoryNotesRow[],
       shotNotes: (shotRows.data ?? []) as unknown as ShotNotesRow[],
       shotReady,
+      cuts: (cuts.data ?? []) as CutSummary[],
     },
   };
 }
