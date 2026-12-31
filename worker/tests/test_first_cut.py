@@ -205,6 +205,9 @@ class FakeDB:
         self.versions.append((made_by, cut))
         return len(self.versions) + 1
 
+    def latest_cut_version(self, cut_id):
+        return {"number": len(self.versions) + 1, "cut": self.versions[-1][1]} if self.versions else None
+
     def reserve_ai(self, owner_id, purpose, label, file_id, model, batch, estimate):
         self.ledger.append(("reserve", purpose, label, estimate))
         return "u1"
@@ -285,3 +288,36 @@ def test_a_shot_running_into_the_ending_is_cut_off_where_it_starts():
     # A sliver before the ending is too short to see, so it's held back whole.
     shots["shots"][3] = {"start": 11.3, "end": 12.667}
     assert not fc.build_pool(c)[3]["safe"]
+
+
+def test_the_pool_is_saved_with_each_cut_for_the_beat_sheet():
+    db = FakeDB(ctx())
+    fc.run_first_cut(db, "c1", None, ai=False)
+    pool = db.saved["pool"]
+    assert [p["shot"] for p in pool if p["safe"]] == ["sh1", "sh2", "sh3"]
+    held = next(p for p in pool if p["shot"] == "sh4")
+    assert held["why"] == "SECRET flashback" and held["file"] == "v1" and held["action"] == "action 4"
+
+
+def test_another_take_tells_claude_what_the_current_cut_used():
+    db = FakeDB(ctx())
+    fc.run_first_cut(db, "c1", None, ai=False)
+    seen = {}
+
+    def ask(client, req):
+        seen["content"] = req["messages"][0]["content"]
+        return {"shots": [{"id": "1.sh3", "sound": "song", "why": ""}]}, Usage(10, 10)
+
+    assert fc.run_first_cut(db, "c1", FakeClient, ai=True, ask=ask, take=True) == "done"
+    assert "This is another take" in seen["content"] and "1.sh2" in seen["content"]
+    assert db.versions[-1][0] == "take" and db.saved["job"] == "take"
+
+
+def test_a_plain_take_shakes_up_the_choice():
+    shots = {"duration": 60.0, "shots": [{"start": float(i), "end": float(i + 1)} for i in range(60)]}
+    c = ctx(notes=None)
+    c["parts"][0]["shots"] = shots
+    pool = fc.build_pool(c)
+    first = [p["cand"]["id"] for p in fc.plain_picks(pool, "montage")]
+    other = [p["cand"]["id"] for p in fc.plain_picks(pool, "montage", variant=3)]
+    assert first != other and len(set(other)) == len(other)

@@ -6,6 +6,8 @@ import { ConfirmDialog } from "../library/bulk-ui";
 import { formatUsd } from "@/lib/ai-usage";
 import type { CutRow, SetupChoices } from "@/lib/cut-data";
 import { cutSeconds, itemSeconds, MODE_INFO, PLATFORM_LABEL, REVEAL_LABEL, type CutFile } from "@/lib/cuts";
+import { BeatSheet } from "./beat-sheet";
+import { clock, post, SOUND_LABEL } from "./cut-ui";
 import { SetupForm } from "./setup-form";
 import s from "./cuts.module.css";
 
@@ -13,13 +15,6 @@ export type ShotInfo = { action: string; characters: string[] };
 type Version = { number: number; madeBy: string; cut: CutFile };
 const POLL_MS = 4000;
 const OWN = "own";
-
-const SOUND_LABEL = { song: "Song", clip: "Clip sound", both: "Song and clip" } as const;
-
-function clock(t: number): string {
-  const m = Math.floor(t / 60);
-  return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`;
-}
 
 /** A cut: its settings, then Pick an angle and the first cut, made by the worker in the background. */
 export function CutView({
@@ -33,9 +28,13 @@ export function CutView({
   picksCeiling,
   episodeOfFile,
   info,
+  firstCut,
+  beats,
 }: {
   cut: CutRow;
   version: Version | null;
+  firstCut: Version | null;
+  beats: number[];
   choices: SetupChoices;
   state: "idle" | "working" | "done" | "failed";
   aiProblem: string | null;
@@ -115,7 +114,24 @@ export function CutView({
         </button>
       </div>
 
-      {made && !(again && state !== "working") ? (
+      {made && cut.pool?.length && !(again && state !== "working") ? (
+        <BeatSheet
+          key={made.number}
+          cutId={cut.id}
+          mode={cut.mode}
+          angle={cut.angle}
+          version={made}
+          firstCut={firstCut}
+          pool={cut.pool}
+          beats={beats}
+          hasSong={Boolean(cut.song_file_id) && beats.length >= 8}
+          working={state === "working"}
+          takeProblem={cut.angle ? aiProblem : plainProblem}
+          picksCeiling={picksCeiling}
+          episodeOfFile={episodeOfFile}
+          onAgain={() => setAgain(true)}
+        />
+      ) : made && !(again && state !== "working") ? (
         <FirstCut
           cut={cut}
           version={made}
@@ -158,18 +174,6 @@ export function CutView({
       )}
     </div>
   );
-}
-
-async function post(url: string, body: unknown): Promise<void> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    throw new Error(json.error ?? "Something went wrong. Try again.");
-  }
 }
 
 /** Pick an angle: suggested ones, your own words, or a cut without AI help. */
@@ -369,7 +373,7 @@ function AnglePicker({
   );
 }
 
-/** The first cut, in words, until the beat sheet arrives. */
+/** A cut made before the beat sheet arrived (no saved pool), listed in words. */
 function FirstCut({
   cut,
   version,
@@ -443,11 +447,11 @@ function FirstCut({
         })}
       </ol>
       <p className={s.paperHint}>
-        Saved as version {version.number}. The beat sheet, where you swap, reorder and preview shots, is the next step
-        being built.
+        Saved as version {version.number}, before the beat sheet arrived. Make it again to swap, move and set the sound
+        of each shot there.
       </p>
       <button className={s.paperLink} onClick={onAgain} disabled={working}>
-        Try another angle
+        Make it again
       </button>
     </section>
   );

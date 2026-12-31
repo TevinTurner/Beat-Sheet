@@ -297,6 +297,14 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def latest_cut_version(self, cut_id: str) -> dict | None:
+        """The newest version of a cut: {number, cut}."""
+        got = self._rows(
+            "cut_versions",
+            {"cut_id": f"eq.{cut_id}", "select": "number,cut", "order": "number.desc", "limit": "1"},
+        )
+        return got[0] if got else None
+
     def add_cut_version(self, cut_id: str, owner_id: str, made_by: str, cut: dict) -> int:
         """Saves a new version of a cut, numbered after the newest, and marks the cut changed."""
         got = self._rows(

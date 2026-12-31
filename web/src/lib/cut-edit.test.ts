@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import {
+  beatGrid,
+  move,
+  remove,
+  setSound,
+  snap,
+  swap,
+  swapChoices,
+  unsafeItems,
+  videoLengths,
+  type PoolShot,
+} from "./cut-edit";
+import { cutSeconds, type CutFile } from "./cuts";
+
+const shot = (n: number, start: number, end: number, extra: Partial<PoolShot> = {}): PoolShot => ({
+  id: `1.sh${n}`,
+  file: "v1",
+  shot: `sh${n}`,
+  episode: 1,
+  start,
+  end,
+  safe: true,
+  why: null,
+  scene: null,
+  action: `action ${n}`,
+  characters: [],
+  charge: n,
+  line: null,
+  speaker: null,
+  ...extra,
+});
+const pool = [
+  shot(1, 0, 6.375),
+  shot(2, 6.375, 7.917),
+  shot(3, 7.917, 9.875),
+  shot(4, 9.875, 11.375),
+  shot(5, 12.667, 15.166, { safe: false, why: "Held back as the ending (no shot notes yet)." }),
+];
+// Petrified: beats about 0.7 s apart from its first downbeat at 0.3 s.
+const beats = [0.3, 1, 1.7, 2.4, 3.12, 3.8, 4.5, 5.2, 5.9, 6.58, 7.3, 7.98, 8.68, 9.38, 10.08];
+const grid = beatGrid(beats, 0.3);
+const cut: CutFile = {
+  v: 1,
+  songStart: 0.3,
+  items: [
+    { type: "shot", file: "v1", shot: "sh1", in: 2.138, out: 4.238, sound: "song" },
+    { type: "shot", file: "v1", shot: "sh2", in: 6.446, out: 7.846, sound: "song" },
+    { type: "shot", file: "v1", shot: "sh3", in: 8.196, out: 9.596, sound: "song" },
+    { type: "shot", file: "v1", shot: "sh4", in: 9.935, out: 11.315, sound: "song" },
+  ],
+};
+const onBeats = (c: CutFile) => {
+  let t = 0;
+  return c.items.every((it) => {
+    t = Math.round((t + (it.type === "card" ? it.length : it.out - it.in)) * 1000) / 1000;
+    return grid.some((g) => Math.abs(g - t) < 0.002);
+  });
+};
+
+describe("the beat sheet's edits", () => {
+  it("measures the beats from where the cut starts in the song", () => {
+    expect(grid.slice(0, 4)).toEqual([0, 0.7, 1.4, 2.1]);
+  });
+
+  it("keeps the first cut as it is", () => {
+    expect(onBeats(cut)).toBe(true);
+    expect(snap(cut, pool, grid)).toEqual(cut);
+  });
+
+  it("keeps every cut on a beat after reordering, removing and swapping", () => {
+    const moved = snap(move(cut, 3, 0), pool, grid);
+    expect(moved.items.map((i) => (i.type === "shot" ? i.shot : ""))).toEqual(["sh4", "sh1", "sh2", "sh3"]);
+    expect(onBeats(moved)).toBe(true);
+    expect(onBeats(snap(remove(cut, 1), pool, grid))).toBe(true);
+    const swapped = snap(swap(cut, 1, pool[0]), pool, grid);
+    expect(onBeats(swapped)).toBe(true);
+  });
+
+  it("never runs a shot outside its own shot", () => {
+    // sh2 is only 1.54 s long: swapping it into the 2.1 s opening shortens it to two beats.
+    const swapped = snap(swap(cut, 0, pool[1]), pool, grid);
+    const first = swapped.items[0];
+    expect(first.type === "shot" && first.in >= 6.375 && first.out <= 7.917).toBe(true);
+    expect(first.type === "shot" && Math.abs(first.out - first.in - 1.4) < 0.002).toBe(true);
+    expect(unsafeItems(swapped, pool)).toEqual([]);
+  });
+
+  it("sets a shot's sound", () => {
+    const c = setSound(cut, 2, "both");
+    expect(c.items[2].type === "shot" && c.items[2].sound).toBe("both");
+  });
+
+  it("offers only safe shots not already in the cut, strongest first", () => {
+    expect(swapChoices(remove(cut, 3), 0, pool).map((p) => p.shot)).toEqual(["sh4"]);
+    expect(swapChoices(cut, 0, pool)).toEqual([]);
+  });
+
+  it("refuses held-back shots and ranges outside a shot", () => {
+    const bad: CutFile = {
+      ...cut,
+      items: [
+        { type: "shot", file: "v1", shot: "sh5", in: 13, out: 14, sound: "song" },
+        { type: "shot", file: "v1", shot: "sh4", in: 10, out: 12.5, sound: "song" },
+        { type: "shot", file: "v2", shot: "sh1", in: 0, out: 1, sound: "song" },
+      ],
+    };
+    expect(unsafeItems(bad, pool)).toEqual([
+      "Item 1 is held back: Held back as the ending (no shot notes yet).",
+      "Item 2 runs outside its shot.",
+      "Item 3 isn't one of this cut's shots.",
+    ]);
+  });
+
+  it("works without a song", () => {
+    const c = snap(swap(cut, 0, pool[1]), pool, []);
+    expect(cutSeconds(c)).toBeLessThan(cutSeconds(cut));
+    expect(videoLengths(pool)).toEqual({ v1: { duration: 15.166 } });
+  });
+});

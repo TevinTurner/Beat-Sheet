@@ -267,6 +267,7 @@
 }
 /* The beat sheet's paper: what comes next on this cut. */
 .next {
+  color-scheme: light;
   padding: 18px 20px;
   border-radius: 4px;
   background: var(--paper);
@@ -423,4 +424,180 @@
 .ghostInk:disabled {
   opacity: 0.5;
   cursor: progress;
+}
+
+/* The beat sheet */
+.track {
+  margin: 8px 0 6px;
+  overflow-x: auto;
+  border: 1px solid #d6ccb5;
+  border-radius: 6px;
+  background: #f4eedf;
+}
+.trackInner {
+  position: relative;
+  padding: 18px 10px 4px;
+}
+.ruler {
+  position: absolute;
+  inset: 4px 10px auto;
+  height: 12px;
+}
+.beat,
+.downbeat {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: #b5a98e;
+}
+.beat {
+  height: 6px;
+}
+.downbeat {
+  height: 12px;
+  width: 2px;
+  background: var(--ink);
+}
+.strip {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.strip li {
+  min-width: 0;
+  padding-right: 2px;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 92px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid #cfc5ae;
+  border-radius: 4px;
+  background: #fbf8f0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.block[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  background: #fff;
+}
+.block:focus-visible {
+  outline: 2px solid var(--safelight);
+  outline-offset: 1px;
+}
+.block:disabled {
+  cursor: progress;
+}
+.blockNum {
+  font-family: var(--font-type), monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+.blockWhat {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--font-hand), cursive;
+  font-size: 15px;
+  line-height: 1.15;
+  color: #2c4fa3;
+}
+.blockLen {
+  font-family: var(--font-type), monospace;
+  font-size: 11px;
+  color: #5d564a;
+}
+.timeline {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-family: var(--font-type), monospace;
+  font-size: 11px;
+  color: #5d564a;
+}
+.sheetPage {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #d6ccb5;
+  border-radius: 6px;
+  background: #fbf8f0;
+}
+.sheetHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.sheetHead .paperHint {
+  margin: 0;
+}
+.line {
+  margin: 4px 0 10px;
+  padding-left: 12px;
+  border-left: 2px solid #cfc5ae;
+  font-family: var(--font-type), monospace;
+  font-size: 14px;
+}
+.speaker {
+  display: block;
+  font-weight: 700;
+}
+.soundSet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 10px;
+  padding: 0;
+  border: 0;
+}
+.soundSet legend {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.soundSet input {
+  accent-color: var(--ink);
+}
+.sheetButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swap {
+  margin-top: 10px;
+}
+.swapList {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.swapList button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #cfc5ae;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.swapList button:hover {
+  border-color: var(--ink);
+}
+.swapList .paperHint {
+  display: block;
+  margin: 0;
 }

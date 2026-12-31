@@ -196,7 +196,7 @@ export function creativeCeilingUsd(maxTokens: number, shots: number): number {
 
 export type Angle = { title: string; line: string };
 export type CutJob = {
-  job: "angles" | "first_cut" | null;
+  job: "angles" | "first_cut" | "take" | null;
   job_status: "working" | "done" | "failed" | null;
   job_error: string | null;
   job_updated_at: string | null;

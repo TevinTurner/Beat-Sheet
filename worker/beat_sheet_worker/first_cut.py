@@ -18,6 +18,7 @@ Kept free of Modal imports so it can be tested with a fake database and a fake C
 """
 
 import json
+import random
 from collections.abc import Callable
 from statistics import median
 from typing import Any
@@ -323,8 +324,15 @@ def angles_request(ctx: dict, pool: list[dict], song: dict | None) -> dict:
     }
 
 
-def picks_request(ctx: dict, pool: list[dict], song: dict | None) -> dict:
+def picks_request(ctx: dict, pool: list[dict], song: dict | None, previous: list[str] | None = None) -> dict:
     angle = ctx["cut"].get("angle") or ""
+    again = (
+        "\n\nThis is another take. The current cut uses these shots in this order: "
+        + ", ".join(previous)
+        + ". Make a clearly different take: another opening, structure or ending, still following the angle."
+        if previous
+        else ""
+    )
     return {
         "model": MODEL,
         "max_tokens": PICKS_MAX_TOKENS,
@@ -332,7 +340,7 @@ def picks_request(ctx: dict, pool: list[dict], song: dict | None) -> dict:
         "messages": [
             {
                 "role": "user",
-                "content": f"{_brief(ctx, song)}\n\nThe angle: {angle}\n\n<material>\n"
+                "content": f"{_brief(ctx, song)}\n\nThe angle: {angle}{again}\n\n<material>\n"
                 f"{render_material(ctx, pool)}\n</material>\n\n"
                 "Choose the shots in the JSON shape you were given.",
             }
@@ -367,20 +375,24 @@ def clean_picks(raw: dict, pool: list[dict]) -> list[dict]:
 # 3. Picking without AI, and fitting to the beats
 
 
-def plain_picks(pool: list[dict], mode: str) -> list[dict]:
+def plain_picks(pool: list[dict], mode: str, variant: int = 0) -> list[dict]:
     """The most charged safe shots (evenly spread when there are no notes), in story order, ending
-    on the strongest one."""
+    on the strongest one. Another take (`variant` above 0) shakes up which shots are chosen."""
     safe = [c for c in pool if c["safe"] and c["end"] - c["start"] >= MIN_ITEM]
     if not safe:
         return []
     m = MODES[mode]
     want = max(1, round(m["target"] / m["shot"]) + 2)
     charge = lambda c: (c["note"] or {}).get("charge") or 0  # noqa: E731
+    rng = random.Random(variant)  # noqa: S311 (a repeatable shuffle for another take, not security)
+    noise = {c["id"]: rng.random() * 2.5 if variant else 0 for c in safe}
     if any(charge(c) for c in safe):
-        chosen = sorted(safe, key=lambda c: (-charge(c), c["episode"], c["start"]))[:want]
+        chosen = sorted(safe, key=lambda c: (-(charge(c) + noise[c["id"]]), c["episode"], c["start"]))[:want]
     else:
         step = max(1, len(safe) / want)
-        chosen = [safe[int(i * step)] for i in range(min(want, len(safe)))]
+        offset = (variant % max(1, int(step))) if variant else 0
+        chosen = [safe[min(len(safe) - 1, int(i * step) + offset)] for i in range(min(want, len(safe)))]
+        chosen = list({c["id"]: c for c in chosen}.values())
     chosen.sort(key=lambda c: (c["episode"], c["start"]))
     strongest = max(chosen, key=charge)
     if charge(strongest):
@@ -442,6 +454,32 @@ def fit(picks: list[dict], mode: str, song: dict | None) -> dict:
         if beat:
             k += n
     return {"v": CUT_FILE_VERSION, "songStart": song_start if has_song else 0, "items": items}
+
+
+def pool_summary(pool: list[dict]) -> list[dict]:
+    """The pool as the beat sheet keeps it: each shot, safe or why not, and what it shows."""
+    out = []
+    for c in pool:
+        n = c["note"] or {}
+        out.append(
+            {
+                "id": c["id"],
+                "file": c["file"],
+                "shot": c["sid"],
+                "episode": c["episode"],
+                "start": c["start"],
+                "end": c["end"],
+                "safe": c["safe"],
+                "why": c["why_out"],
+                "scene": n.get("scene"),
+                "action": n.get("action") or "",
+                "characters": n.get("characters") or [],
+                "charge": n.get("charge"),
+                "line": n.get("line_text"),
+                "speaker": n.get("speaker"),
+            }
+        )
+    return out
 
 
 def cut_length(cut: dict) -> float:
@@ -560,29 +598,45 @@ def run_angles(db, cut_id: str, client, ask: Callable = ask_claude) -> str:
     return "done"
 
 
-def run_first_cut(db, cut_id: str, client, ai: bool, ask: Callable = ask_claude) -> str:
-    """Makes the first cut, with Claude's picks (`ai`) or without, and saves it as a new version."""
+def run_first_cut(db, cut_id: str, client, ai: bool, ask: Callable = ask_claude, take: bool = False) -> str:
+    """Makes the first cut, with Claude's picks (`ai`) or without, and saves it as a new version,
+    with the pool the beat sheet uses. `take` makes another take, different from the current cut."""
+    job = "take" if take else "first_cut"
     ctx = db.cut_context(cut_id)
     if not ctx:
         return "skipped"
     save = lambda fields: db.save_cut_job(cut_id, fields)  # noqa: E731
     problem = why_not(ctx, ai=ai)
     if problem:
-        save({"job": "first_cut", "job_status": "failed", "job_error": problem})
+        save({"job": job, "job_status": "failed", "job_error": problem})
         return "failed"
-    save({"job": "first_cut", "job_status": "working", "job_error": None, "job_usage_id": None})
+    save({"job": job, "job_status": "working", "job_error": None, "job_usage_id": None})
     cut, song = ctx["cut"], ctx.get("song")
+    current = db.latest_cut_version(cut_id) if take else None
+    previous = [
+        f"{it['file']}:{it['shot']}"
+        for it in ((current or {}).get("cut") or {}).get("items", [])
+        if it.get("shot")
+    ]
     pool = build_pool(ctx)
     if not any(c["safe"] for c in pool):
         save(
             {"job_status": "failed", "job_error": "Every shot is held back, so there's nothing safe to cut."}
         )
         return "failed"
-    picks = plain_picks(pool, cut["mode"])
+    by_ref = {f"{c['file']}:{c['sid']}": c["id"] for c in pool}
+    previous_ids = [by_ref[p] for p in previous if p in by_ref]
+    picks = plain_picks(pool, cut["mode"], variant=(current or {}).get("number", 0) if take else 0)
     if ai:
         try:
             raw = _guarded(
-                db, ctx, client, ask, picks_request(ctx, pool, song), _label(ctx, "first cut"), save
+                db,
+                ctx,
+                client,
+                ask,
+                picks_request(ctx, pool, song, previous_ids or None),
+                _label(ctx, "another take" if take else "first cut"),
+                save,
             )
         except CapReached:
             save({"job_status": "failed", "job_error": CAP_MESSAGE})
@@ -601,6 +655,7 @@ def run_first_cut(db, cut_id: str, client, ai: bool, ask: Callable = ask_claude)
     if not made["items"]:
         save({"job_status": "failed", "job_error": "The safe shots are too short to cut to this song."})
         return "failed"
-    db.add_cut_version(cut_id, cut["owner_id"], "first_cut", made)
+    save({"pool": pool_summary(pool)})
+    db.add_cut_version(cut_id, cut["owner_id"], "take" if take else "first_cut", made)
     save({"job_status": "done"})
     return "done"
