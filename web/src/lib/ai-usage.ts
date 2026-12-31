@@ -9,6 +9,13 @@ export const DEFAULT_CAP_USD = 10;
 export const CAP_MIN_USD = 1;
 export const CAP_MAX_USD = 50; // the database never reads a cap above this, whatever is stored
 
+/**
+ * Claude Opus 5.6's list prices, US dollars per million tokens, for showing the most a reading can
+ * cost before it starts. The worker's own copy (worker/beat_sheet_worker/usage.py) is what's
+ * charged against the cap, and its setup check compares that copy with Anthropic's pricing page.
+ */
+export const READING_PRICES = { input: 4, output: 20 } as const;
+
 export type AiUsageRow = {
   id: string;
   created_at: string;

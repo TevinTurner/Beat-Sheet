@@ -19,6 +19,10 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
 }
 BATCH_DISCOUNT = 0.5  # the Batch API is half price on every part of the bill
 
+# How each model is named on Anthropic's pricing page, for the price check in setup_check.py.
+PRICE_PAGE_NAMES = {"claude-opus-5-6": "Claude Opus 5.6"}
+PRICE_PAGE_URL = "https://platform.claude.com/docs/en/about-claude/pricing.md"
+
 PURPOSES = ("story_notes", "shot_notes", "creative_help")
 
 
@@ -81,6 +85,7 @@ def guarded_call(
     call: Callable[[], tuple[Any, Usage]],
     file_id: str | None = None,
     batch: bool = False,
+    on_reserved: Callable[[str], None] | None = None,
 ) -> Any:
     """Reserves, calls, settles. Raises CapReached before spending anything if it won't fit.
 
@@ -90,6 +95,8 @@ def guarded_call(
     if purpose not in PURPOSES:
         raise ValueError(f"Unknown purpose {purpose}")
     usage_id = db.reserve_ai(owner_id, purpose, label[:200], file_id, model, batch, round(estimate, 4))
+    if on_reserved:
+        on_reserved(usage_id)
     try:
         result, usage = call()
     except Exception as err:

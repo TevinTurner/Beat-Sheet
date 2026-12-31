@@ -670,3 +670,20 @@
 .file.seriesRow { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .file.seriesRow .deletedActions { grid-column: auto; }
 .seriesMark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; background: #2f2a21; color: var(--muted); font-size: 18px; }
+
+/* Story notes (Read with AI). The AI's own words are in blue pencil; the script's are not. */
+.storyNotes { display: grid; gap: 10px; padding-top: 6px; }
+.storyBody { display: grid; gap: 8px; }
+.storyEp { border-top: 1px solid var(--line); padding: 8px 0; }
+.storyEp > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.storyEp > summary:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; border-radius: 2px; }
+.storyHead { margin: 10px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.storyList { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.45; }
+.aiNote { color: var(--marker-on-dark); font-family: var(--font-hand), cursive; font-size: 1.2em; line-height: 1.2; }
+.aiButton {
+  padding: 7px 14px; border: 1px solid var(--marker-on-dark); border-radius: 7px; background: transparent;
+  color: var(--marker-on-dark); font: inherit; font-weight: 600; cursor: pointer;
+}
+.aiButton:hover { background: rgba(123, 150, 255, 0.1); }
+.aiButton:disabled { opacity: 0.5; cursor: default; }
+.aiButton:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; }

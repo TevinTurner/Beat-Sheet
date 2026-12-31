@@ -47,3 +47,8 @@ export async function requestReading(fileId: string, kind: string): Promise<void
   if (kind === "episode") await callWorker("/shots", { fileId });
   else if (kind === "song") await callWorker("/beats", { fileId });
 }
+
+/** Asks the worker to read a season script with Claude. Returns false if the worker couldn't be reached. */
+export function requestStoryNotes(fileId: string): Promise<boolean> {
+  return callWorker("/story-notes", { fileId });
+}

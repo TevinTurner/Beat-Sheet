@@ -2,7 +2,9 @@
 
 Run on your own computer: `modal run -m beat_sheet_worker.app::check_setup`.
 It prints names and plain answers only, never a secret's value. The Claude check asks for the
-details of the model the script reading will use, which is free.
+details of the model the script reading will use, which is free. The price check reads Anthropic's
+public pricing page and compares it with the prices written in usage.py, so Settings → Usage keeps
+matching the Console.
 
 Kept free of Modal imports so it can be tested on its own.
 """
@@ -61,7 +63,10 @@ def check_supabase(url: str, secret_key: str, get: Callable | None = None) -> st
 
 
 def check_setup(
-    env: dict[str, str], claude: Callable = check_claude, supabase: Callable = check_supabase
+    env: dict[str, str],
+    claude: Callable = check_claude,
+    supabase: Callable = check_supabase,
+    prices: Callable | None = None,
 ) -> dict:
     """Every check, as {name: answer}. A missing secret skips the checks that need it."""
     missing = set(missing_secrets(env))
@@ -75,6 +80,8 @@ def check_setup(
         results["Claude"] = claude(env["ANTHROPIC_API_KEY"].strip())
     if not missing & {"SUPABASE_URL", "SUPABASE_SECRET_KEY"}:
         results["Supabase"] = supabase(env["SUPABASE_URL"].strip(), env["SUPABASE_SECRET_KEY"].strip())
+    # Anthropic's prices, so Usage keeps matching the Console. Needs no secret.
+    results["Prices"] = (prices or check_prices)()
     return results
 
 
@@ -85,3 +92,79 @@ def report(results: dict) -> str:
     failed = [n for n, a in results.items() if a.startswith("FAIL")]
     lines.append("All set." if not failed else f"Needs attention: {', '.join(failed)}.")
     return "\n".join(lines)
+
+
+def _price_tables(page: str) -> list[tuple[list[str], dict[str, list[str]]]]:
+    """Every markdown table on the page, as (header cells, {first cell: row cells})."""
+    tables, header, rows = [], None, {}
+    for line in page.splitlines() + [""]:
+        line = line.strip()
+        if line.startswith("|") and line.endswith("|"):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if header is None:
+                header = cells
+            elif not all(set(c) <= set(":- ") for c in cells):
+                rows[cells[0]] = cells
+        elif header is not None:
+            tables.append((header, rows))
+            header, rows = None, {}
+    return tables
+
+
+def _dollars(cell: str) -> float | None:
+    import re
+
+    m = re.search(r"\$([0-9]+(?:\.[0-9]+)?)", cell)
+    return float(m.group(1)) if m else None
+
+
+def compare_prices(page: str) -> str:
+    """Checks the prices written in usage.py against the text of Anthropic's pricing page."""
+    from beat_sheet_worker.usage import BATCH_DISCOUNT, PRICE_PAGE_NAMES, PRICES
+
+    tables = _price_tables(page)
+    main = next((rows for head, rows in tables if "Base input tokens" in head), None)
+    batch = next((rows for head, rows in tables if "Batch input" in head), None)
+    if main is None:
+        return "FAIL: couldn't find the price table on Anthropic's pricing page. Check the prices by hand."
+    wrong = []
+    for model, name in PRICE_PAGE_NAMES.items():
+        p_in, p_out, p_read, p_write = PRICES[model]
+        row = main.get(name)
+        if row is None:
+            wrong.append(f"{name} isn't on the page")
+            continue
+        head = next(h for h, r in tables if r is main)
+        found = {col: _dollars(row[i]) for i, col in enumerate(head) if i < len(row)}
+        expect = {
+            "Base input tokens": p_in,
+            "5m cache writes": p_write,
+            "Cache hits and refreshes": p_read,
+            "Output tokens": p_out,
+        }
+        for col, want in expect.items():
+            if found.get(col) != want:
+                wrong.append(f"{name} {col.lower()}: page says ${found.get(col)}, Beat Sheet has ${want}")
+        if batch is not None and name in batch:
+            b = batch[name]
+            if (_dollars(b[1]), _dollars(b[2])) != (p_in * BATCH_DISCOUNT, p_out * BATCH_DISCOUNT):
+                wrong.append(f"{name} batch prices changed: page says {b[1]} in, {b[2]} out")
+    if wrong:
+        return "FAIL: prices changed. Update PRICES in usage.py: " + "; ".join(wrong) + "."
+    return "ok: Beat Sheet's prices match Anthropic's pricing page."
+
+
+def check_prices(get: Callable | None = None) -> str:
+    """Reads Anthropic's public pricing page (no key needed) and compares it with usage.py."""
+    import httpx
+
+    from beat_sheet_worker.usage import PRICE_PAGE_URL
+
+    get = get or httpx.get
+    try:
+        res = get(PRICE_PAGE_URL, timeout=30, follow_redirects=True)
+    except httpx.HTTPError:
+        return "FAIL: couldn't reach Anthropic's pricing page. Try again in a minute."
+    if res.status_code >= 400:
+        return f"FAIL: Anthropic's pricing page answered with an error ({res.status_code})."
+    return compare_prices(res.text)
