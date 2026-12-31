@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard } from "@/lib/api";
 import { readBulk, withCopies, type Destination } from "@/lib/bulk";
+import { isSeriesWide } from "@/lib/files";
 import { removeEmptyDeletedSeries, removeForGood } from "@/lib/remove-files";
 import { createClient } from "@/lib/supabase/server";
 
@@ -98,9 +99,9 @@ export async function POST(request: NextRequest) {
         back = (rows ?? []).flatMap((r) => (r.replaces_id && !ids.includes(r.replaces_id) ? [r.replaces_id] : []));
         ids.push(...back);
       }
-      // A series has one script, so a script always files to the whole series, wherever it's moved.
+      // The script and songs always file to the whole series, wherever they're moved.
       const { data: kinds } = await supabase.from("files").select("id, kind").in("id", ids);
-      const scripts = new Set((kinds ?? []).filter((f) => f.kind === "script").map((f) => f.id));
+      const scripts = new Set((kinds ?? []).filter((f) => isSeriesWide(f.kind)).map((f) => f.id));
       const rest = ids.filter((id) => !scripts.has(id));
       const moved: string[] = [];
       if (rest.length) {

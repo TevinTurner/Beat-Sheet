@@ -154,3 +154,11 @@ describe("renamedFile", () => {
     expect(renamedFile("a.mp4", "")).toBeNull();
   });
 });
+
+describe("what belongs to the whole series", () => {
+  it("is the script and songs, never an episode's video or stills", async () => {
+    const { isSeriesWide } = await import("./files");
+    expect(["script", "song"].every(isSeriesWide)).toBe(true);
+    expect(["episode", "still", "logo"].some(isSeriesWide)).toBe(false);
+  });
+});

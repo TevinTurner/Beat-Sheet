@@ -16,8 +16,6 @@ import { Tabs } from "../tabs";
 import lib from "../library/library.module.css";
 import s from "./home.module.css";
 
-const COUNTED = ["episode", "still", "song", "script"] as const;
-
 function when(iso: string): string {
   const d = new Date(iso);
   const today = new Date();
@@ -27,6 +25,8 @@ function when(iso: string): string {
   if (d.toDateString() === yesterday.toDateString()) return "yesterday";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** "2 of 3 episodes posted · last Dec 28, 2026" */
 function postedLine(days: (string | null)[]): string {
@@ -61,11 +61,20 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
     const seasons = data.seasons.filter((x) => x.series_id === series.id).map((x) => x.number);
     // Count the originals that finished uploading: watermarked copies and unfinished uploads aren't extra episodes.
     const originals = files.filter((f) => f.status === "ready" && !f.source_file_id);
-    const counts = Object.fromEntries(COUNTED.map((k) => [k, originals.filter((f) => f.kind === k).length]));
+    // The same two parts as the series page: its kit, then its episodes.
+    const script = originals.find((f) => f.kind === "script" && !f.season_id);
+    const notes = script ? data.storyNotes?.find((n) => n.file_id === script.id) : undefined;
+    const songs = originals.filter((f) => f.kind === "song").length;
+    const loose = originals.filter((f) => f.kind === "still" && f.season_id && !f.episode_id).length;
+    const kit = [
+      script ? (notes?.status === "done" ? "Script, story notes ✓" : "Script") : "No script yet",
+      songs > 0 && plural(songs, "song"),
+      loose > 0 && plural(loose, "season still"),
+    ].filter((x): x is string => Boolean(x));
     return {
       series,
       seasons,
-      counts,
+      kit,
       bytes: files.reduce((sum, f) => sum + f.size_bytes, 0),
       latest: files[0]?.created_at ?? null,
       frames: files
@@ -175,17 +184,16 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
-                      {c.episodes.length > 0 && (
-                        <span className={s.posted}>
-                          {postedLine(c.episodes.map((e) => e.episode.posted_on ?? null))}
+                      <span className={s.part}>
+                        <b>Kit</b> <span>{c.kit.join(" · ")}</span>
+                      </span>
+                      <span className={s.part}>
+                        <b>Episodes</b>{" "}
+                        <span className={c.episodes.length ? s.posted : undefined}>
+                          {c.episodes.length
+                            ? postedLine(c.episodes.map((e) => e.episode.posted_on ?? null))
+                            : "None yet"}
                         </span>
-                      )}
-                      <span className={s.chips}>
-                        {COUNTED.map((k) => (
-                          <span key={k} className={s.chip}>
-                            <b>{c.counts[k]}</b> {c.counts[k] === 1 ? k : `${k}s`}
-                          </span>
-                        ))}
                       </span>
                     </span>
                   </Link>

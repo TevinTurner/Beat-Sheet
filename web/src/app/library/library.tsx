@@ -14,6 +14,7 @@ import {
   guessEpisode,
   guessKind,
   guessSeason,
+  isSeriesWide,
   mimeFromName,
   type Kind,
 } from "@/lib/files";
@@ -1277,7 +1278,7 @@ export function Library({
           seasons={data.seasons}
           episodes={data.episodes}
           defaultSeriesId={view.type === "series" ? view.id : null}
-          hasScripts={data.files.some((f) => moving.includes(f.id) && f.kind === "script")}
+          hasScripts={data.files.some((f) => moving.includes(f.id) && isSeriesWide(f.kind))}
           onCancel={() => setMoving(null)}
           onMove={(to) => moveTo(moving, to)}
         />
@@ -1703,9 +1704,12 @@ function SeriesView({
   onOpenEpisode: (ep: Episode) => void;
   dropProps: DropProps;
 }) {
-  // The series kit: everything for the whole series (the script and what it contains, songs, a
-  // poster) in one card at the top.
+  // The series kit: what the series has to work with, in one card at the top. The script (with
+  // what it contains), the songs, and stills not tied to an episode, under their season.
   const seriesWide = files.filter((f) => !f.season_id);
+  const seasonStills = seasons
+    .map((season) => ({ season, files: files.filter((f) => f.season_id === season.id && !f.episode_id) }))
+    .filter((x) => x.files.length > 0);
   const scriptFiles = seriesWide.filter((f) => f.kind === "script");
   const restOfKit = seriesWide.filter((f) => f.kind !== "script");
   const scripts = scriptFiles.filter((f) => !f.source_file_id);
@@ -1716,7 +1720,7 @@ function SeriesView({
   const showScript = Boolean(script && scriptFiles.some((f) => f.id === script.id));
   return (
     <div className={s.series}>
-      {seriesWide.length > 0 && (
+      {(seriesWide.length > 0 || seasonStills.length > 0) && (
         <section className={s.season} aria-labelledby="kit-h">
           <h2 id="kit-h" className={s.h2}>
             Series kit
@@ -1740,14 +1744,23 @@ function SeriesView({
               </p>
             )}
             {restOfKit.length > 0 && <FileList files={restOfKit} flat {...actions} />}
+            {seasonStills.map(({ season, files: loose }) => (
+              <div key={season.id} className={s.kindGroup}>
+                <h4 className={s.kindHead}>
+                  Season {season.number} stills, not tied to an episode{" "}
+                  <span className={s.count}>{pieceCount(loose)}</span>
+                </h4>
+                <FileList files={loose} flat {...actions} />
+              </div>
+            ))}
           </div>
         </section>
       )}
       {seasons.map((season) => {
-        const inSeason = files.filter((f) => f.season_id === season.id);
+        // Files not tied to an episode are in the series kit, so a season here is its episodes.
+        const inSeason = files.filter((f) => f.season_id === season.id && f.episode_id);
         if (!inSeason.length) return null;
         const eps = episodes.filter((e) => e.season_id === season.id);
-        const seasonWide = inSeason.filter((f) => !f.episode_id);
         return (
           <section key={season.id} className={s.season}>
             <h2
@@ -1755,16 +1768,8 @@ function SeriesView({
               className={`${s.h2} ${s.dropZone}`}
               {...dropProps(`season-h:${season.id}`, { type: "season", seasonId: season.id })}
             >
-              Season {season.number}
+              Season {season.number} episodes
             </h2>
-            {seasonWide.length > 0 && (
-              <div className={s.epCard}>
-                <div className={s.epHead}>
-                  <h3 className={s.epName}>For the whole season</h3>
-                </div>
-                <FileList files={seasonWide} flat {...actions} />
-              </div>
-            )}
             {eps.map((ep) => {
               const inEp = inSeason.filter((f) => f.episode_id === ep.id);
               if (!inEp.length) return null;
@@ -2020,8 +2025,8 @@ function Filing({
 
   const usable = pending.filter((p) => !p.problem && !p.skip);
   const checking = pending.some((p) => !p.problem && p.hash === undefined);
-  const onlyScripts = usable.length > 0 && usable.every((p) => p.kind === "script");
-  const noEpisode = usable.some((p) => (p.kind === "still" || p.kind === "song") && !p.episode);
+  const onlyScripts = usable.length > 0 && usable.every((p) => isSeriesWide(p.kind));
+  const noEpisode = usable.some((p) => p.kind === "still" && !p.episode);
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
   const ready = usable.length > 0 && !checking && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
 
@@ -2132,7 +2137,7 @@ function Filing({
                       </option>
                     ))}
                   </select>
-                  {p.kind !== "script" ? (
+                  {!isSeriesWide(p.kind) ? (
                     <input
                       className={s.epInput}
                       type="number"
@@ -2156,8 +2161,8 @@ function Filing({
         {checking && <p className={s.muted}>Checking for files already in the library…</p>}
         {noEpisode && !missing && (
           <p className={s.muted}>
-            Stills and songs without an episode number go under <b>For the whole season</b>. Scripts always go to the
-            whole series.
+            Stills without an episode number go in the series kit, under their season. The script and songs always go to
+            the whole series.
           </p>
         )}
         {usable.some((p) => /logo|watermark/i.test(p.file.name)) && (

@@ -9,6 +9,7 @@ import {
   MAX_UPLOADS_PER_HOUR,
   allowedDescription,
   formatBytes,
+  isSeriesWide,
   mimeFromName,
   storagePath,
   UPLOAD_KINDS,
@@ -133,9 +134,9 @@ export async function POST(request: NextRequest) {
       id,
       kind: item.kind,
       series_id: seriesId,
-      // A series has one script: it belongs to the whole series, not a season or episode.
-      season_id: item.kind === "script" ? null : seasonId,
-      episode_id: item.kind !== "script" && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
+      // The script and songs belong to the whole series, not a season or episode.
+      season_id: isSeriesWide(item.kind) ? null : seasonId,
+      episode_id: !isSeriesWide(item.kind) && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
       content_hash: item.hash,
       original_name: item.name,
       storage_path: path,
