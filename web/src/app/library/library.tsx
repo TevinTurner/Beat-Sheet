@@ -30,6 +30,7 @@ import { STUCK_AFTER_MS } from "@/lib/attention";
 import type { Destination } from "@/lib/bulk";
 import { episodeProgress, formatDay, passed, postedWhere, STAGE_LABEL, type Stage } from "@/lib/stages";
 import { StageTrack } from "./stage-track";
+import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
 
 export type Series = {
@@ -50,6 +51,7 @@ export type Episode = {
   posted_on?: string | null;
   posted_tiktok?: boolean;
   posted_instagram?: boolean;
+  script_confirmed_hash?: string | null;
 };
 /** A hand-picked set of files across series and episodes; a file can be in several. */
 export type Collection = { id: string; name: string; file_ids: string[] };
@@ -86,6 +88,8 @@ export type LibraryData = {
   earlier?: Record<string, FileRow[]>;
   storage?: { used: number; limit: number };
   watermarks?: { id: string; name: string; is_default: boolean }[];
+  /** What each script contains, read in plain code when it was uploaded. */
+  readings?: ScriptReadingRow[];
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -1091,6 +1095,9 @@ export function Library({
             dropProps={dropProps}
             seasons={data.seasons.filter((x) => x.series_id === view.id)}
             episodes={data.episodes}
+            seriesId={view.id}
+            readings={data.readings ?? []}
+            onChanged={() => router.refresh()}
             {...rowActions}
             onEditEpisode={(ep) => setEditing({ type: "episode", id: ep.id })}
           />
@@ -1561,8 +1568,14 @@ function SeriesView({
   onEditEpisode,
   onOpenEpisode,
   dropProps,
+  seriesId,
+  readings,
+  onChanged,
   ...actions
 }: RowActions & {
+  seriesId: string;
+  readings: ScriptReadingRow[];
+  onChanged: () => void;
   files: FileRow[];
   /** Every current file, so an episode's stage is right even while the list is filtered. */
   allFiles: FileRow[];
@@ -1575,6 +1588,10 @@ function SeriesView({
   // Everything for the whole series (the script, a poster) sits together at the top.
   const seriesWide = files.filter((f) => !f.season_id);
   const scripts = seriesWide.filter((f) => f.kind === "script" && !f.source_file_id);
+  // The series' script (the newest, if there are several), even while the list is filtered.
+  const script = allFiles.find(
+    (f) => f.kind === "script" && f.series_id === seriesId && !f.season_id && !f.source_file_id && f.status === "ready",
+  );
   return (
     <div className={s.series}>
       {seriesWide.length > 0 && (
@@ -1590,6 +1607,15 @@ function SeriesView({
             )}
           </div>
         </section>
+      )}
+      {script && (
+        <ScriptPanel
+          file={script}
+          reading={readings.find((r) => r.file_id === script.id) ?? null}
+          seasons={seasons}
+          episodes={episodes}
+          onChanged={onChanged}
+        />
       )}
       {seasons.map((season) => {
         const inSeason = files.filter((f) => f.season_id === season.id);

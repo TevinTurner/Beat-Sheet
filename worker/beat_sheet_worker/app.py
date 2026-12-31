@@ -14,6 +14,7 @@ image = (
     .apt_install("ffmpeg", "curl")
     .pip_install(
         "fastapi[standard]==0.170.4",
+        "anthropic==2.25.0",
         "httpx==0.29.0",
         "pillow==13.0.0",
         "numpy==2.6.0",
@@ -169,6 +170,23 @@ def tidy_deleted() -> int:
 @app.local_entrypoint()
 def main() -> None:
     print(ping.remote())
+
+
+@app.function(secrets=secrets, timeout=120)
+def setup() -> str:
+    """Checks every secret is set and works (names and plain answers only). Spends nothing."""
+    import os
+
+    from beat_sheet_worker.setup_check import check_setup as run_checks
+    from beat_sheet_worker.setup_check import report
+
+    return report(run_checks(dict(os.environ)))
+
+
+@app.local_entrypoint()
+def check_setup() -> None:
+    """`modal run -m beat_sheet_worker.app::check_setup`: is everything in Modal's beat-sheet secret right?"""
+    print(setup.remote())
 
 
 @app.local_entrypoint()

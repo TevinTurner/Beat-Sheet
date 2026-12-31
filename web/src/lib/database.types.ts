@@ -19,9 +19,9 @@ export type Database = {
         Relationships: [];
       };
       episodes: {
-        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; ready_at: string | null; posted_on: string | null; posted_tiktok: boolean; posted_instagram: boolean; created_at: string };
-        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
-        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
+        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; ready_at: string | null; posted_on: string | null; posted_tiktok: boolean; posted_instagram: boolean; script_confirmed_hash: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; script_confirmed_hash?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; script_confirmed_hash?: string | null; created_at?: string };
         Relationships: [];
       };
       collections: {
@@ -52,6 +52,12 @@ export type Database = {
         Row: { id: string; owner_id: string; file_id: string; watermark_id: string | null; size_pct: number; opacity_pct: number; placement: string; status: string; error: string | null; result_file_id: string | null; layout: Json | null; created_at: string; updated_at: string };
         Insert: { id?: string; owner_id?: string; file_id: string; watermark_id?: string | null; size_pct: number; opacity_pct: number; placement: string; status?: string; error?: string | null; result_file_id?: string | null; layout?: Json | null; created_at?: string; updated_at?: string };
         Update: { id?: string; owner_id?: string; file_id?: string; watermark_id?: string | null; size_pct?: number; opacity_pct?: number; placement?: string; status?: string; error?: string | null; result_file_id?: string | null; layout?: Json | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      script_readings: {
+        Row: { id: string; owner_id: string; file_id: string; series_id: string; parser: number; season_number: number | null; outline: Json; reading: Json; warnings: string[]; read_at: string };
+        Insert: { id?: string; owner_id?: string; file_id: string; series_id: string; parser: number; season_number?: number | null; outline: Json; reading: Json; warnings?: string[]; read_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; parser?: number; season_number?: number | null; outline?: Json; reading?: Json; warnings?: string[]; read_at?: string };
         Relationships: [];
       };
       settings: {

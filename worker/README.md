@@ -30,6 +30,10 @@ Scripts and songs get no thumbnail. If the worker is down, uploads still work; r
 3. In Vercel → Environment Variables, set `WORKER_URL` to that address and `WORKER_SHARED_SECRET` to the same value as in Modal, then redeploy.
 4. Make thumbnails for files uploaded before this, from the `worker` folder: `modal run -m beat_sheet_worker.app::catch_up`. It waits until they're all made and prints counts, for example `{'found': 5, 'made': 5, 'skipped': 0, 'failed': 0}`.
 
+## The setup check (milestone 3)
+
+`modal run -m beat_sheet_worker.app::check_setup` (from the `worker` folder) checks that every secret in `beat-sheet` is set, that the Claude key works and can use the model the script reading will use (one free call: it asks for the model's details), and that Supabase answers and has the script table. It prints names and plain answers, never a value, and ends with `All set.` or what needs attention. It spends nothing.
+
 ## The watermark station (milestone 2)
 
 When files are chosen in the station, the web app makes one draft `watermark_jobs` row per file and sends `POST /faces {"jobId"}`. The worker finds the faces and records them in the job's `layout` (with their weights), so the station can draw the logo live; `web/src/lib/placement.ts` repeats `placement.py` exactly, and its test checks it against answers recorded from `placement.py` (`placement.fixture.json`; regenerate it if the placement rules change).
