@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { episodeProgress, passed, postedDate, postedWhere } from "./stages";
+import { episodeProgress, nextStepHref, passed, postedDate, postedWhere } from "./stages";
 
 const ep = { id: "e1", ready_at: null, posted_on: null };
 const f = (id: string, kind: string, extra: object = {}) => ({ id, kind, episode_id: "e1", status: "ready", ...extra });
@@ -57,4 +57,17 @@ describe("postedDate", () => {
 it("names where it was posted", () => {
   expect(postedWhere(true, true)).toBe("TikTok and Instagram");
   expect(postedWhere(false, true)).toBe("Instagram");
+});
+
+describe("where Up next goes", () => {
+  const ep = { id: "e1" };
+  const video = { id: "v1", kind: "episode", episode_id: "e1", status: "ready" };
+  const still = { id: "s1", kind: "still", episode_id: "e1", status: "ready" };
+  it("opens the Watermark tab with the video chosen when that's the step", () => {
+    expect(nextStepHref("e1", episodeProgress(ep, [video, still]))).toBe("/watermark?files=v1");
+  });
+  it("opens the episode page for every other step", () => {
+    expect(nextStepHref("e1", episodeProgress(ep, [video]))).toBe("/library?episode=e1");
+    expect(nextStepHref("e1", episodeProgress(ep, []))).toBe("/library?episode=e1");
+  });
 });

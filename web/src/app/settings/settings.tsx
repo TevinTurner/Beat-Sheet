@@ -130,7 +130,14 @@ export function SettingsScreen({
       <AppHeader current="Settings" />
       <div className={s.layout}>
         <main className={s.main}>
-          <h1 className={s.h1}>Watermarks</h1>
+          <h1 className={s.h1}>Settings</h1>
+          <nav className={s.jump} aria-label="On this page">
+            <a href="#watermarks">Watermarks</a>
+            <a href="#usage">Usage</a>
+          </nav>
+          <h2 id="watermarks" className={s.section}>
+            Watermarks
+          </h2>
           {watermarks.length > 0 && (
             <p className={lib.muted}>
               These are each watermark&apos;s <b>starting settings</b>. The Watermark tab opens with them, and anything

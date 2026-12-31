@@ -94,3 +94,12 @@ export function formatDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
+
+/**
+ * Where "Up next" takes you: straight to the Watermark tab with the video chosen when that's the
+ * step, otherwise the episode's page, where the rest of the steps are done.
+ */
+export function nextStepHref(episodeId: string, progress: Progress): string {
+  if (progress.at === "watermark" && progress.videoId) return `/watermark?files=${progress.videoId}`;
+  return `/library?episode=${episodeId}`;
+}

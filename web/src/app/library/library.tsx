@@ -923,10 +923,7 @@ export function Library({
               )}
               {openCollection && (
                 <>
-                  <EditButton onClick={() => setNaming("rename")} label="Rename collection" />
-                  <button className={s.link} onClick={() => setDroppingCollection(openCollection)}>
-                    Delete collection
-                  </button>
+                  <EditButton onClick={() => setNaming("rename")} label="Edit collection" />
                 </>
               )}
             </div>
@@ -1237,16 +1234,21 @@ export function Library({
       )}
       {naming === "rename" && openCollection && (
         <NameDialog
-          title="Rename collection"
+          title="Edit collection"
           label="Collection name"
           placeholder={openCollection.name}
           initial={openCollection.name}
           hint="Its files stay as they are."
           maxLength={80}
           taken={data.collections.filter((x) => x.id !== openCollection.id).map((x) => x.name)}
-          action="Rename"
+          action="Save"
           onCancel={() => setNaming(null)}
           onSave={renameCollection}
+          deleteLabel="Delete collection…"
+          onDelete={() => {
+            setNaming(null);
+            setDroppingCollection(openCollection);
+          }}
         />
       )}
       {collecting && (
@@ -1936,9 +1938,12 @@ function EpisodeView({
                 {postedWhere(Boolean(episode.posted_tiktok), Boolean(episode.posted_instagram))}.{" "}
                 <button className={s.link} onClick={() => setEditingPost(true)}>
                   Change
-                </button>{" "}
+                </button>
+                <span className={s.sep} aria-hidden="true">
+                  ·
+                </span>
                 <button className={s.link} disabled={busy} onClick={() => void save({ posted: null })}>
-                  Not posted
+                  Mark as not posted
                 </button>
               </span>
             )}
@@ -2179,6 +2184,8 @@ function NameDialog({
   action,
   onCancel,
   onSave,
+  deleteLabel,
+  onDelete,
 }: {
   title: string;
   label: string;
@@ -2190,6 +2197,9 @@ function NameDialog({
   action: string;
   onCancel: () => void;
   onSave: (name: string) => Promise<void>;
+  /** A delete button at the far side of the actions, for something that can be deleted. */
+  deleteLabel?: string;
+  onDelete?: () => void;
 }) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -2257,11 +2267,16 @@ function NameDialog({
           </p>
         )}
         <div className={s.actions}>
+          {onDelete && (
+            <button type="button" className={`${s.link} ${s.actionsDelete}`} onClick={onDelete} disabled={busy}>
+              {deleteLabel}
+            </button>
+          )}
           <button type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className={s.primary} disabled={!trimmed || duplicate || busy}>
-            {busy ? "Creating…" : action}
+            {busy ? "Saving…" : action}
           </button>
         </div>
       </form>
