@@ -253,3 +253,35 @@ def test_problems_are_reported_in_plain_words():
     db = FakeDB({**ctx(), "song": {"beats": []}})
     assert fc.run_first_cut(db, "c1", None, ai=False) == "failed"
     assert "beats haven't been found" in db.saved["job_error"]
+
+
+def test_a_shot_running_into_the_ending_is_cut_off_where_it_starts():
+    # The real test episode: 15.166 s, so the ending starts at 11.375; sh4 runs 9.875 to 12.667.
+    shots = {
+        "duration": 15.166,
+        "shots": [
+            {"start": 0, "end": 6.375},
+            {"start": 6.375, "end": 7.917},
+            {"start": 7.917, "end": 9.875},
+            {"start": 9.875, "end": 12.667},
+            {"start": 12.667, "end": 15.166},
+        ],
+    }
+    c = ctx(notes=None)
+    c["parts"][0]["shots"] = shots
+    pool = fc.build_pool(c)
+    assert [(x["sid"], x["end"]) for x in pool if x["safe"]] == [
+        ("sh1", 6.375),
+        ("sh2", 7.917),
+        ("sh3", 9.875),
+        ("sh4", 11.375),
+    ]
+    song = {
+        "beats": [0.3, 1, 1.7, 2.4, 3.12, 3.8, 4.5, 5.2, 5.9, 6.58, 7.3, 7.98, 8.68, 9.38],
+        "downbeats": [0.3],
+    }
+    made = fc.fit(fc.plain_picks(pool, "teaser"), "teaser", song)
+    assert made["items"] and all(i["out"] <= 11.375 for i in made["items"])
+    # A sliver before the ending is too short to see, so it's held back whole.
+    shots["shots"][3] = {"start": 11.3, "end": 12.667}
+    assert not fc.build_pool(c)[3]["safe"]
