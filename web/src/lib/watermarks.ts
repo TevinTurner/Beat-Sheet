@@ -12,7 +12,7 @@ export const PLACEMENT_LABEL: Record<Placement, string> = {
 };
 export const PLACEMENT_HINT: Record<Placement, string> = {
   action:
-    "Close to the people, never on a face, and inside the safe area: the part of a vertical frame that TikTok's and Instagram's buttons and captions don't cover.",
+    "Close to the people, never on a face, and inside the safe area: the part of a vertical frame that TikTok's and Instagram's buttons and captions don't cover (a widescreen frame just keeps a margin).",
   centre: "Across the middle third, moved up or down to stay off faces.",
   corner: "The corner with the most room, bottom left first.",
 };

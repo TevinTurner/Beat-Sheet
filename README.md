@@ -6,7 +6,7 @@ A private web app for Small Hours Pictures that turns finished episodes into sho
 
 ## Why it exists
 
-Small Hours Pictures makes vertical short-drama series, and every episode needs promos. Today's tools either make new footage from a one-line description, or chop long videos into random clips. None of them reads the script.
+Small Hours Pictures makes short-drama series, vertical (9:16) or widescreen (16:9), and every episode needs promos. Today's tools either make new footage from a one-line description, or chop long videos into random clips. None of them reads the script.
 
 Beat Sheet does. It knows which moments carry the story, cuts them to the beat of a song, and never gives away the ending.
 

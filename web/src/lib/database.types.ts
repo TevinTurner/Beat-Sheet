@@ -7,9 +7,9 @@ export type Database = {
   public: {
     Tables: {
       series: {
-        Row: { id: string; owner_id: string; title: string; description: string | null; default_watermark_id: string | null; deleted_at: string | null; created_at: string };
-        Insert: { id?: string; owner_id?: string; title: string; description?: string | null; default_watermark_id?: string | null; deleted_at?: string | null; created_at?: string };
-        Update: { id?: string; owner_id?: string; title?: string; description?: string | null; default_watermark_id?: string | null; deleted_at?: string | null; created_at?: string };
+        Row: { id: string; owner_id: string; title: string; description: string | null; default_watermark_id: string | null; frame: "vertical" | "wide"; deleted_at: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; title: string; description?: string | null; default_watermark_id?: string | null; frame?: "vertical" | "wide"; deleted_at?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; title?: string; description?: string | null; default_watermark_id?: string | null; frame?: "vertical" | "wide"; deleted_at?: string | null; created_at?: string };
         Relationships: [];
       };
       seasons: {

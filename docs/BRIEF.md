@@ -38,7 +38,7 @@ One person and their own series. One account. No public sign-up, no demo mode.
 5. A first cut appears on the beat sheet.
 6. Adjust: swap a shot for another suggestion, reorder, set each clip's sound switch, add text to any shot or a black text card between shots.
 7. Preview.
-8. Export: choose the platform (TikTok, Reels, Instagram Story), get a 9:16 file at 1080 × 1920 with text and watermark. Download it, the version without text, or the clean master.
+8. Export: choose the platform (TikTok, Reels, Instagram Story, YouTube), get a file with text and watermark in the series' frame: 9:16 at 1080 × 1920 for a vertical series, 16:9 at 1920 × 1080 for a widescreen one. A widescreen series also gets a tall 9:16 version of each teaser for TikTok and Reels, reframed to keep faces in the shot. Download it, the version without text, or the clean master. (Widescreen added December 31, 2026; each series sets its frame in Edit series.)
 
 ## Sound, clip by clip
 

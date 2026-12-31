@@ -22,7 +22,8 @@ fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, 
     "slug": "series-title",
     "studio_style": "90's",
     "poster_preset": "90's",
-    "accent_colour": "#c2412d"
+    "accent_colour": "#c2412d",
+    "frame": "vertical"
   },
   "fonts": {
     "title": { "source": "google", "family": "Family Name" },
@@ -41,6 +42,7 @@ fonts/        font files, only when a font isn't from Google Fonts (.ttf, .otf, 
 - **`studio_style`** is the Short Drama Studio visual style the series was made in (it sets the default poster preset). It isn't an outfit.
 - **Images** are the portrait first, then each approved outfit look from the series' wardrobe plan. Face matching uses all of them, so a character is still recognised when their clothes change.
 - **The accent colour** comes from the approved series poster.
+- **`frame`** is the shape the series is shot in, from the series record: `vertical` (9:16) or `wide` (16:9). Optional; vertical when left out. (Added December 31, 2026.)
 - **No keys, links or personal details** go in a kit.
 
 ## Uploading it
