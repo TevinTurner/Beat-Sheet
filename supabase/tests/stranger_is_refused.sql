@@ -28,6 +28,21 @@ begin
   if n <> 0 then raise exception 'FAIL: stranger can see script readings'; end if;
   select count(*) into n from public.media_readings;
   if n <> 0 then raise exception 'FAIL: stranger can see shots and beats'; end if;
+  select count(*) into n from public.ai_usage;
+  if n <> 0 then raise exception 'FAIL: stranger can see AI usage'; end if;
+
+  begin
+    insert into public.ai_usage (owner_id, purpose, label, model, estimate_usd)
+    values (stranger, 'story_notes', 'Planted', 'claude-opus-5-6', 0);
+    raise exception 'FAIL: stranger could add AI usage';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.ai_reserve(owner, 'story_notes', 'Planted', null, 'claude-opus-5-6', false, 0);
+    raise exception 'FAIL: stranger could reserve AI spend';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.media_readings (owner_id, file_id, what) values (stranger, gen_random_uuid(), 'shots');
@@ -85,6 +100,11 @@ begin
   begin
     select count(*) into n from public.media_readings;
     raise exception 'FAIL: signed-out visitor could read shots and beats';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into n from public.ai_usage;
+    raise exception 'FAIL: signed-out visitor could read AI usage';
   exception when insufficient_privilege then null;
   end;
 

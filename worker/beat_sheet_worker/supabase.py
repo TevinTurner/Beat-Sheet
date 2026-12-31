@@ -66,6 +66,55 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def reserve_ai(
+        self,
+        owner_id: str,
+        purpose: str,
+        label: str,
+        file_id: str | None,
+        model: str,
+        batch: bool,
+        estimate: float,
+    ) -> str:
+        """Reserves a Claude call's estimated cost. Raises CapReached if this month's cap won't allow it."""
+        from beat_sheet_worker.usage import CapReached
+
+        res = self.http.post(
+            f"{self.url}/rest/v1/rpc/ai_reserve",
+            json={
+                "p_owner": owner_id,
+                "p_purpose": purpose,
+                "p_label": label,
+                "p_file": file_id,
+                "p_model": model,
+                "p_batch": batch,
+                "p_estimate": estimate,
+            },
+        )
+        if res.status_code >= 400 and "ai_cap_reached" in res.text:
+            raise CapReached()
+        res.raise_for_status()
+        return res.json()
+
+    def settle_ai(self, usage_id: str, status: str, usage, cost: float, error: str | None) -> None:
+        """Records what a reserved call really used and cost."""
+        res = self.http.patch(
+            f"{self.url}/rest/v1/ai_usage",
+            params={"id": f"eq.{usage_id}", "status": "eq.reserved"},
+            json={
+                "status": status,
+                "cost_usd": cost,
+                "input_tokens": usage.input_tokens,
+                "output_tokens": usage.output_tokens,
+                "cache_read_tokens": usage.cache_read_tokens,
+                "cache_write_tokens": usage.cache_write_tokens,
+                "error": error,
+                "settled_at": datetime.now(UTC).isoformat(),
+            },
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
     def missing_readings(self) -> list[dict]:
         """Ready originals (not watermarked copies) that are episodes or songs with no shots or beats yet."""
         res = self.http.get(

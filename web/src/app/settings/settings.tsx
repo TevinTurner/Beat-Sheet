@@ -18,6 +18,7 @@ import {
   SIZE,
   type Placement,
 } from "@/lib/watermarks";
+import type { AiUsageRow } from "@/lib/ai-usage";
 import { AppHeader } from "../app-header";
 import { ConfirmDialog } from "../library/bulk-ui";
 import { IdleGuard } from "../library/idle-guard";
@@ -25,6 +26,7 @@ import { sendFile } from "../library/upload";
 import { Frame } from "../watermark/frame";
 import lib from "../library/library.module.css";
 import s from "./settings.module.css";
+import { UsagePanel } from "./usage";
 
 type Draft = { name: string; size_pct: number; opacity_pct: number; placement: Placement };
 
@@ -35,17 +37,19 @@ async function send<T>(url: string, body: unknown, method = "POST"): Promise<T> 
   return json as T;
 }
 
-/** Settings → Watermarks: the saved logos, each with its size, opacity and placement, and which one is the default. */
+/** Settings: Watermarks (the saved logos, their starting settings and the default), then Usage. */
 export function SettingsScreen({
   watermarks,
   previewUrl,
   storageEndpoint,
   publishableKey,
+  usage,
 }: {
   watermarks: WatermarkView[];
   previewUrl: string | null;
   storageEndpoint: string;
   publishableKey: string;
+  usage: { rows: AiUsageRow[]; capUsd: number };
 }) {
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
@@ -282,6 +286,8 @@ export function SettingsScreen({
               </figure>
             </div>
           )}
+
+          <UsagePanel rows={usage.rows} capUsd={usage.capUsd} />
         </main>
       </div>
       {adding && (
