@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolShot } from "@/lib/cut-edit";
 import {
   cutTitle,
   type CutJob,
@@ -28,6 +29,7 @@ export type SetupChoices = {
   songs: SetupSong[];
 };
 export type CutRow = CutJob & {
+  pool: PoolShot[] | null;
   id: string;
   series_id: string;
   title: string;
@@ -146,7 +148,7 @@ export async function loadCut(supabase: Supabase, id: string): Promise<{ cut: Cu
   const { data } = await supabase
     .from("cuts")
     .select(
-      "id, series_id, title, mode, episode_ids, song_file_id, reveal, platform, angle, created_at, updated_at, job, job_status, job_error, job_updated_at, angles",
+      "id, series_id, title, mode, episode_ids, song_file_id, reveal, platform, angle, created_at, updated_at, job, job_status, job_error, job_updated_at, angles, pool",
     )
     .eq("id", id)
     .maybeSingle();
@@ -176,7 +178,7 @@ export async function seriesOfEpisode(supabase: Supabase, episodeId: string): Pr
 export async function cutReadiness(
   supabase: Supabase,
   cut: Pick<CutRow, "series_id" | "episode_ids" | "song_file_id">,
-): Promise<Readiness & { videos: Record<string, string> }> {
+): Promise<Readiness & { videos: Record<string, string>; beats: number[] }> {
   const [{ data: eps }, { data: videos }, { data: script }] = await Promise.all([
     supabase.from("episodes").select("id, number").in("id", cut.episode_ids),
     supabase
@@ -240,5 +242,7 @@ export async function cutReadiness(
     storyNotes: story?.status === "done",
     songBeats: cut.song_file_id ? song?.status === "done" && Array.isArray(beats) && beats.length >= 8 : null,
     videos: Object.fromEntries(newest),
+    beats:
+      song?.status === "done" && Array.isArray(beats) ? beats.filter((b): b is number => typeof b === "number") : [],
   };
 }

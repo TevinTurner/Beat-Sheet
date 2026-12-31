@@ -26,13 +26,21 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
   const found = await loadCut(supabase, id);
   if (!found) notFound();
   const { cut } = found;
-  const [choices, ready, { data: newest }] = await Promise.all([
+  const [choices, ready, { data: newest }, { data: made }] = await Promise.all([
     setupChoices(supabase, cut.series_id),
     cutReadiness(supabase, cut),
     supabase
       .from("cut_versions")
       .select("number, made_by, cut")
       .eq("cut_id", id)
+      .order("number", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("cut_versions")
+      .select("number, made_by, cut")
+      .eq("cut_id", id)
+      .in("made_by", ["first_cut", "take"])
       .order("number", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -82,6 +90,8 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
         picksCeiling={creativeCeilingUsd(PICKS_MAX_TOKENS, shots)}
         episodeOfFile={episodeOfFile}
         info={info}
+        firstCut={made ? { number: made.number, madeBy: made.made_by, cut: made.cut as unknown as CutFile } : null}
+        beats={ready.beats}
       />
     </CutShell>
   );

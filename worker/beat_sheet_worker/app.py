@@ -189,7 +189,7 @@ def angles(cut_id: str) -> str:
 
 
 @app.function(secrets=secrets, timeout=600, retries=0)
-def first_cut(cut_id: str, ai: bool) -> str:
+def first_cut(cut_id: str, ai: bool, take: bool = False) -> str:
     """Makes a cut's first cut and saves it as a new version: with Claude choosing the shots for the
     chosen angle (`ai`), or without AI help. Either way plain code fits them to the beats and every
     shot is checked against the spoiler rules."""
@@ -206,7 +206,7 @@ def first_cut(cut_id: str, ai: bool) -> str:
         if ai
         else None
     )
-    return run_first_cut(db, cut_id, client, ai)
+    return run_first_cut(db, cut_id, client, ai, take=take)
 
 
 @app.function(secrets=secrets, timeout=30)
@@ -214,7 +214,7 @@ def first_cut(cut_id: str, ai: bool) -> str:
 def web():
     """Entry point for the web app, with the x-worker-secret header:
     POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
-    POST /shot-notes {"fileId"}, POST /angles {"cutId"}, POST /first-cut {"cutId", "ai"},
+    POST /shot-notes {"fileId"}, POST /angles {"cutId"}, POST /first-cut {"cutId", "ai", "take"},
     POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
@@ -285,7 +285,7 @@ def web():
         cut_id, refused = check_cut(body, x_worker_secret)
         if refused:
             return refused
-        first_cut.spawn(cut_id, body.get("ai") is True)
+        first_cut.spawn(cut_id, body.get("ai") is True, body.get("take") is True)
         return {"queued": True}
 
     def queue_job(fn, body: dict, secret: str | None):

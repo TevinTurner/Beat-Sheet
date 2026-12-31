@@ -64,6 +64,6 @@ export function requestAngles(cutId: string): Promise<boolean> {
 }
 
 /** Asks the worker to make a cut's first cut, with Claude's picks (`ai`) or without AI help. */
-export function requestFirstCut(cutId: string, ai: boolean): Promise<boolean> {
-  return callWorker("/first-cut", { cutId, ai });
+export function requestFirstCut(cutId: string, ai: boolean, take = false): Promise<boolean> {
+  return callWorker("/first-cut", { cutId, ai, take });
 }
