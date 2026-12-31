@@ -2,41 +2,47 @@ import "server-only";
 import { THUMB_SECONDS } from "@/lib/files";
 import { storageUsed } from "@/lib/storage-use";
 import { readingSummary } from "@/lib/media-readings";
+import type { ScriptReading } from "@/lib/fountain";
 import type { Outline } from "@/lib/script-outline";
+import { storyNotesCeilingUsd, type StoryNotesRow } from "@/lib/story-notes";
 import { createClient } from "@/lib/supabase/server";
 import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, readings, media] = await Promise.all([
-    supabase
-      .from("series")
-      .select("id, title, description, default_watermark_id, frame, deleted_at")
-      .order("created_at"),
-    supabase.from("seasons").select("id, series_id, number").order("number"),
-    supabase
-      .from("episodes")
-      .select(
-        "id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram, script_confirmed_hash",
-      )
-      .order("number"),
-    supabase.from("collections").select("id, name").order("name"),
-    supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
-    supabase
-      .from("files")
-      .select(
-        "id, kind, series_id, season_id, episode_id, replaces_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
-      )
-      .order("created_at", { ascending: false })
-      .limit(1000),
-    // Names only, for choosing a series' default watermark.
-    supabase.from("watermarks").select("id, name, is_default").order("created_at"),
-    // What each script contains (the short outline; the whole reading stays on the server).
-    supabase.from("script_readings").select("file_id, parser, outline, warnings, read_at"),
-    // Shots and beats the worker found (summed up in a few words on each file).
-    supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
-  ]);
+  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story] =
+    await Promise.all([
+      supabase
+        .from("series")
+        .select("id, title, description, default_watermark_id, frame, deleted_at")
+        .order("created_at"),
+      supabase.from("seasons").select("id, series_id, number").order("number"),
+      supabase
+        .from("episodes")
+        .select(
+          "id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram, script_confirmed_hash",
+        )
+        .order("number"),
+      supabase.from("collections").select("id, name").order("name"),
+      supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
+      supabase
+        .from("files")
+        .select(
+          "id, kind, series_id, season_id, episode_id, replaces_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
+        )
+        .order("created_at", { ascending: false })
+        .limit(1000),
+      // Names only, for choosing a series' default watermark.
+      supabase.from("watermarks").select("id, name, is_default").order("created_at"),
+      // What each script contains (the short outline; the whole reading stays on the server, used
+      // only to work out the most an AI reading of it can cost).
+      supabase.from("script_readings").select("file_id, parser, outline, warnings, read_at, reading"),
+      // Shots and beats the worker found (summed up in a few words on each file).
+      supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
+      // What Claude found in each script, after the worker checked it (Read with AI).
+      supabase.from("story_notes").select("file_id, status, error, notes, updated_at"),
+    ]);
   // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
   const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
   const signed = paths.length ? await supabase.storage.from("vault").createSignedUrls(paths, THUMB_SECONDS) : null;
@@ -82,7 +88,12 @@ export async function loadLibrary() {
       watermarks: watermarks.data ?? [],
       // Files deleted with a series are listed under that series, not one by one.
       deleted: deletedFiles.filter((f) => !goneAt.has(`${f.series_id}|${Date.parse(f.deleted_at!)}`)),
-      readings: (readings.data ?? []).map((r) => ({ ...r, outline: r.outline as unknown as Outline })),
+      readings: (readings.data ?? []).map(({ reading, ...r }) => ({
+        ...r,
+        outline: r.outline as unknown as Outline,
+        ai_ceiling_usd: storyNotesCeilingUsd(reading as unknown as ScriptReading),
+      })),
+      storyNotes: (story.data ?? []) as unknown as StoryNotesRow[],
     },
   };
 }

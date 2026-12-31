@@ -85,6 +85,7 @@ def guarded_call(
     call: Callable[[], tuple[Any, Usage]],
     file_id: str | None = None,
     batch: bool = False,
+    on_reserved: Callable[[str], None] | None = None,
 ) -> Any:
     """Reserves, calls, settles. Raises CapReached before spending anything if it won't fit.
 
@@ -94,6 +95,8 @@ def guarded_call(
     if purpose not in PURPOSES:
         raise ValueError(f"Unknown purpose {purpose}")
     usage_id = db.reserve_ai(owner_id, purpose, label[:200], file_id, model, batch, round(estimate, 4))
+    if on_reserved:
+        on_reserved(usage_id)
     try:
         result, usage = call()
     except Exception as err:

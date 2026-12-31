@@ -30,6 +30,7 @@ import { STUCK_AFTER_MS } from "@/lib/attention";
 import type { Destination } from "@/lib/bulk";
 import { episodeProgress, formatDay, passed, postedWhere, STAGE_LABEL, type Stage } from "@/lib/stages";
 import { StageTrack } from "./stage-track";
+import type { StoryNotesRow } from "@/lib/story-notes";
 import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
 
@@ -100,6 +101,8 @@ export type LibraryData = {
   watermarks?: { id: string; name: string; is_default: boolean }[];
   /** What each script contains, read in plain code when it was uploaded. */
   readings?: ScriptReadingRow[];
+  /** What Claude found in each script (Read with AI), after the worker checked it. */
+  storyNotes?: StoryNotesRow[];
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -1148,6 +1151,7 @@ export function Library({
             episodes={data.episodes}
             seriesId={view.id}
             readings={data.readings ?? []}
+            storyNotes={data.storyNotes ?? []}
             onChanged={() => router.refresh()}
             {...rowActions}
             onEditEpisode={(ep) => setEditing({ type: "episode", id: ep.id })}
@@ -1671,11 +1675,13 @@ function SeriesView({
   dropProps,
   seriesId,
   readings,
+  storyNotes,
   onChanged,
   ...actions
 }: RowActions & {
   seriesId: string;
   readings: ScriptReadingRow[];
+  storyNotes: StoryNotesRow[];
   onChanged: () => void;
   files: FileRow[];
   /** Every current file, so an episode's stage is right even while the list is filtered. */
@@ -1713,6 +1719,7 @@ function SeriesView({
         <ScriptPanel
           file={script}
           reading={readings.find((r) => r.file_id === script.id) ?? null}
+          notes={storyNotes.find((n) => n.file_id === script.id) ?? null}
           seasons={seasons}
           episodes={episodes}
           onChanged={onChanged}

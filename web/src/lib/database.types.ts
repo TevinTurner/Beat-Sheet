@@ -66,6 +66,12 @@ export type Database = {
         Update: { id?: string; owner_id?: string; created_at?: string; purpose?: string; label?: string; file_id?: string | null; model?: string; batch?: boolean; status?: string; estimate_usd?: number; cost_usd?: number; input_tokens?: number; output_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; error?: string | null; settled_at?: string | null };
         Relationships: [];
       };
+      story_notes: {
+        Row: { id: string; owner_id: string; file_id: string; series_id: string; status: string; error: string | null; notes: Json | null; model: string | null; usage_id: string | null; updated_at: string };
+        Insert: { id?: string; owner_id: string; file_id: string; series_id: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
+        Relationships: [];
+      };
       script_readings: {
         Row: { id: string; owner_id: string; file_id: string; series_id: string; parser: number; season_number: number | null; outline: Json; reading: Json; warnings: string[]; read_at: string };
         Insert: { id?: string; owner_id?: string; file_id: string; series_id: string; parser: number; season_number?: number | null; outline: Json; reading: Json; warnings?: string[]; read_at?: string };

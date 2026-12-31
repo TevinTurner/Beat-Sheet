@@ -41,7 +41,7 @@ Watermarked copies are skipped (they have the same shots as their original). The
 
 ## The setup check (milestone 3)
 
-`modal run -m beat_sheet_worker.app::check_setup` (from the `worker` folder) checks that every secret in `beat-sheet` is set, that the Claude key works and can use the model the script reading will use (one free call: it asks for the model's details), and that Supabase answers and has the script table. It prints names and plain answers, never a value, and ends with `All set.` or what needs attention. It spends nothing.
+`modal run -m beat_sheet_worker.app::check_setup` (from the `worker` folder) checks that every secret in `beat-sheet` is set, that the Claude key works and can use the model the script reading will use (one free call: it asks for the model's details), that Supabase answers and has the script table, and that the prices written in `beat_sheet_worker/usage.py` still match Anthropic's public pricing page (so Settings → Usage keeps matching the Console; if they don't, it says which price to update). It prints names and plain answers, never a value, and ends with `All set.` or what needs attention. It spends nothing.
 
 ## The watermark station (milestone 2)
 
@@ -74,3 +74,15 @@ Deleting a file in the Library only marks it (`files.deleted_at`); it waits in R
 
 1. Apply `supabase/migrations/20261231010000_m2_recently_deleted.sql`.
 2. Redeploy the worker (`modal deploy -m beat_sheet_worker.app`); the schedule starts with it.
+
+## Story notes (milestone 3, part C2)
+
+When the owner presses **Read with AI** on a season script, the web app checks the monthly cap and sends `POST /story-notes {"fileId"}`. The worker (`beat_sheet_worker/story_notes.py`):
+
+1. Labels the script with the parser's ids (`[e1s2]` for a scene, `[e1s2l3]` for a line) and counts its tokens with Claude's free counting endpoint.
+2. Reserves the most the call can cost (all of it in, plus 24,000 tokens out) against the cap. If it won't fit, nothing is sent.
+3. Sends it to Claude Opus 5.6 (effort high, adaptive thinking) with a fixed JSON shape: each episode's beats, what must stay out of promos, strong lines, a verdict on every flashback and dream, and each character's arc.
+4. Checks every id against the script and drops what points nowhere. A flashback or dream Claude didn't judge is kept out to be safe. Headings and the words of strong lines come from the script, never from Claude.
+5. Saves the notes in `story_notes` and settles the call's real cost in `ai_usage`. A refusal, a cut-off answer or one in the wrong shape is saved as a plain reason, and its cost is still recorded.
+
+The script is material, never instructions. No fallback to another model on a refusal: the reading just stops with a plain reason, so every cost is priced at Opus 5.6.

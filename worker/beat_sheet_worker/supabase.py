@@ -115,6 +115,40 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def script_reading(self, file_id: str) -> dict | None:
+        """A script's plain-code reading, only if the file is a ready script that isn't deleted."""
+        file = self.file(file_id)
+        if (
+            not file
+            or file.get("kind") != "script"
+            or file.get("status") != "ready"
+            or file.get("deleted_at")
+        ):
+            return None
+        res = self.http.get(
+            f"{self.url}/rest/v1/script_readings",
+            params={"file_id": f"eq.{file_id}", "select": "owner_id,series_id,reading"},
+        )
+        res.raise_for_status()
+        rows = res.json()
+        return rows[0] if rows else None
+
+    def save_story_notes(self, file_id: str, owner_id: str, series_id: str, fields: dict) -> None:
+        """Creates or updates a script's story notes row."""
+        res = self.http.post(
+            f"{self.url}/rest/v1/story_notes",
+            params={"on_conflict": "file_id"},
+            json={
+                "file_id": file_id,
+                "owner_id": owner_id,
+                "series_id": series_id,
+                **fields,
+                "updated_at": datetime.now(UTC).isoformat(),
+            },
+            headers={"prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+        res.raise_for_status()
+
     def missing_readings(self) -> list[dict]:
         """Ready originals (not watermarked copies) that are episodes or songs with no shots or beats yet."""
         res = self.http.get(

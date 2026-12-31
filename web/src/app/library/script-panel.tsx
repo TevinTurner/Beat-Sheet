@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { PARSER_VERSION } from "@/lib/fountain";
 import { matchEpisodes, scriptSeason, type EpisodeMatch, type Outline } from "@/lib/script-outline";
+import type { StoryNotesRow } from "@/lib/story-notes";
 import type { Episode, FileRow, Season } from "./library";
+import { StoryNotesPanel } from "./story-notes-panel";
 import s from "./library.module.css";
 
 export type ScriptReadingRow = {
@@ -12,6 +14,8 @@ export type ScriptReadingRow = {
   outline: Outline;
   warnings: string[];
   read_at: string;
+  /** The most an AI reading of this script can cost (Read with AI), worked out on the server. */
+  ai_ceiling_usd: number;
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -34,12 +38,14 @@ async function post(url: string, body: unknown) {
 export function ScriptPanel({
   file,
   reading,
+  notes,
   seasons,
   episodes,
   onChanged,
 }: {
   file: FileRow;
   reading: ScriptReadingRow | null;
+  notes: StoryNotesRow | null;
   seasons: Season[];
   episodes: Episode[];
   onChanged: () => void;
@@ -155,6 +161,16 @@ export function ScriptPanel({
               script&apos;s.
             </p>
           </>
+        )}
+
+        {c.episodes > 0 && reading.parser >= PARSER_VERSION && (
+          <StoryNotesPanel
+            fileId={file.id}
+            row={notes}
+            ceilingUsd={reading.ai_ceiling_usd}
+            titles={Object.fromEntries(outline.episodes.map((e) => [e.number, e.title]))}
+            onChanged={onChanged}
+          />
         )}
 
         {reading.warnings.length > 0 && (

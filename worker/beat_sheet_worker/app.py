@@ -1,5 +1,5 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
-then shots and beats (milestone 3).
+then shots and beats, and story notes read by Claude (milestone 3).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -137,11 +137,27 @@ def beats(file_id: str) -> str:
     return run_reading(db, file_id, "beats", find_beats)
 
 
+@app.function(secrets=secrets, timeout=900, retries=0)
+def story_notes(file_id: str) -> str:
+    """Reads a season script with Claude (when the owner presses Read with AI) and saves the checked notes.
+    The cost is reserved against the monthly cap first; nothing is sent if it won't fit."""
+    import os
+
+    import anthropic
+
+    from beat_sheet_worker.story_notes import run_story_notes
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=600)
+    return run_story_notes(db, file_id, client)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
-    POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"},
+    POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
     POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
@@ -182,6 +198,10 @@ def web():
     @api.post("/beats")
     def request_beats(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(beats, body, x_worker_secret)
+
+    @api.post("/story-notes")
+    def request_story_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(story_notes, body, x_worker_secret)
 
     def queue_job(fn, body: dict, secret: str | None):
         if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
