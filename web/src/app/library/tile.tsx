@@ -36,6 +36,15 @@ const ICONS: Record<string, React.ReactNode> = {
   logo: <path d="M12 3.5 20.5 12 12 20.5 3.5 12z M12 8.5 15.5 12 12 15.5 8.5 12z" />,
 };
 
+/** The line icon for a kind of file, or nothing for a kind without one. */
+export function KindIcon({ kind, className }: { kind: string; className?: string }) {
+  return ICONS[kind] ? (
+    <svg viewBox="0 0 24 24" className={className ?? s.tileIcon} aria-hidden="true">
+      {ICONS[kind]}
+    </svg>
+  ) : null;
+}
+
 /** A file's small picture in the Library: its thumbnail, or a line icon for its kind. */
 export function Tile({ kind, url, big = false }: { kind: string; url?: string | null; big?: boolean }) {
   return (
@@ -45,11 +54,7 @@ export function Tile({ kind, url, big = false }: { kind: string; url?: string | 
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" decoding="async" className={s.tileImg} />
       ) : (
-        ICONS[kind] && (
-          <svg viewBox="0 0 24 24" className={s.tileIcon}>
-            {ICONS[kind]}
-          </svg>
-        )
+        <KindIcon kind={kind} />
       )}
       {url && kind === "episode" && <span className={s.tilePlay}>▶</span>}
     </span>
