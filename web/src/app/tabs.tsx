@@ -36,7 +36,7 @@ export type Section = "Home" | "Library" | "Watermark" | "Settings";
  * The main sections. Across the top on a computer; a bar along the bottom on a phone, within
  * reach of a thumb.
  */
-export function Tabs({ current }: { current: Section }) {
+export function Tabs({ current }: { current?: Section }) {
   return (
     <>
       <nav className={s.tabs} aria-label="Beat Sheet">

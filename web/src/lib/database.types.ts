@@ -72,6 +72,18 @@ export type Database = {
         Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
         Relationships: [];
       };
+      cuts: {
+        Row: { id: string; owner_id: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id: string | null; reveal: string; platform: string; angle: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; owner_id?: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; owner_id?: string; series_id?: string; title?: string; mode?: string; episode_ids?: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      cut_versions: {
+        Row: { id: string; owner_id: string; cut_id: string; number: number; made_by: string; cut: Json; created_at: string };
+        Insert: { id?: string; owner_id?: string; cut_id: string; number: number; made_by: string; cut: Json; created_at?: string };
+        Update: { id?: string; owner_id?: string; cut_id?: string; number?: number; made_by?: string; cut?: Json; created_at?: string };
+        Relationships: [];
+      };
       shot_notes: {
         Row: { id: string; owner_id: string; file_id: string; episode_id: string | null; script_file_id: string | null; status: string; error: string | null; notes: Json | null; model: string | null; batch_id: string | null; usage_id: string | null; updated_at: string };
         Insert: { id?: string; owner_id: string; file_id: string; episode_id?: string | null; script_file_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };

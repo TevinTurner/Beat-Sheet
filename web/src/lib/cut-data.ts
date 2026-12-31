@@ -1,0 +1,160 @@
+import "server-only";
+import { cutTitle, type CutSettings, type Mode, type Platform, type Reveal } from "@/lib/cuts";
+import { createClient } from "@/lib/supabase/server";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+export type SetupEpisode = {
+  id: string;
+  number: number;
+  title: string | null;
+  season: number;
+  /** Its shot notes are done, so the first cut can follow the story. */
+  notes: boolean;
+};
+export type SetupSong = { id: string; name: string; found: string | null };
+/** What Set up a cut offers for one series. */
+export type SetupChoices = {
+  series: { id: string; title: string; frame: "vertical" | "wide" };
+  episodes: SetupEpisode[];
+  songs: SetupSong[];
+};
+export type CutRow = {
+  id: string;
+  series_id: string;
+  title: string;
+  mode: Mode;
+  episode_ids: string[];
+  song_file_id: string | null;
+  reveal: Reveal;
+  platform: Platform;
+  angle: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A series' episodes (with their season) and its ready songs. Row-level rules keep it to the owner's. */
+export async function setupChoices(supabase: Supabase, seriesId: string): Promise<SetupChoices | null> {
+  const { data: series } = await supabase
+    .from("series")
+    .select("id, title, frame")
+    .eq("id", seriesId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!series) return null;
+  const { data: seasons } = await supabase.from("seasons").select("id, number").eq("series_id", seriesId);
+  const seasonNumber = new Map((seasons ?? []).map((x) => [x.id, x.number]));
+  const [{ data: episodes }, { data: songs }] = await Promise.all([
+    seasonNumber.size
+      ? supabase
+          .from("episodes")
+          .select("id, season_id, number, title")
+          .in("season_id", [...seasonNumber.keys()])
+      : Promise.resolve({ data: [] as { id: string; season_id: string; number: number; title: string | null }[] }),
+    supabase
+      .from("files")
+      .select("id, original_name, media_readings(status, result)")
+      .eq("series_id", seriesId)
+      .eq("kind", "song")
+      .eq("status", "ready")
+      .is("source_file_id", null)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+  ]);
+  const ids = (episodes ?? []).map((e) => e.id);
+  const { data: notes } = ids.length
+    ? await supabase.from("shot_notes").select("episode_id").in("episode_id", ids).eq("status", "done")
+    : { data: [] as { episode_id: string }[] };
+  const withNotes = new Set((notes ?? []).map((n) => n.episode_id));
+  return {
+    series: { id: series.id, title: series.title, frame: series.frame === "wide" ? "wide" : "vertical" },
+    episodes: (episodes ?? [])
+      .map((e) => ({
+        id: e.id,
+        number: e.number,
+        title: e.title,
+        season: seasonNumber.get(e.season_id) ?? 1,
+        notes: withNotes.has(e.id),
+      }))
+      .sort((a, b) => a.season - b.season || a.number - b.number),
+    songs: (songs ?? []).map((f) => {
+      const m = (Array.isArray(f.media_readings) ? f.media_readings[0] : f.media_readings) as
+        | { status: string; result: { bpm?: number } | null }
+        | null
+        | undefined;
+      const bpm = m?.status === "done" ? m.result?.bpm : undefined;
+      return { id: f.id, name: f.original_name, found: bpm ? `${Math.round(bpm)} BPM` : null };
+    }),
+  };
+}
+
+/**
+ * Checks a cut's settings against the library: every episode in one series, a song from that series.
+ * Returns the series and the cut's title, or a plain reason.
+ */
+export async function checkSettings(
+  supabase: Supabase,
+  settings: CutSettings,
+): Promise<{ seriesId: string; title: string } | { error: string }> {
+  const { data: eps } = await supabase.from("episodes").select("id, season_id, number").in("id", settings.episodeIds);
+  if (!eps || eps.length !== settings.episodeIds.length) return { error: "One of those episodes wasn't found." };
+  const { data: seasons } = await supabase
+    .from("seasons")
+    .select("id, series_id, number")
+    .in("id", [...new Set(eps.map((e) => e.season_id))]);
+  const seriesIds = new Set((seasons ?? []).map((x) => x.series_id));
+  if (seriesIds.size !== 1) return { error: "A cut uses episodes from one series." };
+  const seriesId = [...seriesIds][0];
+  const { data: series } = await supabase
+    .from("series")
+    .select("id")
+    .eq("id", seriesId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!series) return { error: "That series is in Recently deleted." };
+  if (settings.songId) {
+    const { data: song } = await supabase
+      .from("files")
+      .select("id")
+      .eq("id", settings.songId)
+      .eq("series_id", seriesId)
+      .eq("kind", "song")
+      .eq("status", "ready")
+      .is("source_file_id", null)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!song) return { error: "That song isn't in this series. Choose another, or none." };
+  }
+  const seasonOf = new Map((seasons ?? []).map((x) => [x.id, x.number]));
+  const title = cutTitle(
+    settings.mode,
+    eps.map((e) => ({ id: e.id, number: e.number, season: seasonOf.get(e.season_id) ?? 1 })),
+  );
+  return { seriesId, title };
+}
+
+/** One cut, with its newest version's number. */
+export async function loadCut(supabase: Supabase, id: string): Promise<{ cut: CutRow; version: number } | null> {
+  const { data } = await supabase
+    .from("cuts")
+    .select("id, series_id, title, mode, episode_ids, song_file_id, reveal, platform, angle, created_at, updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  const { data: v } = await supabase
+    .from("cut_versions")
+    .select("number")
+    .eq("cut_id", id)
+    .order("number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return { cut: data as CutRow, version: v?.number ?? 1 };
+}
+
+/** The series an episode belongs to. */
+export async function seriesOfEpisode(supabase: Supabase, episodeId: string): Promise<string | null> {
+  const { data: ep } = await supabase.from("episodes").select("season_id").eq("id", episodeId).maybeSingle();
+  if (!ep) return null;
+  const { data: season } = await supabase.from("seasons").select("series_id").eq("id", ep.season_id).maybeSingle();
+  return season?.series_id ?? null;
+}

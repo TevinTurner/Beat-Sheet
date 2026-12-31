@@ -34,6 +34,7 @@ import { StageTrack } from "./stage-track";
 import { pieceCount } from "@/lib/pieces";
 import type { StoryNotesRow } from "@/lib/story-notes";
 import type { ShotNotesRow } from "@/lib/shot-notes";
+import type { CutSummary } from "@/lib/cuts";
 import { ShotNotesPanel, type ShotReady } from "./shot-notes-panel";
 import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
@@ -111,6 +112,7 @@ export type LibraryData = {
   shotNotes?: ShotNotesRow[];
   /** For each episode video: what must happen before its shots can be read, and the most it can cost. */
   shotReady?: ShotReady[];
+  cuts?: CutSummary[];
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -1135,6 +1137,7 @@ export function Library({
             allFiles={data.files}
             shotReady={data.shotReady ?? []}
             shotNotes={data.shotNotes ?? []}
+            cuts={data.cuts ?? []}
             seriesHref={(() => {
               const sid = seasonOf(openEpisode.season_id)?.series_id;
               return sid ? `/library?series=${sid}` : null;
@@ -1824,6 +1827,7 @@ function EpisodeView({
   allFiles,
   shotReady,
   shotNotes,
+  cuts,
   seriesHref,
   onAdd,
   onSaved,
@@ -1834,10 +1838,12 @@ function EpisodeView({
   allFiles: FileRow[];
   shotReady: ShotReady[];
   shotNotes: ShotNotesRow[];
+  cuts: CutSummary[];
   seriesHref: string | null;
   onAdd: () => void;
   onSaved: () => void;
 }) {
+  const episodeCuts = cuts.filter((c) => c.episode_ids.includes(episode.id));
   // Shot notes are read from the episode's video (the original, newest version).
   const video = shotReady.find((r) => r.episode_id === episode.id);
   // Ticks show straight away; the page's fresh data then takes over (the view is keyed on it).
@@ -2019,6 +2025,33 @@ function EpisodeView({
           onChanged={onSaved}
         />
       )}
+
+      <section className={s.epCard} aria-labelledby="cuts-h">
+        <div className={s.cutsHead}>
+          <h2 id="cuts-h" className={s.h2}>
+            Cuts
+          </h2>
+          <Link href={`/cuts/new?episode=${episode.id}`} className={s.primary}>
+            New cut
+          </Link>
+        </div>
+        {episodeCuts.length === 0 ? (
+          <p className={s.muted}>A teaser, trailer, episode promo or fan montage made from this episode.</p>
+        ) : (
+          <ul className={s.cutList}>
+            {episodeCuts.map((c) => (
+              <li key={c.id}>
+                <Link href={`/cuts/${c.id}`} className={s.link}>
+                  {c.title}
+                </Link>
+                <span className={s.muted}>
+                  Changed {new Date(c.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

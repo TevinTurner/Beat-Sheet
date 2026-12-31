@@ -6,8 +6,8 @@ import { Tabs, type Section } from "./tabs";
 import lib from "./library/library.module.css";
 import s from "./app-header.module.css";
 
-/** The bar along the top of Watermark and Settings: lockup, sections, Sign out (behind a menu on a phone). */
-export function AppHeader({ current }: { current: Section }) {
+/** The bar along the top of Watermark, Settings and a cut: lockup, sections, Sign out (behind a menu on a phone). Inside a cut no section is highlighted. */
+export function AppHeader({ current }: { current?: Section }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
