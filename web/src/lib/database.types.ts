@@ -54,6 +54,12 @@ export type Database = {
         Update: { id?: string; owner_id?: string; file_id?: string; watermark_id?: string | null; size_pct?: number; opacity_pct?: number; placement?: string; status?: string; error?: string | null; result_file_id?: string | null; layout?: Json | null; created_at?: string; updated_at?: string };
         Relationships: [];
       };
+      media_readings: {
+        Row: { id: string; owner_id: string; file_id: string; what: string; status: string; error: string | null; result: Json | null; tool: string | null; updated_at: string };
+        Insert: { id?: string; owner_id: string; file_id: string; what: string; status?: string; error?: string | null; result?: Json | null; tool?: string | null; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; what?: string; status?: string; error?: string | null; result?: Json | null; tool?: string | null; updated_at?: string };
+        Relationships: [];
+      };
       script_readings: {
         Row: { id: string; owner_id: string; file_id: string; series_id: string; parser: number; season_number: number | null; outline: Json; reading: Json; warnings: string[]; read_at: string };
         Insert: { id?: string; owner_id?: string; file_id: string; series_id: string; parser: number; season_number?: number | null; outline: Json; reading: Json; warnings?: string[]; read_at?: string };

@@ -41,3 +41,9 @@ export function requestWatermark(jobId: string): Promise<boolean> {
 export function requestFaces(jobId: string): Promise<boolean> {
   return callWorker("/faces", { jobId });
 }
+
+/** Asks the worker to find an episode's shots, or a song's beats. Fire and forget, like thumbnails. */
+export async function requestReading(fileId: string, kind: string): Promise<void> {
+  if (kind === "episode") await callWorker("/shots", { fileId });
+  else if (kind === "song") await callWorker("/beats", { fileId });
+}

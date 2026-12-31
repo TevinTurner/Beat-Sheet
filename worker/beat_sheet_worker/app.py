@@ -1,12 +1,13 @@
-"""The Modal app: the ping from milestone 0, then thumbnails and the watermark station (milestone 2).
+"""The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
+then shots and beats (milestone 3).
 
-The web app calls POST /thumbnail with a file id, or POST /watermark with a job id, plus the
-shared secret; the worker answers at once and does the work in the background. Shots and beats
-come next (docs/BUILD-ORDER.md).
+The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
+id, plus the shared secret; the worker answers at once and does the work in the background.
 """
 
 import modal
 
+from beat_sheet_worker import beats as beat_model
 from beat_sheet_worker.faces import MODEL, MODEL_SHA256, MODEL_URL
 
 image = (
@@ -19,6 +20,7 @@ image = (
         "pillow==13.0.0",
         "numpy==2.6.0",
         "opencv-python-headless==5.1.0.95",
+        "scenedetect==0.7.4",
     )
     # The face finder's model: downloaded once when the image is built, and refused unless it
     # matches the checksum we tested with.
@@ -26,6 +28,28 @@ image = (
         f"mkdir -p {MODEL.parent}",
         f"curl -fsSL -o {MODEL} {MODEL_URL}",
         f"echo '{MODEL_SHA256}  {MODEL}' | sha256sum -c -",
+    )
+    .add_local_python_source("beat_sheet_worker")
+)
+
+# Beats need PyTorch (CPU build), so they get their own image and the others stay small.
+beats_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "curl")
+    .pip_install("torch==2.16.0", "torchaudio==2.11.1", index_url="https://download.pytorch.org/whl/cpu")
+    .pip_install(
+        "httpx==0.29.0",
+        "numpy==2.6.0",
+        "beat-this==1.1.0",
+        "einops==0.8.2",
+        "rotary-embedding-torch==0.9.2",
+        "soxr==1.2.0",
+    )
+    # Beat This!'s model, checked against the checksum we tested with.
+    .run_commands(
+        f"mkdir -p {beat_model.MODEL.parent}",
+        f"curl -fsSL -o {beat_model.MODEL} {beat_model.MODEL_URL}",
+        f"echo '{beat_model.MODEL_SHA256}  {beat_model.MODEL}' | sha256sum -c -",
     )
     .add_local_python_source("beat_sheet_worker")
 )
@@ -87,11 +111,38 @@ def faces(job_id: str) -> str:
     return find_faces(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), job_id)
 
 
+@app.function(secrets=secrets, timeout=900, retries=0, cpu=2.0, memory=2048)
+def shots(file_id: str) -> str:
+    """Finds where each cut is in an episode and saves the shots."""
+    import os
+
+    from beat_sheet_worker.readings import run_reading
+    from beat_sheet_worker.shots import find_shots
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    return run_reading(db, file_id, "shots", find_shots)
+
+
+@app.function(image=beats_image, secrets=secrets, timeout=900, retries=0, cpu=2.0, memory=4096)
+def beats(file_id: str) -> str:
+    """Finds a song's beats, downbeats and tempo and saves them."""
+    import os
+
+    from beat_sheet_worker.beats import find_beats
+    from beat_sheet_worker.readings import run_reading
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    return run_reading(db, file_id, "beats", find_beats)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
-    POST /thumbnail {"fileId"}, POST /faces {"jobId"} and POST /watermark {"jobId"}.
+    POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"},
+    POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
     """
@@ -115,6 +166,23 @@ def web():
         thumbnail.spawn(file_id)
         return {"queued": True}
 
+    def queue_file(fn, body: dict, secret: str | None):
+        if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
+            return JSONResponse({"error": "not allowed"}, status_code=401)
+        file_id = str(body.get("fileId", ""))
+        if not UUID.match(file_id):
+            return JSONResponse({"error": "unknown file"}, status_code=400)
+        fn.spawn(file_id)
+        return {"queued": True}
+
+    @api.post("/shots")
+    def request_shots(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(shots, body, x_worker_secret)
+
+    @api.post("/beats")
+    def request_beats(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(beats, body, x_worker_secret)
+
     def queue_job(fn, body: dict, secret: str | None):
         if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
             return JSONResponse({"error": "not allowed"}, status_code=401)
@@ -137,7 +205,8 @@ def web():
 
 @app.function(secrets=secrets, timeout=1800)
 def backfill() -> dict:
-    """Makes a thumbnail for every ready file that doesn't have one yet, and waits for them.
+    """Makes a thumbnail for every ready file that doesn't have one yet, and finds shots and beats
+    for every episode and song that has none yet, and waits for them.
 
     It waits (rather than queueing and returning) so it also works from `modal run`, whose
     temporary app would otherwise stop and cancel the queued jobs. Returns counts, never file data.
@@ -153,7 +222,23 @@ def backfill() -> dict:
     results = list(thumbnail.map(ids, return_exceptions=True))
     made = sum(r == "made" for r in results)
     failed = sum(isinstance(r, BaseException) for r in results)
-    return {"found": len(ids), "made": made, "skipped": len(ids) - made - failed, "failed": failed}
+
+    # Shots and beats for episodes and songs uploaded before they existed.
+    todo = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]).missing_readings()
+    episodes = [f["id"] for f in todo if f["kind"] == "episode"]
+    songs = [f["id"] for f in todo if f["kind"] == "song"]
+    read = [*shots.map(episodes, return_exceptions=True), *beats.map(songs, return_exceptions=True)]
+    return {
+        "found": len(ids),
+        "made": made,
+        "skipped": len(ids) - made - failed,
+        "failed": failed,
+        "shots_and_beats": {
+            "found": len(todo),
+            "done": sum(r == "done" for r in read),
+            "failed": sum(isinstance(r, BaseException) for r in read),
+        },
+    }
 
 
 @app.function(secrets=secrets, timeout=900, schedule=modal.Cron("23 9 * * *"))

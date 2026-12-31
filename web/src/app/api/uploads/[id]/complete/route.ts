@@ -3,7 +3,7 @@ import { fail, guard, isUuid } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
 import { allowedDescription, isAllowed, KIND_LABEL, mimeOf, sniff, THUMB_KINDS, type Kind } from "@/lib/files";
 import { readScriptFile } from "@/lib/script-reading";
-import { requestThumbnail } from "@/lib/worker";
+import { requestReading, requestThumbnail } from "@/lib/worker";
 
 /**
  * Step 2 of an upload: checks what actually arrived. Reads the first bytes to confirm the real
@@ -70,5 +70,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/uploads
   if (kind === "script") await readScriptFile(supabase, { ...file, status: "ready" });
   // After the response is sent, ask the worker for a thumbnail.
   if (THUMB_KINDS.includes(kind)) after(() => requestThumbnail(id));
+  // And to find an episode's shots or a song's beats.
+  if (kind === "episode" || kind === "song") after(() => requestReading(id, kind));
   return NextResponse.json({ status: "ready" });
 }
