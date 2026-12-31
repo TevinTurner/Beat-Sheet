@@ -4,6 +4,7 @@ import { storageUsed } from "@/lib/storage-use";
 import { readingSummary } from "@/lib/media-readings";
 import type { ScriptReading } from "@/lib/fountain";
 import type { Outline } from "@/lib/script-outline";
+import { shotNotesCeilingUsd, shotNotesProblem, type Shot, type ShotNotesRow } from "@/lib/shot-notes";
 import { storyNotesCeilingUsd, type StoryNotesRow } from "@/lib/story-notes";
 import { createClient } from "@/lib/supabase/server";
 import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
@@ -11,7 +12,7 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story] =
+  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story, shotRows] =
     await Promise.all([
       supabase
         .from("series")
@@ -42,6 +43,8 @@ export async function loadLibrary() {
       supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
       // What Claude found in each script, after the worker checked it (Read with AI).
       supabase.from("story_notes").select("file_id, status, error, notes, updated_at"),
+      // What Claude saw in each episode's shots, after the worker checked it (Read with AI).
+      supabase.from("shot_notes").select("file_id, status, error, notes, updated_at"),
     ]);
   // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
   const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
@@ -64,6 +67,32 @@ export async function loadLibrary() {
   const goneAt = new Set(goneSeries.map((x) => `${x.id}|${Date.parse(x.deleted_at!)}`));
   const deletedFiles = withThumbs.filter((f) => f.deleted_at);
   const used = await storageUsed(supabase);
+
+  // For each episode video: what must happen before its shots can be read, and the most it can cost.
+  const readingOf = new Map((readings.data ?? []).map((r) => [r.file_id, r]));
+  const storyDone = new Set((story.data ?? []).filter((n) => n.status === "done").map((n) => n.file_id));
+  const shotReady = live.files.flatMap((f) => {
+    if (f.kind !== "episode" || f.source_file_id || f.status !== "ready" || !f.episode_id) return [];
+    const episode = (episodes.data ?? []).find((e) => e.id === f.episode_id);
+    if (!episode) return [];
+    const script = live.files.find(
+      (x) =>
+        x.kind === "script" && x.series_id === f.series_id && !x.season_id && !x.source_file_id && x.status === "ready",
+    );
+    const sr = script ? readingOf.get(script.id) : undefined;
+    const m = found.get(f.id);
+    const shots =
+      m?.status === "done" ? (((m.result as { shots?: Shot[] } | null)?.shots ?? null) as Shot[] | null) : null;
+    const problem = shotNotesProblem({
+      shots,
+      outline: (sr?.outline as unknown as Outline | undefined) ?? null,
+      storyNotesDone: Boolean(script && storyDone.has(script.id)),
+      episode,
+    });
+    const ceiling =
+      sr && shots ? shotNotesCeilingUsd(sr.reading as unknown as ScriptReading, episode.number, shots) : null;
+    return [{ file_id: f.id, episode_id: episode.id, problem, ai_ceiling_usd: ceiling }];
+  });
   return {
     failed: [series, seasons, episodes, collections, members, files].some((r) => r.error),
     data: {
@@ -94,6 +123,8 @@ export async function loadLibrary() {
         ai_ceiling_usd: storyNotesCeilingUsd(reading as unknown as ScriptReading),
       })),
       storyNotes: (story.data ?? []) as unknown as StoryNotesRow[],
+      shotNotes: (shotRows.data ?? []) as unknown as ShotNotesRow[],
+      shotReady,
     },
   };
 }

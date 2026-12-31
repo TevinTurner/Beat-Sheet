@@ -72,6 +72,12 @@ export type Database = {
         Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
         Relationships: [];
       };
+      shot_notes: {
+        Row: { id: string; owner_id: string; file_id: string; episode_id: string | null; script_file_id: string | null; status: string; error: string | null; notes: Json | null; model: string | null; batch_id: string | null; usage_id: string | null; updated_at: string };
+        Insert: { id?: string; owner_id: string; file_id: string; episode_id?: string | null; script_file_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; episode_id?: string | null; script_file_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
+        Relationships: [];
+      };
       script_readings: {
         Row: { id: string; owner_id: string; file_id: string; series_id: string; parser: number; season_number: number | null; outline: Json; reading: Json; warnings: string[]; read_at: string };
         Insert: { id?: string; owner_id?: string; file_id: string; series_id: string; parser: number; season_number?: number | null; outline: Json; reading: Json; warnings?: string[]; read_at?: string };

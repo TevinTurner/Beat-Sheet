@@ -1,5 +1,5 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
-then shots and beats, and story notes read by Claude (milestone 3).
+then shots and beats, and story notes and shot notes read by Claude (milestone 3).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -153,11 +153,30 @@ def story_notes(file_id: str) -> str:
     return run_story_notes(db, file_id, client)
 
 
+@app.function(secrets=secrets, timeout=24 * 3600, retries=0, cpu=1.0, memory=2048)
+def shot_notes(file_id: str) -> str:
+    """Reads an episode's shots with Claude (when the owner presses Read with AI): frames from each
+    shot, with the script and story notes, through the Batch API at half price. The cost is reserved
+    against the monthly cap first; nothing is sent if it won't fit. Waits for the batch (usually
+    minutes, at most a day), then saves the checked notes."""
+    import os
+
+    import anthropic
+
+    from beat_sheet_worker.shot_notes import run_shot_notes
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=600)
+    return run_shot_notes(db, file_id, client)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
     POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
+    POST /shot-notes {"fileId"},
     POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
@@ -202,6 +221,10 @@ def web():
     @api.post("/story-notes")
     def request_story_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(story_notes, body, x_worker_secret)
+
+    @api.post("/shot-notes")
+    def request_shot_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(shot_notes, body, x_worker_secret)
 
     def queue_job(fn, body: dict, secret: str | None):
         if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):

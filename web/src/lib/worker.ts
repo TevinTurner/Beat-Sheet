@@ -52,3 +52,8 @@ export async function requestReading(fileId: string, kind: string): Promise<void
 export function requestStoryNotes(fileId: string): Promise<boolean> {
   return callWorker("/story-notes", { fileId });
 }
+
+/** Asks the worker to read an episode's shots with Claude (Batch API). Returns false if the worker couldn't be reached. */
+export function requestShotNotes(fileId: string): Promise<boolean> {
+  return callWorker("/shot-notes", { fileId });
+}
