@@ -146,6 +146,12 @@ function Notes({
           </ul>
         </details>
       )}
+      {(notes.held_back ?? 0) > 0 && (
+        <p className={s.muted}>
+          {plural(notes.held_back ?? 0, "strong line")} came from a moment kept out of promos, so{" "}
+          {notes.held_back === 1 ? "it was" : "they were"} left out.
+        </p>
+      )}
       {notes.dropped > 0 && (
         <p className={s.muted}>
           {plural(notes.dropped, "suggestion")} didn&apos;t match the script and {notes.dropped === 1 ? "was" : "were"}{" "}

@@ -43,9 +43,12 @@ one-sentence summary in plain words. Use only the kinds that the episode has.
 - keep_out: what a promo for this episode must never show, because it gives away the ending, a \
 twist or a reveal. Name the scene, the lines that give it away (or none if the whole scene does), \
 and why, in one sentence.
-- strong_lines: lines that would make someone stop scrolling, without giving anything away. Use \
-"hook" for an opening line, "text_card" for a line to set as on-screen text, and "caption" for a \
-dialogue moment worth hearing. Voice-over and off-screen lines suit text cards.
+- strong_lines: spoken lines (dialogue, voice-over or off-screen) that would make someone stop \
+scrolling. Never a stage direction or description. A strong line must not give away or hint at a \
+turn, twist, ending or reveal, in its own episode or a later one: a promo can show it before anyone \
+has seen the episode. Leave out any line from a scene or line you put in keep_out. If in doubt, \
+leave it out. Use "hook" for an opening line, "text_card" for a line to set as on-screen text, and \
+"caption" for a dialogue moment worth hearing. Voice-over and off-screen lines suit text cards.
 
 Then, for the whole season:
 - memory_scenes: every flashback, dream and imagined scene (marked FLASHBACK, DREAM or IMAGINED), \
@@ -270,7 +273,7 @@ def clean_notes(raw: dict, reading: dict) -> dict:
                 lid not in lines
                 or lid in seen
                 or episode_of.get(lines[lid][1]["id"]) != n
-                or lines[lid][0]["type"] == "transition"
+                or lines[lid][0]["type"] != "dialogue"
                 or s.get("use") not in LINE_USES
                 or len(clean["strong_lines"]) >= MAX_LINES
             ):
@@ -318,6 +321,20 @@ def clean_notes(raw: dict, reading: dict) -> dict:
                     {"scene": sid, "heading": verdict["heading"], "lines": [], "why": verdict["why"]}
                 )
 
+    # A strong line is shown as safe for promos, so none may come from a spot kept out of them,
+    # whatever Claude says: a kept-out line, a whole kept-out scene, or a revealing memory scene.
+    held_back = 0
+    for ep in by_number.values():
+        blocked_lines = {lid for k in ep["keep_out"] for lid in k["lines"]}
+        blocked_scenes = {k["scene"] for k in ep["keep_out"] if not k["lines"]}
+        safe = []
+        for sl in ep["strong_lines"]:
+            if sl["line"] in blocked_lines or lines[sl["line"]][1]["id"] in blocked_scenes:
+                held_back += 1
+            else:
+                safe.append(sl)
+        ep["strong_lines"] = safe
+
     names = {c["name"].upper(): c["name"] for c in reading.get("characters", [])}
     characters, named = [], set()
     for c in _items(raw.get("characters")):
@@ -333,6 +350,7 @@ def clean_notes(raw: dict, reading: dict) -> dict:
         "memory_scenes": memory,
         "characters": characters,
         "dropped": dropped,
+        "held_back": held_back,
     }
 
 
