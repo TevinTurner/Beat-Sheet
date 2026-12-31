@@ -30,6 +30,7 @@ import { STUCK_AFTER_MS } from "@/lib/attention";
 import type { Destination } from "@/lib/bulk";
 import { episodeProgress, formatDay, passed, postedWhere, STAGE_LABEL, type Stage } from "@/lib/stages";
 import { StageTrack } from "./stage-track";
+import { pieceCount } from "@/lib/pieces";
 import type { StoryNotesRow } from "@/lib/story-notes";
 import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
@@ -285,7 +286,6 @@ export function Library({
         (!unmarkedOnly || (view.type !== "deleted" && needsWatermark(f, watermarked))),
     );
   }, [visible, query, kindFilter, unmarkedOnly, view.type, watermarked]);
-  const liveIds = useMemo(() => new Set(data.files.map((f) => f.id)), [data.files]);
   const shownIds = useMemo(() => new Set(shown.map((f) => f.id)), [shown]);
   const selectedIds = [...selected].filter((id) => shownIds.has(id));
   const selectedFiles = shown.filter((f) => selected.has(f.id));
@@ -865,7 +865,7 @@ export function Library({
             onClick={() => go({ type: "collection", id: x.id })}
             {...dropProps(`collection:${x.id}`, { type: "collection", collectionId: x.id })}
           >
-            {x.name} <span className={s.count}>{x.file_ids.filter((id) => liveIds.has(id)).length}</span>
+            {x.name} <span className={s.count}>{pieceCount(data.files.filter((f) => x.file_ids.includes(f.id)))}</span>
           </button>
         ))}
 
@@ -1485,7 +1485,7 @@ function FileList({ files, ...rest }: ListProps) {
         <div key={k} className={s.kindGroup}>
           <h4 className={s.kindHead}>
             {k === "episode" ? "Episode video" : KIND_GROUP[k]}{" "}
-            <span className={s.count}>{files.filter((f) => f.kind === k && !f.source_file_id).length}</span>
+            <span className={s.count}>{pieceCount(files.filter((f) => f.kind === k))}</span>
           </h4>
           <OneKind files={files.filter((f) => f.kind === k)} {...rest} />
         </div>

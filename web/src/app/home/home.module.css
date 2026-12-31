@@ -421,3 +421,10 @@
 @media (max-width: 640px) {
   .nextRow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
+
+/* A file with no thumbnail shows its kind's line icon, like the Library's tiles. */
+.frame, .thumb { display: grid; place-items: center; }
+.kindIcon {
+  width: 34%; max-width: 56px; height: auto; fill: none; stroke: rgb(236 228 210 / 0.7); stroke-width: 1.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}

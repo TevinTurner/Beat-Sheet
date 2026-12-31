@@ -10,6 +10,7 @@ import { IdleGuard } from "../library/idle-guard";
 import type { LibraryData } from "../library/library";
 import { Viewer } from "../library/viewer";
 import { StageTrack } from "../library/stage-track";
+import { KindIcon } from "../library/tile";
 import { episodeProgress, formatDay } from "@/lib/stages";
 import { Tabs } from "../tabs";
 import lib from "../library/library.module.css";
@@ -38,7 +39,8 @@ function postedLine(days: (string | null)[]): string {
 export function Home({ data, loadError, items }: { data: LibraryData; loadError: boolean; items: Attention[] }) {
   const [viewing, setViewing] = useState<string | null>(null);
   const ready = useMemo(() => data.files.filter((f) => f.status === "ready"), [data.files]);
-  const recent = ready.slice(0, 5);
+  // A watermarked copy shows the same picture as its original, so only originals are listed.
+  const recent = ready.filter((f) => !f.source_file_id).slice(0, 5);
   const used = data.storage?.used ?? storedBytes(data.files);
   const share = used / STORAGE_LIMIT_BYTES;
 
@@ -66,7 +68,10 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
       counts,
       bytes: files.reduce((sum, f) => sum + f.size_bytes, 0),
       latest: files[0]?.created_at ?? null,
-      frames: files.slice(0, 4).map((f) => ({ kind: f.kind, url: f.thumb_url ?? null })),
+      frames: files
+        .filter((f) => !f.source_file_id)
+        .slice(0, 4)
+        .map((f) => ({ kind: f.kind, url: f.thumb_url ?? null })),
       episodes: eps.filter((e) => e.series.id === series.id),
     };
   });
@@ -152,9 +157,11 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                     <span className={s.frames} aria-hidden="true">
                       {[0, 1, 2, 3].map((i) => (
                         <span key={i} className={`${s.frame} ${s[`t_${c.frames[i]?.kind ?? "none"}`] ?? ""}`}>
-                          {c.frames[i]?.url && (
+                          {c.frames[i]?.url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={c.frames[i].url!} alt="" loading="lazy" className={s.frameImg} />
+                          ) : (
+                            c.frames[i] && <KindIcon kind={c.frames[i].kind} className={s.kindIcon} />
                           )}
                         </span>
                       ))}
@@ -212,9 +219,11 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                     <li key={f.id}>
                       <button className={s.file} onClick={() => setViewing(f.id)}>
                         <span className={`${s.thumb} ${s[`t_${f.kind}`] ?? ""}`}>
-                          {f.thumb_url && (
+                          {f.thumb_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={f.thumb_url} alt="" loading="lazy" className={s.thumbImg} />
+                          ) : (
+                            <KindIcon kind={f.kind} className={s.kindIcon} />
                           )}
                           <span className={s.kind}>{KIND_LABEL[f.kind as Kind] ?? f.kind}</span>
                           {f.kind === "episode" && (
