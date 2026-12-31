@@ -292,7 +292,7 @@ export function MoveDialog({
             )}
             <p className={s.muted}>
               Watermarked copies move with their originals. Collections stay as they are.
-              {hasScripts && " A script always goes to the whole series, since a series has one script."}
+              {hasScripts && " The script and songs always go to the whole series, so any episode can use them."}
             </p>
           </>
         )}

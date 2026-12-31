@@ -3,6 +3,12 @@
 export const KINDS = ["episode", "still", "song", "script", "logo"] as const;
 /** What can be uploaded to the library. Watermark logos go in Settings → Watermarks instead. */
 export const UPLOAD_KINDS = ["episode", "still", "song", "script"] as const;
+/**
+ * Kinds that always belong to the whole series, never a season or episode: the series' one script,
+ * and its songs, which any episode's promo can use.
+ */
+export const SERIES_WIDE_KINDS: readonly string[] = ["script", "song"];
+export const isSeriesWide = (kind: string) => SERIES_WIDE_KINDS.includes(kind);
 export type Kind = (typeof KINDS)[number];
 
 export const KIND_LABEL: Record<Kind, string> = {
