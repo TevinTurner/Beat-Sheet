@@ -1,4 +1,5 @@
-"""The daily tidy-up: files in Recently deleted for more than KEEP_DAYS are removed for good.
+"""The daily tidy-up: files in Recently deleted for more than KEEP_DAYS are removed for good,
+then deleted series that have waited that long and hold no files (their seasons and episodes go too).
 
 Their stored file and thumbnail go first, then the row (its watermark jobs go with it). Copies
 made from a removed original stay, unlinked. Matches KEEP_DAYS in web/src/lib/bulk.ts.
@@ -15,6 +16,7 @@ class Db(Protocol):
     def expired_deleted(self, before: str, limit: int) -> list[dict]: ...
     def remove_objects(self, paths: list[str]) -> None: ...
     def delete_files(self, ids: list[str]) -> None: ...
+    def delete_empty_series(self, before: str) -> int: ...
 
 
 def purge_expired(db: Db, now: datetime | None = None) -> int:
@@ -28,4 +30,6 @@ def purge_expired(db: Db, now: datetime | None = None) -> int:
         removed += len(rows)
         if len(rows) < BATCH:
             break
+    # A deleted series' files are marked at the same moment, so they've just gone; then the series.
+    db.delete_empty_series(before)
     return removed

@@ -19,6 +19,7 @@ import {
   type Placement,
 } from "@/lib/watermarks";
 import { AppHeader } from "../app-header";
+import { ConfirmDialog } from "../library/bulk-ui";
 import { IdleGuard } from "../library/idle-guard";
 import { sendFile } from "../library/upload";
 import { Frame } from "../watermark/frame";
@@ -236,30 +237,22 @@ export function SettingsScreen({
                     </button>
                   )}
                   <span className={s.grow} />
-                  {!confirming ? (
-                    <button className={lib.ghost} disabled={busy} onClick={() => setConfirming(true)}>
-                      Delete…
-                    </button>
-                  ) : (
-                    <span className={s.confirm} role="group" aria-label="Confirm delete">
-                      <span>Delete {current.name}? Copies already made keep their watermark.</span>
-                      <button
-                        className={lib.danger}
-                        disabled={busy}
-                        onClick={() =>
-                          run(async () => {
-                            await send(`/api/watermarks/${current.id}`, {}, "DELETE");
-                            setPicked(null);
-                            setConfirming(false);
-                          })
-                        }
-                      >
-                        Delete
-                      </button>
-                      <button className={lib.ghost} onClick={() => setConfirming(false)}>
-                        Cancel
-                      </button>
-                    </span>
+                  <button className={lib.ghost} disabled={busy} onClick={() => setConfirming(true)}>
+                    Delete…
+                  </button>
+                  {confirming && (
+                    <ConfirmDialog
+                      title={`Delete “${current.name}”?`}
+                      body="The watermark is removed for good. Copies already made keep their watermark."
+                      action="Delete"
+                      onCancel={() => setConfirming(false)}
+                      onConfirm={async () => {
+                        await send(`/api/watermarks/${current.id}`, {}, "DELETE");
+                        setPicked(null);
+                        setConfirming(false);
+                        router.refresh();
+                      }}
+                    />
                   )}
                 </div>
                 <p role="status" className={lib.ok}>

@@ -10,7 +10,7 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 export async function loadLibrary() {
   const supabase = await createClient();
   const [series, seasons, episodes, collections, members, files, watermarks, readings, media] = await Promise.all([
-    supabase.from("series").select("id, title, description, default_watermark_id").order("created_at"),
+    supabase.from("series").select("id, title, description, default_watermark_id, deleted_at").order("created_at"),
     supabase.from("seasons").select("id, series_id, number").order("number"),
     supabase
       .from("episodes")
@@ -49,11 +49,24 @@ export async function loadLibrary() {
   // Deleted files wait in Recently deleted. Of the rest, only current versions show; earlier ones
   // are listed with the file that replaced them.
   const live = currentFiles(withThumbs.filter((f) => !f.deleted_at));
+  // Deleted series wait in Recently deleted with the files deleted at the same moment.
+  const liveSeries = (series.data ?? []).filter((x) => !x.deleted_at);
+  const goneSeries = (series.data ?? []).filter((x) => x.deleted_at);
+  const goneAt = new Set(goneSeries.map((x) => `${x.id}|${Date.parse(x.deleted_at!)}`));
+  const deletedFiles = withThumbs.filter((f) => f.deleted_at);
   const used = await storageUsed(supabase);
   return {
     failed: [series, seasons, episodes, collections, members, files].some((r) => r.error),
     data: {
-      series: series.data ?? [],
+      series: liveSeries,
+      deletedSeries: goneSeries.map((x) => ({
+        id: x.id,
+        title: x.title,
+        deleted_at: x.deleted_at!,
+        files: deletedFiles.filter(
+          (f) => f.series_id === x.id && Date.parse(f.deleted_at!) === Date.parse(x.deleted_at!),
+        ).length,
+      })),
       seasons: seasons.data ?? [],
       episodes: episodes.data ?? [],
       collections: (collections.data ?? []).map((c) => ({
@@ -64,7 +77,8 @@ export async function loadLibrary() {
       earlier: live.earlier,
       storage: { used: used ?? 0, limit: STORAGE_LIMIT_BYTES },
       watermarks: watermarks.data ?? [],
-      deleted: withThumbs.filter((f) => f.deleted_at),
+      // Files deleted with a series are listed under that series, not one by one.
+      deleted: deletedFiles.filter((f) => !goneAt.has(`${f.series_id}|${Date.parse(f.deleted_at!)}`)),
       readings: (readings.data ?? []).map((r) => ({ ...r, outline: r.outline as unknown as Outline })),
     },
   };

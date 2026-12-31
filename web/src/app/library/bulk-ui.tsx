@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { daysLeft, type Destination } from "@/lib/bulk";
 import { formatBytes } from "@/lib/files";
-import type { Collection, Episode, FileRow, Season, Series } from "./library";
+import type { Collection, DeletedSeries, Episode, FileRow, Season, Series } from "./library";
 import { Tile } from "./tile";
 import s from "./library.module.css";
 
@@ -500,19 +500,25 @@ export function ConfirmDialog({
 
 /** Files in Recently deleted: how long each has left, and Restore or Delete for good. */
 export function DeletedList({
+  series = [],
+  onRestoreSeries,
+  onPurgeSeries,
   files,
   selected,
   onSelect,
   onRestore,
   onPurge,
 }: {
+  series?: DeletedSeries[];
+  onRestoreSeries?: (id: string) => void;
+  onPurgeSeries?: (target: DeletedSeries) => void;
   files: FileRow[];
   selected: Set<string>;
   onSelect: (id: string, shift: boolean) => void;
   onRestore: (ids: string[]) => void;
   onPurge: (ids: string[]) => void;
 }) {
-  if (!files.length)
+  if (!files.length && !series.length)
     return (
       <div className={s.empty}>
         <p className={s.emptyTitle}>Nothing in Recently deleted.</p>
@@ -522,35 +528,71 @@ export function DeletedList({
   return (
     <>
       <p className={s.muted}>Deleted files wait here for 30 days, then they&apos;re removed for good.</p>
-      <ul className={s.files}>
-        {files.map((f) => {
-          const left = f.deleted_at ? daysLeft(f.deleted_at) : 30;
-          return (
-            <li key={f.id} className={s.file}>
-              <Check id={f.id} name={f.original_name} checked={selected.has(f.id)} onSelect={onSelect} />
-              <Tile kind={f.kind} url={f.thumb_url} />
-              <span className={s.fileMain}>
-                <span className={s.fileName} title={f.original_name}>
-                  {f.original_name}
+      {series.length > 0 && (
+        <ul className={s.files} aria-label="Deleted series">
+          {series.map((x) => {
+            const left = daysLeft(x.deleted_at);
+            return (
+              <li key={x.id} className={`${s.file} ${s.seriesRow}`}>
+                <span className={s.seriesMark} aria-hidden="true">
+                  ▤
                 </span>
-                <span className={s.sub}>
-                  {f.source_file_id && <span className={s.copyBadge}>Watermarked</span>}
-                  <span>{left === 0 ? "Removed today" : `${left} ${left === 1 ? "day" : "days"} left`}</span>
-                  <span>{formatBytes(f.size_bytes)}</span>
+                <span className={s.fileMain}>
+                  <span className={s.fileName} title={x.title}>
+                    {x.title}
+                  </span>
+                  <span className={s.sub}>
+                    <span className={s.copyBadge}>Series</span>
+                    <span>
+                      {x.files} {x.files === 1 ? "file" : "files"} with it
+                    </span>
+                    <span>{left === 0 ? "Removed today" : `${left} ${left === 1 ? "day" : "days"} left`}</span>
+                  </span>
                 </span>
-              </span>
-              <span className={s.deletedActions}>
-                <button className={s.link} onClick={() => onRestore([f.id])}>
-                  Restore
-                </button>
-                <button className={s.link} onClick={() => onPurge([f.id])}>
-                  Delete for good
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+                <span className={s.deletedActions}>
+                  <button className={s.link} onClick={() => onRestoreSeries?.(x.id)}>
+                    Restore series
+                  </button>
+                  <button className={s.link} onClick={() => onPurgeSeries?.(x)}>
+                    Delete for good
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {files.length > 0 && (
+        <ul className={s.files}>
+          {files.map((f) => {
+            const left = f.deleted_at ? daysLeft(f.deleted_at) : 30;
+            return (
+              <li key={f.id} className={s.file}>
+                <Check id={f.id} name={f.original_name} checked={selected.has(f.id)} onSelect={onSelect} />
+                <Tile kind={f.kind} url={f.thumb_url} />
+                <span className={s.fileMain}>
+                  <span className={s.fileName} title={f.original_name}>
+                    {f.original_name}
+                  </span>
+                  <span className={s.sub}>
+                    {f.source_file_id && <span className={s.copyBadge}>Watermarked</span>}
+                    <span>{left === 0 ? "Removed today" : `${left} ${left === 1 ? "day" : "days"} left`}</span>
+                    <span>{formatBytes(f.size_bytes)}</span>
+                  </span>
+                </span>
+                <span className={s.deletedActions}>
+                  <button className={s.link} onClick={() => onRestore([f.id])}>
+                    Restore
+                  </button>
+                  <button className={s.link} onClick={() => onPurge([f.id])}>
+                    Delete for good
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }

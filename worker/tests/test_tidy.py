@@ -8,6 +8,7 @@ class FakeDb:
         self.rows = rows
         self.removed_paths: list[str] = []
         self.before = None
+        self.series_before = None
 
     def expired_deleted(self, before, limit):
         self.before = before
@@ -18,6 +19,11 @@ class FakeDb:
 
     def delete_files(self, ids):
         self.rows = [r for r in self.rows if r["id"] not in ids]
+
+    def delete_empty_series(self, before):
+        assert self.rows == [], "series go only after their files"
+        self.series_before = before
+        return 0
 
 
 def test_removes_stored_files_thumbnails_and_rows():
@@ -40,3 +46,9 @@ def test_works_through_more_than_one_batch():
 
 def test_nothing_to_do():
     assert purge_expired(FakeDb([])) == 0
+
+
+def test_then_removes_empty_deleted_series_with_the_same_cutoff():
+    db = FakeDb([{"id": "a", "storage_path": "p", "thumb_path": None}])
+    purge_expired(db, datetime(2027, 2, 1, tzinfo=UTC))
+    assert db.series_before == db.before

@@ -68,7 +68,7 @@ The face model is downloaded when the image is built, from OpenCV's model zoo, a
 
 ## Recently deleted (daily tidy-up)
 
-Deleting a file in the Library only marks it (`files.deleted_at`); it waits in Recently deleted for 30 days and can be restored. Once a day `tidy_deleted` (a Modal schedule, `beat_sheet_worker/tidy.py`) removes files deleted more than 30 days ago: their stored file and thumbnail, then the row. It only ever touches files that have been in Recently deleted for more than 30 days. `KEEP_DAYS` matches `web/src/lib/bulk.ts`.
+Deleting a file in the Library only marks it (`files.deleted_at`); it waits in Recently deleted for 30 days and can be restored. Once a day `tidy_deleted` (a Modal schedule, `beat_sheet_worker/tidy.py`) removes files deleted more than 30 days ago: their stored file and thumbnail, then the row. It only ever touches files that have been in Recently deleted for more than 30 days. Then it removes deleted series (`series.deleted_at`) that have waited 30 days and no longer hold any files; their seasons and episodes go with them. `KEEP_DAYS` matches `web/src/lib/bulk.ts`.
 
 ### Setting it up (once)
 
