@@ -40,6 +40,8 @@ export type Series = {
   /** The watermark the Watermark tab starts with for this series; empty means the account default. */
   default_watermark_id?: string | null;
 };
+/** A series in Recently deleted. */
+export type DeletedSeries = { id: string; title: string; deleted_at: string; files: number };
 export type Season = { id: string; series_id: string; number: number };
 export type Episode = {
   id: string;
@@ -86,6 +88,8 @@ export type LibraryData = {
   files: FileRow[];
   /** Files in Recently deleted (30 days, then removed for good). */
   deleted?: FileRow[];
+  /** Series in Recently deleted, each with how many files went with it. */
+  deletedSeries?: DeletedSeries[];
   /** Earlier versions of each current file, newest first. */
   earlier?: Record<string, FileRow[]>;
   storage?: { used: number; limit: number };
@@ -181,6 +185,9 @@ export function Library({
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const [moving, setMoving] = useState<string[] | null>(null);
   const [purging, setPurging] = useState<string[] | null>(null);
+  const [deletingFiles, setDeletingFiles] = useState<string[] | null>(null);
+  const [deletingSeries, setDeletingSeries] = useState<string | null>(null);
+  const [purgingSeries, setPurgingSeries] = useState<DeletedSeries | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [overTarget, setOverTarget] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<FileRow | null>(null);
@@ -306,13 +313,13 @@ export function Library({
 
   // Esc clears the selection (when no dialog is open).
   useEffect(() => {
-    if (!selected.size || moving || collecting || purging || viewing || editing || pending) return;
+    if (!selected.size || moving || collecting || purging || deletingFiles || viewing || editing || pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelected(new Set());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected.size, moving, collecting, purging, viewing, editing, pending]);
+  }, [selected.size, moving, collecting, purging, deletingFiles, viewing, editing, pending]);
 
   async function bulk(body: unknown): Promise<string[]> {
     return (await postJson<{ ids: string[] }>("/api/files/bulk", body)).ids;
@@ -355,6 +362,35 @@ export function Library({
     setPurging(null);
     setSelected(new Set());
     setToast({ message: `Deleted ${count(done.length)} for good.` });
+    router.refresh();
+  }
+
+  async function setSeriesDeleted(id: string, deleted: boolean, undoing = false) {
+    const res = await fetch(`/api/series/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ deleted }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? "That didn't work. Try again.");
+    const title = [...data.series, ...(data.deletedSeries ?? [])].find((x) => x.id === id)?.title ?? "the series";
+    if (deleted) {
+      setDeletingSeries(null);
+      if ((view.type === "series" && view.id === id) || view.type === "episode") go({ type: "all" });
+      setToast({
+        message: `Deleted “${title}” and ${count(json.files ?? 0)}. They're in Recently deleted for 30 days.`,
+        undo: () => void setSeriesDeleted(id, false, true).catch((err) => setNotice(err.message)),
+      });
+    } else setToast({ message: undoing ? "Undone." : `Restored “${title}” and ${count(json.files ?? 0)}.` });
+    router.refresh();
+  }
+
+  async function purgeSeries(target: DeletedSeries) {
+    const res = await fetch(`/api/series/${target.id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? "That didn't work. Try again.");
+    setPurgingSeries(null);
+    setToast({ message: `Deleted “${target.title}” for good.` });
     router.refresh();
   }
 
@@ -664,8 +700,9 @@ export function Library({
     setViewing({ ids: list.filter((x) => x.status === "ready").map((x) => x.id), id: f.id });
   }
 
+  // Every delete asks first, in a popup.
   function deleteFile(f: FileRow) {
-    void removeFiles([f.id]);
+    setDeletingFiles([f.id]);
   }
 
   const openCollection = view.type === "collection" ? data.collections.find((c) => c.id === view.id) : undefined;
@@ -710,7 +747,7 @@ export function Library({
     onSelect: select,
     onDragFiles: dragFiles,
   };
-  const deletedCount = data.deleted?.length ?? 0;
+  const deletedCount = (data.deleted?.length ?? 0) + (data.deletedSeries?.length ?? 0);
 
   const activeJobs = jobs.filter((j) => j.state !== "done");
   const doneCount = jobs.filter((j) => j.state === "done").length;
@@ -1034,6 +1071,9 @@ export function Library({
 
         {view.type === "deleted" ? (
           <DeletedList
+            series={data.deletedSeries ?? []}
+            onRestoreSeries={(id) => void setSeriesDeleted(id, false).catch((err) => setNotice(err.message))}
+            onPurgeSeries={setPurgingSeries}
             files={shown}
             selected={selected}
             onSelect={select}
@@ -1134,7 +1174,7 @@ export function Library({
             onUncollect={openCollection ? () => void uncollect(selectedIds, openCollection.id) : undefined}
             onWatermark={watermarkSelected}
             onDownload={() => void downloadSelected()}
-            onDelete={() => void removeFiles(selectedIds)}
+            onDelete={() => setDeletingFiles(selectedIds)}
             onRestore={() => void restoreFiles(selectedIds)}
             onPurge={() => setPurging(selectedIds)}
           />
@@ -1227,6 +1267,44 @@ export function Library({
           onMove={(to) => moveTo(moving, to)}
         />
       )}
+      {deletingFiles && (
+        <ConfirmDialog
+          title={
+            deletingFiles.length === 1
+              ? `Delete “${[...data.files, ...Object.values(data.earlier ?? {}).flat()].find((f) => f.id === deletingFiles[0])?.original_name ?? "this file"}”?`
+              : `Delete ${count(deletingFiles.length)}?`
+          }
+          body={`${deletingFiles.length === 1 ? "It goes" : "They go"} to Recently deleted, with any watermarked copies. You can restore ${deletingFiles.length === 1 ? "it" : "them"} there for 30 days; after that ${deletingFiles.length === 1 ? "it's" : "they're"} removed for good.`}
+          action="Delete"
+          onCancel={() => setDeletingFiles(null)}
+          onConfirm={async () => {
+            const ids = deletingFiles;
+            setDeletingFiles(null);
+            await removeFiles(ids);
+          }}
+        />
+      )}
+      {deletingSeries && (
+        <ConfirmDialog
+          title={`Delete “${data.series.find((x) => x.id === deletingSeries)?.title ?? "this series"}”?`}
+          body={(() => {
+            const n = data.files.filter((f) => f.series_id === deletingSeries).length;
+            return `The series, its seasons and episodes${n ? ` and its ${count(n)}` : ""} go to Recently deleted. You can restore it all there for 30 days; after that it's removed for good.`;
+          })()}
+          action="Delete series"
+          onCancel={() => setDeletingSeries(null)}
+          onConfirm={() => setSeriesDeleted(deletingSeries, true)}
+        />
+      )}
+      {purgingSeries && (
+        <ConfirmDialog
+          title={`Delete “${purgingSeries.title}” for good?`}
+          body="The series, its seasons and episodes, and all its files (including any already in Recently deleted) are removed from storage now, instead of after 30 days. This can't be undone."
+          action="Delete for good"
+          onCancel={() => setPurgingSeries(null)}
+          onConfirm={() => purgeSeries(purgingSeries)}
+        />
+      )}
       {purging && (
         <ConfirmDialog
           title={`Delete ${count(purging.length)} for good?`}
@@ -1246,7 +1324,17 @@ export function Library({
           onEdit={(id) => setEditing({ type: "file", id })}
         />
       )}
-      {editing && <Editor editing={editing} data={data} onDone={() => setEditing(null)} />}
+      {editing && (
+        <Editor
+          editing={editing}
+          data={data}
+          onDone={() => setEditing(null)}
+          onDeleteSeries={(id) => {
+            setEditing(null);
+            setDeletingSeries(id);
+          }}
+        />
+      )}
       {versionsOf && (
         <VersionsDialog
           current={versionsOf}
@@ -1268,7 +1356,7 @@ export function Library({
           }}
           onDelete={(f) => {
             setVersionsOf(null);
-            void removeFiles([f.id]);
+            setDeletingFiles([f.id]);
           }}
         />
       )}
@@ -2181,7 +2269,17 @@ function changedOnly(values: Record<string, string>, initial: Record<string, str
 }
 
 /** The edit popup for a series, an episode or a file, with the fields each one has. */
-function Editor({ editing, data, onDone }: { editing: Editing; data: LibraryData; onDone: () => void }) {
+function Editor({
+  editing,
+  data,
+  onDone,
+  onDeleteSeries,
+}: {
+  editing: Editing;
+  data: LibraryData;
+  onDone: () => void;
+  onDeleteSeries: (id: string) => void;
+}) {
   const router = useRouter();
   const save = (url: string, initial: Record<string, string>) => async (values: Record<string, string>) => {
     await patch(url, changedOnly(values, initial));
@@ -2245,6 +2343,7 @@ function Editor({ editing, data, onDone }: { editing: Editing; data: LibraryData
         ]}
         onSave={saveSeries}
         onCancel={onDone}
+        danger={{ label: "Delete series…", onClick: () => onDeleteSeries(series.id) }}
       />
     );
   }

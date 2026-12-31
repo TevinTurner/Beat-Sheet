@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
 
   // The series and collection must be the owner's (row-level rules hide anything else).
   if (seriesId) {
-    const { data } = await supabase.from("series").select("id").eq("id", seriesId).maybeSingle();
+    const { data } = await supabase.from("series").select("id").eq("id", seriesId).is("deleted_at", null).maybeSingle();
     if (!data) return fail(404, "That series wasn't found.");
   }
   if (collectionId) {

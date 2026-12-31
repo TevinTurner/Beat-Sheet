@@ -22,12 +22,15 @@ export function EditDialog({
   fields,
   onSave,
   onCancel,
+  danger,
 }: {
   title: string;
   subtitle?: string;
   fields: Field[];
   onSave: (values: Record<string, string>) => Promise<void>;
   onCancel: () => void;
+  /** A destructive action shown apart at the bottom left, e.g. Delete series. */
+  danger?: { label: string; onClick: () => void };
 }) {
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, f.initial])));
   const [busy, setBusy] = useState(false);
@@ -148,6 +151,11 @@ export function EditDialog({
           </p>
         )}
         <div className={s.actions}>
+          {danger && (
+            <button type="button" className={s.dangerLink} onClick={danger.onClick} disabled={busy}>
+              {danger.label}
+            </button>
+          )}
           <button type="button" className={s.ghost} onClick={onCancel} disabled={busy}>
             Cancel
           </button>

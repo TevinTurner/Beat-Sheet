@@ -150,7 +150,7 @@ export async function loadStation() {
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500),
-    supabase.from("series").select("id, title, default_watermark_id"),
+    supabase.from("series").select("id, title, default_watermark_id").is("deleted_at", null),
   ]);
   const titles = new Map((series.data ?? []).map((s) => [s.id, s.title]));
   const marks = new Map((series.data ?? []).map((s) => [s.id, s.default_watermark_id]));

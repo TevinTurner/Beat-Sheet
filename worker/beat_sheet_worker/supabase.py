@@ -159,3 +159,25 @@ class Supabase:
             headers={"prefer": "return=minimal"},
         )
         res.raise_for_status()
+
+    def delete_empty_series(self, before: str) -> int:
+        """Removes series deleted before `before` that hold no files. Returns how many."""
+        res = self.http.get(
+            f"{self.url}/rest/v1/series",
+            params={
+                "select": "id,files(id)",
+                "deleted_at": f"lt.{before}",
+                "files": "is.null",
+                "limit": "100",
+            },
+        )
+        res.raise_for_status()
+        ids = [row["id"] for row in res.json()]
+        if ids:
+            gone = self.http.delete(
+                f"{self.url}/rest/v1/series",
+                params={"id": f"in.({','.join(ids)})", "deleted_at": "not.is.null"},
+                headers={"prefer": "return=minimal"},
+            )
+            gone.raise_for_status()
+        return len(ids)

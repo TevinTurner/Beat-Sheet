@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard } from "@/lib/api";
 import { readBulk, withCopies, type Destination } from "@/lib/bulk";
+import { removeEmptyDeletedSeries, removeForGood } from "@/lib/remove-files";
 import { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -45,6 +46,11 @@ export async function POST(request: NextRequest) {
         .not("deleted_at", "is", null)
         .select("id");
       if (error) return fail(500, "Couldn't restore them. Try again.");
+      // A file restored from a deleted series brings its series back too (without its other files).
+      const { data: homes } = await supabase.from("files").select("series_id").in("id", ids);
+      const seriesIds = [...new Set((homes ?? []).flatMap((h) => (h.series_id ? [h.series_id] : [])))];
+      if (seriesIds.length)
+        await supabase.from("series").update({ deleted_at: null }).in("id", seriesIds).not("deleted_at", "is", null);
       return NextResponse.json({ ids: (data ?? []).map((r) => r.id) });
     }
     case "purge": {
@@ -52,6 +58,7 @@ export async function POST(request: NextRequest) {
         return fail(400, "Only files in Recently deleted can be deleted for good.");
       const removed = await removeForGood(supabase, ids);
       if (removed === null) return fail(500, "Couldn't delete the stored files. Try again.");
+      await removeEmptyDeletedSeries(supabase);
       return NextResponse.json({ ids: removed });
     }
     case "collect":
@@ -123,7 +130,12 @@ async function placementFor(
   const missing = (what: string) => ({ error: `That ${what} wasn't found. Refresh and try again.`, status: 404 });
   switch (to.type) {
     case "series": {
-      const { data } = await supabase.from("series").select("id").eq("id", to.seriesId).maybeSingle();
+      const { data } = await supabase
+        .from("series")
+        .select("id")
+        .eq("id", to.seriesId)
+        .is("deleted_at", null)
+        .maybeSingle();
       if (!data) return missing("series");
       return { ok: { series_id: data.id, season_id: null, episode_id: null } };
     }
@@ -144,7 +156,12 @@ async function placementFor(
       return { ok: { series_id: season.series_id, season_id: season.id, episode_id: ep.id } };
     }
     case "newSeason": {
-      const { data: series } = await supabase.from("series").select("id").eq("id", to.seriesId).maybeSingle();
+      const { data: series } = await supabase
+        .from("series")
+        .select("id")
+        .eq("id", to.seriesId)
+        .is("deleted_at", null)
+        .maybeSingle();
       if (!series) return missing("series");
       const found = await supabase
         .from("seasons")
@@ -190,17 +207,4 @@ async function placementFor(
       return { ok: { series_id: season.series_id, season_id: season.id, episode_id: episodeId } };
     }
   }
-}
-
-/** Removes files' stored copies and thumbnails, then their rows. Returns the ids removed, or null. */
-async function removeForGood(supabase: Client, ids: string[]): Promise<string[] | null> {
-  const { data: rows } = await supabase.from("files").select("id, storage_path, thumb_path").in("id", ids);
-  const paths = (rows ?? []).flatMap((r) => (r.thumb_path ? [r.storage_path, r.thumb_path] : [r.storage_path]));
-  if (paths.length) {
-    const removed = await supabase.storage.from("vault").remove(paths);
-    if (removed.error) return null;
-  }
-  // Their watermark jobs go with them (on delete cascade); copies of them stay, unlinked.
-  const { error } = await supabase.from("files").delete().in("id", ids);
-  return error ? null : (rows ?? []).map((r) => r.id);
 }
