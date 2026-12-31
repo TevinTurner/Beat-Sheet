@@ -74,6 +74,8 @@ export type FileRow = {
   outdated?: boolean;
   /** How many versions this file has (only set from 2). */
   version?: number;
+  /** What the worker found, in a few words: "24 shots", "96 BPM, 210 beats". */
+  found?: string | null;
   created_at: string;
 };
 export type LibraryData = {
@@ -1497,6 +1499,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
             </span>
             <span className={s.sub}>
               {formatBytes(f.size_bytes)}
+              {f.found && <> · {f.found}</>}
               {describe && describe(f) && <> · {describe(f)}</>}
             </span>
           </li>
@@ -1529,6 +1532,7 @@ function FileRows({ files, describe, ...a }: ListProps) {
             <span className={s.sub}>
               {label(f)}
               {f.source_file_id && <Copy outdated={f.outdated} />}
+              {f.found && <span>{f.found}</span>}
               {describe && describe(f) && <span>{describe(f)}</span>}
               <Status f={f} now={a.now} />
               {f.note && (

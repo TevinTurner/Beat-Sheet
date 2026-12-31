@@ -50,6 +50,39 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def save_reading(self, file: dict, what: str, fields: dict) -> None:
+        """Creates or updates the file's shots or beats row (status, result, error)."""
+        res = self.http.post(
+            f"{self.url}/rest/v1/media_readings",
+            params={"on_conflict": "file_id"},
+            json={
+                "file_id": file["id"],
+                "owner_id": file["owner_id"],
+                "what": what,
+                **fields,
+                "updated_at": datetime.now(UTC).isoformat(),
+            },
+            headers={"prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+        res.raise_for_status()
+
+    def missing_readings(self) -> list[dict]:
+        """Ready originals (not watermarked copies) that are episodes or songs with no shots or beats yet."""
+        res = self.http.get(
+            f"{self.url}/rest/v1/files",
+            params={
+                "select": "id,kind,media_readings(id)",
+                "status": "eq.ready",
+                "deleted_at": "is.null",
+                "source_file_id": "is.null",
+                "kind": "in.(episode,song)",
+                "media_readings": "is.null",
+                "limit": "1000",
+            },
+        )
+        res.raise_for_status()
+        return [{"id": row["id"], "kind": row["kind"]} for row in res.json()]
+
     def insert_file(self, row: dict) -> None:
         res = self.http.post(f"{self.url}/rest/v1/files", json=row, headers={"prefer": "return=minimal"})
         res.raise_for_status()

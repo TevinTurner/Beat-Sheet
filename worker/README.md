@@ -28,7 +28,16 @@ Scripts and songs get no thumbnail. If the worker is down, uploads still work; r
 1. In Modal → Secrets → `beat-sheet`, add `WORKER_SHARED_SECRET`: a random value of at least 32 characters (for example from `openssl rand -hex 32`). The secret also needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 2. Deploy: `modal deploy -m beat_sheet_worker.app`. Modal prints the web address of `beat-sheet-worker`.
 3. In Vercel → Environment Variables, set `WORKER_URL` to that address and `WORKER_SHARED_SECRET` to the same value as in Modal, then redeploy.
-4. Make thumbnails for files uploaded before this, from the `worker` folder: `modal run -m beat_sheet_worker.app::catch_up`. It waits until they're all made and prints counts, for example `{'found': 5, 'made': 5, 'skipped': 0, 'failed': 0}`.
+4. Make thumbnails, shots and beats for files uploaded before this, from the `worker` folder: `modal run -m beat_sheet_worker.app::catch_up`. It waits until they're all made and prints counts, for example `{'found': 5, 'made': 5, 'skipped': 0, 'failed': 0, 'shots_and_beats': {'found': 2, 'done': 2, 'failed': 0}}`.
+
+## Shots and beats (milestone 3)
+
+When an episode or a song finishes uploading, the web app sends `POST /shots` or `POST /beats` with `{"fileId"}` and the shared secret. The worker answers at once, then in the background (`beat_sheet_worker/readings.py`) downloads the file and saves what it found in `media_readings` (working, then done or failed, with a plain reason):
+
+- **Shots** (`shots.py`): PySceneDetect's colour-change detector finds each cut; flickers shorter than 0.4 s stay part of the shot around them. Saved as `{duration, fps, shots: [{start, end}]}` in seconds.
+- **Beats** (`beats.py`): ffmpeg decodes the song to mono, and Beat This! finds the beats and downbeats (the first beat of each bar). The tempo is worked out from the steady gaps between beats. Saved as `{duration, bpm, beats, downbeats}`. It runs in its own image with the CPU build of PyTorch, so the other jobs stay small; its model is downloaded when the image is built and checked against a checksum.
+
+Watermarked copies are skipped (they have the same shots as their original). The catch-up (`catch_up`, above) also reads every episode and song that has no shots or beats yet. Tests: `tests/test_shots_beats.py` (the real tools run when installed; set `BEAT_THIS_MODEL` to a local copy of the model to include the beats test).
 
 ## The setup check (milestone 3)
 

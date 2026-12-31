@@ -26,6 +26,14 @@ begin
   if n <> 0 then raise exception 'FAIL: stranger can see vault objects'; end if;
   select count(*) into n from public.script_readings;
   if n <> 0 then raise exception 'FAIL: stranger can see script readings'; end if;
+  select count(*) into n from public.media_readings;
+  if n <> 0 then raise exception 'FAIL: stranger can see shots and beats'; end if;
+
+  begin
+    insert into public.media_readings (owner_id, file_id, what) values (stranger, gen_random_uuid(), 'shots');
+    raise exception 'FAIL: stranger could add shots';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.script_readings (owner_id, file_id, series_id, parser, outline, reading)
@@ -72,6 +80,11 @@ begin
   begin
     select count(*) into n from public.script_readings;
     raise exception 'FAIL: signed-out visitor could read script readings';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into n from public.media_readings;
+    raise exception 'FAIL: signed-out visitor could read shots and beats';
   exception when insufficient_privilege then null;
   end;
 
