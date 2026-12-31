@@ -19,6 +19,10 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
 }
 BATCH_DISCOUNT = 0.5  # the Batch API is half price on every part of the bill
 
+# How each model is named on Anthropic's pricing page, for the price check in setup_check.py.
+PRICE_PAGE_NAMES = {"claude-opus-5-6": "Claude Opus 5.6"}
+PRICE_PAGE_URL = "https://platform.claude.com/docs/en/about-claude/pricing.md"
+
 PURPOSES = ("story_notes", "shot_notes", "creative_help")
 
 
