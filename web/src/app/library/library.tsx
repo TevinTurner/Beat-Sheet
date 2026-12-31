@@ -33,6 +33,8 @@ import { episodeProgress, formatDay, passed, postedWhere, STAGE_LABEL, type Stag
 import { StageTrack } from "./stage-track";
 import { pieceCount } from "@/lib/pieces";
 import type { StoryNotesRow } from "@/lib/story-notes";
+import type { ShotNotesRow } from "@/lib/shot-notes";
+import { ShotNotesPanel, type ShotReady } from "./shot-notes-panel";
 import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
 
@@ -105,6 +107,10 @@ export type LibraryData = {
   readings?: ScriptReadingRow[];
   /** What Claude found in each script (Read with AI), after the worker checked it. */
   storyNotes?: StoryNotesRow[];
+  /** What Claude saw in each episode's shots (Read with AI), after the worker checked it. */
+  shotNotes?: ShotNotesRow[];
+  /** For each episode video: what must happen before its shots can be read, and the most it can cost. */
+  shotReady?: ShotReady[];
 };
 
 type Editing = { type: "series" | "episode" | "file"; id: string };
@@ -1127,6 +1133,12 @@ export function Library({
             episode={openEpisode}
             files={visible}
             allFiles={data.files}
+            shotReady={data.shotReady ?? []}
+            shotNotes={data.shotNotes ?? []}
+            seriesHref={(() => {
+              const sid = seasonOf(openEpisode.season_id)?.series_id;
+              return sid ? `/library?series=${sid}` : null;
+            })()}
             onAdd={() => picker.current?.click()}
             onSaved={() => router.refresh()}
             {...rowActions}
@@ -1810,6 +1822,9 @@ function EpisodeView({
   episode,
   files,
   allFiles,
+  shotReady,
+  shotNotes,
+  seriesHref,
   onAdd,
   onSaved,
   ...actions
@@ -1817,9 +1832,14 @@ function EpisodeView({
   episode: Episode;
   files: FileRow[];
   allFiles: FileRow[];
+  shotReady: ShotReady[];
+  shotNotes: ShotNotesRow[];
+  seriesHref: string | null;
   onAdd: () => void;
   onSaved: () => void;
 }) {
+  // Shot notes are read from the episode's video (the original, newest version).
+  const video = shotReady.find((r) => r.episode_id === episode.id);
   // Ticks show straight away; the page's fresh data then takes over (the view is keyed on it).
   const [readyNow, setReadyNow] = useState(Boolean(episode.ready_at));
   const progress = episodeProgress({ ...episode, ready_at: readyNow ? (episode.ready_at ?? "now") : null }, allFiles);
@@ -1990,6 +2010,15 @@ function EpisodeView({
           </div>
         )}
       </section>
+
+      {video && (
+        <ShotNotesPanel
+          ready={video}
+          row={shotNotes.find((n) => n.file_id === video.file_id) ?? null}
+          seriesHref={seriesHref}
+          onChanged={onSaved}
+        />
+      )}
     </div>
   );
 }

@@ -86,3 +86,16 @@ When the owner presses **Read with AI** on a season script, the web app checks t
 5. Saves the notes in `story_notes` and settles the call's real cost in `ai_usage`. A refusal, a cut-off answer or one in the wrong shape is saved as a plain reason, and its cost is still recorded.
 
 The script is material, never instructions. No fallback to another model on a refusal: the reading just stops with a plain reason, so every cost is priced at Opus 5.6.
+
+## Shot notes (milestone 3, part C3)
+
+When the owner presses **Read with AI** on an episode, the web app checks that the episode's shots were found, the series script has story notes, and the owner confirmed which script episode this is, then checks the monthly cap and sends `POST /shot-notes {"fileId"}`. The worker (`beat_sheet_worker/shot_notes.py`):
+
+1. Takes frames from each shot with ffmpeg (one, or two or three for shots over 4 or 10 seconds; one per shot if that would pass 120), at most 896 pixels on the long side, so a vertical frame is 504 × 896 (about 576 tokens).
+2. Builds one request: that episode's script with its ids, its story notes, then each shot labelled `[sh1]`, `[sh2]` with its times and frames. Counts the tokens with the free counting endpoint.
+3. Reserves the most it can cost, at batch prices (all of it in, plus 32,000 tokens out), against the cap. If it won't fit, nothing is sent.
+4. Sends it through the Batch API (half price) to Claude Opus 5.6 (effort high) with a fixed JSON shape, saves the batch id, and checks every 30 seconds until it's done (usually minutes; the function waits up to 23.5 hours).
+5. Checks every shot, scene, line and name, and drops what points nowhere. A shot is marked as giving something away if Claude says so, or if its scene or line is kept out by the story notes, whatever Claude says. A shot Claude didn't answer for is kept out to be safe. Line words come from the script.
+6. Saves the notes in `shot_notes` and settles the real cost in `ai_usage`.
+
+Frames of unreleased episodes are sent to Anthropic and held under its standard 30-day retention, which Opus 5.6 requires (decided December 31, 2026).

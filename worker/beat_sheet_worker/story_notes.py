@@ -71,13 +71,13 @@ def _ids(reading: dict) -> tuple[dict, dict, dict]:
     return scenes, lines, episode_of
 
 
-def render_script(reading: dict) -> str:
-    """The script as plain text with every scene and line labelled by its id."""
+def render_script(reading: dict, only: int | None = None) -> str:
+    """The script as plain text with every scene and line labelled by its id (one episode if `only`)."""
     out = []
     if reading.get("title"):
         out.append(f"TITLE: {reading['title']}")
     for ep in reading.get("episodes", []):
-        if ep["number"] == 0 and not ep.get("scenes"):
+        if (ep["number"] == 0 and not ep.get("scenes")) or (only is not None and ep["number"] != only):
             continue
         out.append("")
         out.append(f"# EPISODE {ep['number']}" + (f": {ep['title']}" if ep.get("title") else ""))

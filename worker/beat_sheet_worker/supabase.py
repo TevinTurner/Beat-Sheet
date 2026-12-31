@@ -149,6 +149,78 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def _rows(self, table: str, params: dict) -> list[dict]:
+        res = self.http.get(f"{self.url}/rest/v1/{table}", params=params)
+        res.raise_for_status()
+        return res.json()
+
+    def shot_notes_context(self, file_id: str) -> dict | None:
+        """What shot notes need for one episode video, or None if it isn't a ready original episode
+        in an episode: the file, its episode row, its shots, and the series' script with its reading
+        and story notes (each None when missing). The web app checks these first; this re-checks."""
+        file = self.file(file_id)
+        if (
+            not file
+            or file.get("kind") != "episode"
+            or file.get("status") != "ready"
+            or file.get("deleted_at")
+            or file.get("source_file_id")
+            or not file.get("episode_id")
+        ):
+            return None
+        episode = self._one("episodes", file["episode_id"])
+        shots = self._rows(
+            "media_readings", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "result"}
+        )
+        scripts = self._rows(
+            "files",
+            {
+                "series_id": f"eq.{file['series_id']}",
+                "kind": "eq.script",
+                "status": "eq.ready",
+                "season_id": "is.null",
+                "source_file_id": "is.null",
+                "deleted_at": "is.null",
+                "select": "id",
+                "order": "created_at.desc",
+                "limit": "1",
+            },
+        )
+        script_id = scripts[0]["id"] if scripts else None
+        reading = outline = notes = None
+        if script_id:
+            got = self._rows("script_readings", {"file_id": f"eq.{script_id}", "select": "reading,outline"})
+            reading = got[0]["reading"] if got else None
+            outline = got[0]["outline"] if got else None
+            got = self._rows(
+                "story_notes", {"file_id": f"eq.{script_id}", "status": "eq.done", "select": "notes"}
+            )
+            notes = got[0]["notes"] if got else None
+        return {
+            "file": file,
+            "episode": episode,
+            "shots": shots[0]["result"] if shots else None,
+            "script_id": script_id,
+            "reading": reading,
+            "outline": outline,
+            "story_notes": notes,
+        }
+
+    def save_shot_notes(self, file_id: str, owner_id: str, fields: dict) -> None:
+        """Creates or updates an episode video's shot notes row."""
+        res = self.http.post(
+            f"{self.url}/rest/v1/shot_notes",
+            params={"on_conflict": "file_id"},
+            json={
+                "file_id": file_id,
+                "owner_id": owner_id,
+                **fields,
+                "updated_at": datetime.now(UTC).isoformat(),
+            },
+            headers={"prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+        res.raise_for_status()
+
     def missing_readings(self) -> list[dict]:
         """Ready originals (not watermarked copies) that are episodes or songs with no shots or beats yet."""
         res = self.http.get(
