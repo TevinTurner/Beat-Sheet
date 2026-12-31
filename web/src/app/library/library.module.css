@@ -687,3 +687,10 @@
 .aiButton:hover { background: rgba(123, 150, 255, 0.1); }
 .aiButton:disabled { opacity: 0.5; cursor: default; }
 .aiButton:focus-visible { outline: 2px solid var(--safelight); outline-offset: 2px; }
+
+/* The line icon on a tile with no thumbnail, drawn like the tab icons. */
+.tileIcon {
+  width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.tileBig .tileIcon { width: 34%; height: auto; max-width: 64px; stroke-width: 1.3; }
