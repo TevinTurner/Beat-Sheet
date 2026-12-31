@@ -6,7 +6,7 @@ Three steps, all in the background, each reported on the cut's row:
    everything from the episode's spoiler point on (guarded forward: by scene and by time). The
    spoiler point is the first turn, ending or cliffhanger for "this episode only", the ending or
    cliffhanger for "the series set-up". An episode without shot notes holds back its last quarter
-   as the ending instead.
+   as the ending instead, and a shot that runs into it is cut off where it starts.
 2. Angles and picks (Claude, text only, a few cents): Claude only ever sees the safe shots and the
    story beats before the spoiler point, so nothing it writes can give the ending away. Every shot
    it names is checked against the safe pool; anything else is dropped.
@@ -168,9 +168,12 @@ def episode_pool(part: dict, reveal: str, reading: dict | None, story_notes: dic
     number = part["episode"]["number"]
     out = []
     if not notes:
-        cutoff = duration * (1 - ENDING_SHARE)
+        cutoff = round(duration * (1 - ENDING_SHARE), 3)
         for i, sh in enumerate(shots):
-            safe = sh["start"] < cutoff
+            # A shot that runs into the ending is cut off where the ending starts; what's left must
+            # still be long enough to see.
+            end = min(sh["end"], cutoff)
+            safe = end - sh["start"] >= MIN_ITEM
             out.append(
                 {
                     "id": f"{number}.sh{i + 1}",
@@ -178,7 +181,7 @@ def episode_pool(part: dict, reveal: str, reading: dict | None, story_notes: dic
                     "file": part["file_id"],
                     "episode": number,
                     "start": sh["start"],
-                    "end": sh["end"],
+                    "end": end if safe else sh["end"],
                     "note": None,
                     "safe": safe,
                     "why_out": None if safe else "Held back as the ending (no shot notes yet).",
