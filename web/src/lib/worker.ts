@@ -6,7 +6,7 @@ export function workerReady(): boolean {
 }
 
 /** Sends one request to the worker (Modal). The worker answers at once and does the work in the background. */
-async function callWorker(path: string, body: Record<string, string>): Promise<boolean> {
+async function callWorker(path: string, body: Record<string, string | boolean>): Promise<boolean> {
   const url = process.env.WORKER_URL?.trim();
   const secret = process.env.WORKER_SHARED_SECRET?.trim();
   if (!url || !secret) return false;
@@ -56,4 +56,14 @@ export function requestStoryNotes(fileId: string): Promise<boolean> {
 /** Asks the worker to read an episode's shots with Claude (Batch API). Returns false if the worker couldn't be reached. */
 export function requestShotNotes(fileId: string): Promise<boolean> {
   return callWorker("/shot-notes", { fileId });
+}
+
+/** Asks the worker to have Claude suggest angles for a cut. Returns false if the worker couldn't be reached. */
+export function requestAngles(cutId: string): Promise<boolean> {
+  return callWorker("/angles", { cutId });
+}
+
+/** Asks the worker to make a cut's first cut, with Claude's picks (`ai`) or without AI help. */
+export function requestFirstCut(cutId: string, ai: boolean): Promise<boolean> {
+  return callWorker("/first-cut", { cutId, ai });
 }

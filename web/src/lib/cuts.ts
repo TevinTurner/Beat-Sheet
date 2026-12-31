@@ -176,3 +176,66 @@ export function checkCut(cut: unknown, videos: Record<string, { duration: number
   });
   return problems;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Pick an angle and the first cut (the worker does both and reports on the cut's row)
+
+/** The worker's output limits (worker/beat_sheet_worker/first_cut.py); the cap reserves against them. */
+export const ANGLES_MAX_TOKENS = 6_000;
+export const PICKS_MAX_TOKENS = 10_000;
+export const JOB_STALE_MS = 15 * 60 * 1000;
+
+/**
+ * The most a creative-help call can cost: a generous guess at what it reads (the brief, the story
+ * so far and a line per shot) plus its whole output limit, at Opus prices. Usually far less.
+ */
+export function creativeCeilingUsd(maxTokens: number, shots: number): number {
+  const input = 2_500 + 90 * shots;
+  return Math.round(((input * 4 + maxTokens * 20) / 1_000_000) * 10_000) / 10_000;
+}
+
+export type Angle = { title: string; line: string };
+export type CutJob = {
+  job: "angles" | "first_cut" | null;
+  job_status: "working" | "done" | "failed" | null;
+  job_error: string | null;
+  job_updated_at: string | null;
+  angles: Angle[] | null;
+};
+
+/** What the worker is doing on a cut. A job that has said nothing for 15 minutes counts as failed. */
+export function jobState(row: CutJob, now = Date.now()): "idle" | "working" | "done" | "failed" {
+  if (!row.job_status) return "idle";
+  if (row.job_status === "working") {
+    const at = row.job_updated_at ? Date.parse(row.job_updated_at) : 0;
+    return now - at > JOB_STALE_MS ? "failed" : "working";
+  }
+  return row.job_status;
+}
+
+export type Readiness = {
+  /** Episodes in the cut, by number, with what each has. */
+  episodes: { number: number; video: boolean; shots: number; notes: boolean }[];
+  storyNotes: boolean;
+  /** null when the cut has no song. */
+  songBeats: boolean | null;
+};
+
+/** Why a cut can't be made yet, in plain words (null if it can). Mirrors the worker's check. */
+export function cutProblem(r: Readiness, ai: boolean): string | null {
+  if (r.episodes.length === 0) return "None of this cut's episodes were found.";
+  for (const e of r.episodes) {
+    if (!e.video) return `Episode ${e.number} has no episode video yet.`;
+    if (!e.shots) return `Episode ${e.number}'s shots haven't been found yet. Try again in a few minutes.`;
+    if (ai && !e.notes)
+      return `Episode ${e.number} has no shot notes yet. Read its shots with AI first, or cut without AI help.`;
+  }
+  if (r.songBeats === false)
+    return "The song's beats haven't been found yet. Try again in a few minutes, or choose no song.";
+  if (ai && !r.storyNotes) return "Read the script with AI first, on the series page, or cut without AI help.";
+  return null;
+}
+
+export function totalShots(r: Readiness): number {
+  return r.episodes.reduce((n, e) => n + e.shots, 0);
+}

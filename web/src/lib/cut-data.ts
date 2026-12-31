@@ -1,5 +1,13 @@
 import "server-only";
-import { cutTitle, type CutSettings, type Mode, type Platform, type Reveal } from "@/lib/cuts";
+import {
+  cutTitle,
+  type CutJob,
+  type CutSettings,
+  type Mode,
+  type Platform,
+  type Readiness,
+  type Reveal,
+} from "@/lib/cuts";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -19,7 +27,7 @@ export type SetupChoices = {
   episodes: SetupEpisode[];
   songs: SetupSong[];
 };
-export type CutRow = {
+export type CutRow = CutJob & {
   id: string;
   series_id: string;
   title: string;
@@ -137,7 +145,9 @@ export async function checkSettings(
 export async function loadCut(supabase: Supabase, id: string): Promise<{ cut: CutRow; version: number } | null> {
   const { data } = await supabase
     .from("cuts")
-    .select("id, series_id, title, mode, episode_ids, song_file_id, reveal, platform, angle, created_at, updated_at")
+    .select(
+      "id, series_id, title, mode, episode_ids, song_file_id, reveal, platform, angle, created_at, updated_at, job, job_status, job_error, job_updated_at, angles",
+    )
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -157,4 +167,78 @@ export async function seriesOfEpisode(supabase: Supabase, episodeId: string): Pr
   if (!ep) return null;
   const { data: season } = await supabase.from("seasons").select("series_id").eq("id", ep.season_id).maybeSingle();
   return season?.series_id ?? null;
+}
+
+/**
+ * What a cut has to work with: for each episode its newest episode video, how many shots were found
+ * and whether its shot notes are done; the series' story notes; the song's beats.
+ */
+export async function cutReadiness(
+  supabase: Supabase,
+  cut: Pick<CutRow, "series_id" | "episode_ids" | "song_file_id">,
+): Promise<Readiness & { videos: Record<string, string> }> {
+  const [{ data: eps }, { data: videos }, { data: script }] = await Promise.all([
+    supabase.from("episodes").select("id, number").in("id", cut.episode_ids),
+    supabase
+      .from("files")
+      .select("id, episode_id, created_at")
+      .in("episode_id", cut.episode_ids)
+      .eq("kind", "episode")
+      .eq("status", "ready")
+      .is("source_file_id", null)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("files")
+      .select("id")
+      .eq("series_id", cut.series_id)
+      .eq("kind", "script")
+      .eq("status", "ready")
+      .is("source_file_id", null)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const newest = new Map<string, string>();
+  for (const v of videos ?? []) if (v.episode_id && !newest.has(v.episode_id)) newest.set(v.episode_id, v.id);
+  const fileIds = [...newest.values()];
+  const [{ data: media }, { data: notes }, { data: story }, { data: song }] = await Promise.all([
+    fileIds.length
+      ? supabase.from("media_readings").select("file_id, status, result").in("file_id", fileIds)
+      : Promise.resolve({ data: [] as { file_id: string; status: string; result: unknown }[] }),
+    fileIds.length
+      ? supabase.from("shot_notes").select("file_id").in("file_id", fileIds).eq("status", "done")
+      : Promise.resolve({ data: [] as { file_id: string }[] }),
+    script
+      ? supabase.from("story_notes").select("status").eq("file_id", script.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    cut.song_file_id
+      ? supabase.from("media_readings").select("status, result").eq("file_id", cut.song_file_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const shotsOf = new Map(
+    (media ?? []).map((m) => [
+      m.file_id,
+      m.status === "done" ? (((m.result as { shots?: unknown[] } | null)?.shots ?? []).length as number) : 0,
+    ]),
+  );
+  const noted = new Set((notes ?? []).map((n) => n.file_id));
+  const beats = (song?.result as { beats?: unknown[] } | null)?.beats;
+  return {
+    episodes: (eps ?? [])
+      .map((e) => {
+        const file = newest.get(e.id);
+        return {
+          number: e.number,
+          video: Boolean(file),
+          shots: file ? (shotsOf.get(file) ?? 0) : 0,
+          notes: file ? noted.has(file) : false,
+        };
+      })
+      .sort((a, b) => a.number - b.number),
+    storyNotes: story?.status === "done",
+    songBeats: cut.song_file_id ? song?.status === "done" && Array.isArray(beats) && beats.length >= 8 : null,
+    videos: Object.fromEntries(newest),
+  };
 }

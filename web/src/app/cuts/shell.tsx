@@ -18,8 +18,8 @@ export function CutShell({
       <main className={s.main}>
         <nav aria-label="You are here" className={s.crumbs}>
           <Link href="/library">Library</Link>
-          {crumbs.map((c) => (
-            <span key={c.href}>
+          {crumbs.map((c, i) => (
+            <span key={i}>
               {" / "}
               <Link href={c.href}>{c.label}</Link>
             </span>

@@ -1,5 +1,6 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
-then shots and beats, and story notes and shot notes read by Claude (milestone 3).
+then shots and beats, and story notes and shot notes read by Claude (milestone 3), then angles and
+the first cut (milestone 4).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -171,12 +172,49 @@ def shot_notes(file_id: str) -> str:
     return run_shot_notes(db, file_id, client)
 
 
+@app.function(secrets=secrets, timeout=600, retries=0)
+def angles(cut_id: str) -> str:
+    """Suggests two or three angles for a cut (when the owner presses Suggest angles). Text only,
+    from the safe shots and story beats; the cost is reserved against the monthly cap first."""
+    import os
+
+    import anthropic
+
+    from beat_sheet_worker.first_cut import run_angles
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=300)
+    return run_angles(db, cut_id, client)
+
+
+@app.function(secrets=secrets, timeout=600, retries=0)
+def first_cut(cut_id: str, ai: bool) -> str:
+    """Makes a cut's first cut and saves it as a new version: with Claude choosing the shots for the
+    chosen angle (`ai`), or without AI help. Either way plain code fits them to the beats and every
+    shot is checked against the spoiler rules."""
+    import os
+
+    import anthropic
+
+    from beat_sheet_worker.first_cut import run_first_cut
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    client = (
+        anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=300)
+        if ai
+        else None
+    )
+    return run_first_cut(db, cut_id, client, ai)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
     POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
-    POST /shot-notes {"fileId"},
+    POST /shot-notes {"fileId"}, POST /angles {"cutId"}, POST /first-cut {"cutId", "ai"},
     POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
@@ -225,6 +263,30 @@ def web():
     @api.post("/shot-notes")
     def request_shot_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(shot_notes, body, x_worker_secret)
+
+    def check_cut(body: dict, secret: str | None):
+        if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
+            return None, JSONResponse({"error": "not allowed"}, status_code=401)
+        cut_id = str(body.get("cutId", ""))
+        if not UUID.match(cut_id):
+            return None, JSONResponse({"error": "unknown cut"}, status_code=400)
+        return cut_id, None
+
+    @api.post("/angles")
+    def request_angles(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        cut_id, refused = check_cut(body, x_worker_secret)
+        if refused:
+            return refused
+        angles.spawn(cut_id)
+        return {"queued": True}
+
+    @api.post("/first-cut")
+    def request_first_cut(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        cut_id, refused = check_cut(body, x_worker_secret)
+        if refused:
+            return refused
+        first_cut.spawn(cut_id, body.get("ai") is True)
+        return {"queued": True}
 
     def queue_job(fn, body: dict, secret: str | None):
         if not shared_secret_ok(secret, os.environ.get("WORKER_SHARED_SECRET")):
