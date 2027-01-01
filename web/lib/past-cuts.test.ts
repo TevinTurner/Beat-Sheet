@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DailiesItem } from "./dailies";
-import { matchFootage, missingClips, relink, SavedCutRowSchema, type SavedCut } from "./past-cuts";
+import type { FootageRow } from "./footage";
+import { footageFor, matchFootage, missingClips, relink, SavedCutRowSchema, type SavedCut } from "./past-cuts";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -114,5 +115,56 @@ describe("past cuts", () => {
 
   it("list what's still missing", () => {
     expect(missingClips(saved, [item("n9", "x.mp4", 1, 3)]).map((c) => c.label)).toEqual(["CLIP 01", "CLIP 02"]);
+  });
+});
+
+function row(id: string, name: string, size: number, kind: FootageRow["kind"], duration: number | null): FootageRow {
+  return {
+    id,
+    storage_path: `u/${id}.mp4`,
+    name,
+    kind,
+    mime: "video/mp4",
+    size,
+    duration_sec: duration,
+    width: null,
+    height: null,
+    hearing: null,
+    score: null,
+    created_at: "2027-01-01T20:00:00Z",
+  };
+}
+
+describe("footage for a reopened cut", () => {
+  it("find clips by footage id, then name and size, then length; skip what's in the tray", () => {
+    const saved = cut([
+      { id: A, label: "CLIP 01", durationSec: 15.04, name: "ep1.mp4", size: 100, footageId: "f-1" },
+      { id: B, label: "CLIP 02", durationSec: 8, name: null, size: null },
+    ]);
+    const library = [
+      row("f-2", "ep1.mp4", 100, "video", 15.04),
+      row("f-1", "renamed.mp4", 100, "video", 15.04),
+      row("f-3", "b.mp4", 5, "video", 8.02),
+      row("f-4", "song.mp3", 9, "audio", 60),
+    ];
+    const pairs = footageFor(saved, library, []);
+    expect(pairs.map((p) => [p.trayId, p.row.id])).toEqual([
+      [A, "f-1"],
+      [B, "f-3"],
+    ]);
+    const half = footageFor(saved, library, [{ ...item(A, "renamed.mp4", 100, 15.04), footageId: "f-1" }]);
+    expect(half.map((p) => p.row.id)).toEqual(["f-3"]);
+  });
+
+  it("bring back the score by name and size when the tray has none", () => {
+    const saved = cut([{ id: A, label: "CLIP 01", durationSec: 15.04, name: "ep1.mp4", size: 100 }]);
+    saved.edl_json.score = { name: "song.mp3", size: 9 };
+    const pairs = footageFor(
+      saved,
+      [row("f-4", "song.mp3", 9, "audio", 60)],
+      [item(A, "ep1.mp4", 100, 15.04)],
+      () => "new",
+    );
+    expect(pairs).toEqual([{ trayId: "new", row: expect.objectContaining({ id: "f-4" }) }]);
   });
 });

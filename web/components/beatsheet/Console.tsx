@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SESSION_KEY, sessionSnapshot, type CutSettings, type DailiesItem, type Stage } from "@/lib/dailies";
 import { buildRequest, hearDailies, requestPlan, type DirectResult, type Progress } from "@/lib/direct-client";
-import { missingClips, relink, resultOf, settingsOf, type SavedCut } from "@/lib/past-cuts";
+import { footageByIds, listFootage, loadFootage, probeItem, rememberFootage, type FootageRow } from "@/lib/footage";
+import { footageFor, missingClips, relink, resultOf, settingsOf, type SavedCut } from "@/lib/past-cuts";
 import { CUT_FORMATS, DirectorNoteSchema, type SeriesProfile } from "@/lib/security";
 import { DailiesLightbox } from "./DailiesLightbox";
 import { DarkroomProgress } from "./DarkroomProgress";
+import { FootageVault } from "./FootageVault";
 import { HardwareControlStrip } from "./HardwareControlStrip";
 import { PastCuts, ReopenBanner } from "./PastCuts";
 import { ScreeningRoom } from "./ScreeningRoom";
@@ -48,14 +50,56 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
     if (next !== items) setItems(next);
   }, [reopen, items]);
 
-  function openCut(cut: SavedCut, monthUsd: number, capUsd: number) {
+  const [vaultKey, setVaultKey] = useState(0);
+  const [fetching, setFetching] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  /** Bring stored files back into the tray: downloaded into the browser, then read like a fresh drop. */
+  async function fromVault(pairs: { trayId: string; row: FootageRow }[]) {
+    for (const [n, { trayId, row }] of pairs.entries()) {
+      setFetching(`FETCHING ${n + 1} OF ${pairs.length} · ${row.name}`);
+      const item = await loadFootage(row, trayId);
+      setItems((list) => (list.some((i) => i.id === trayId) ? list : [...list, item]));
+      const info = await probeItem(item);
+      setItems((list) => list.map((i) => (i.id === trayId ? { ...i, ...info } : i)));
+    }
+  }
+
+  async function openCut(cut: SavedCut, monthUsd: number, capUsd: number) {
     setSettings(settingsOf(cut));
     setResult(resultOf(cut, monthUsd, capUsd));
     setReopen(cut);
+    setFetchError(null);
+    window.scrollTo({ top: 0 });
     if (missingClips(cut, relink(cut, items)).length === 0) {
       setStage("screening");
+      return;
     }
-    window.scrollTo({ top: 0 });
+    try {
+      setFetching("LOOKING IN STORAGE…");
+      const ids = [
+        ...cut.edl_json.clips.map((c) => c.footageId),
+        cut.edl_json.score?.footageId,
+        cut.edl_json.stamp?.footageId,
+      ].filter(Boolean) as string[];
+      // Cuts saved before footage was kept find their clips by name or length, so they need the whole list.
+      const library = ids.length === cut.edl_json.clips.length ? await footageByIds(ids) : await listFootage();
+      const pairs = footageFor(cut, library, items);
+      await fromVault(pairs);
+      const found = new Set(pairs.map((p) => p.trayId));
+      if (cut.edl_json.clips.every((c) => found.has(c.id) || items.some((i) => i.id === c.id))) setStage("screening");
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Couldn't fetch the footage.");
+    } finally {
+      setFetching(null);
+    }
+  }
+
+  function addFromVault(row: FootageRow) {
+    setFetchError(null);
+    fromVault([{ trayId: crypto.randomUUID(), row }])
+      .catch((err: unknown) => setFetchError(err instanceof Error ? err.message : "Couldn't fetch that file."))
+      .finally(() => setFetching(null));
   }
 
   const save = useCallback(
@@ -83,6 +127,14 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
     try {
       const heard = await hearDailies(items, save, setProgress);
       if (controller.signal.aborted) return;
+      // Keep what was heard with the stored file, so this footage never has to be listened to again.
+      for (const i of heard) {
+        const before = items.find((b) => b.id === i.id);
+        if (!i.footageId) continue;
+        if (i.kind === "video" && i.hearing && !before?.hearing)
+          void rememberFootage(i.footageId, { hearing: i.hearing });
+        if (i.kind === "audio" && i.score && !before?.score) void rememberFootage(i.footageId, { score: i.score });
+      }
       setProgress({ step: "playbook" });
       const body = await buildRequest(heard, clean, profile.series_title, rerollSeed);
       const plan = await requestPlan(body, setProgress, controller.signal);
@@ -120,6 +172,8 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
               <ReopenBanner
                 cut={reopen}
                 items={items}
+                fetching={fetching}
+                error={fetchError}
                 onScreen={() => {
                   setStage("screening");
                   window.scrollTo({ top: 0 });
@@ -127,14 +181,27 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
                 onClose={() => setReopen(null)}
               />
             )}
-            <DailiesLightbox items={items} setItems={setItems} />
+            {!reopen && (fetching || fetchError) && (
+              <p
+                role={fetchError ? "alert" : "status"}
+                className={`font-mono text-[11px] tracking-[0.12em] ${fetchError ? "text-tally-red" : "text-ink-muted"}`}
+              >
+                {fetchError ?? fetching}
+              </p>
+            )}
+            <DailiesLightbox items={items} setItems={setItems} onSaved={() => setVaultKey((k) => k + 1)} />
             <HardwareControlStrip
               settings={settings}
               onChange={setSettings}
               videoCount={items.filter((i) => i.kind === "video").length}
               onDirect={() => void direct()}
             />
-            <PastCuts refreshKey={archiveKey} openId={reopen?.id ?? null} onOpen={openCut} />
+            <PastCuts
+              refreshKey={archiveKey}
+              openId={reopen?.id ?? null}
+              onOpen={(cut, month, cap) => void openCut(cut, month, cap)}
+            />
+            <FootageVault refreshKey={vaultKey} items={items} onAdd={addFromVault} />
           </>
         ) : result ? (
           <ScreeningRoom

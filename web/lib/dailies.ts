@@ -18,7 +18,7 @@ export type ScoreHearing = {
   energyPeaksSec: number[];
 };
 
-/** One file in the lightbox. Media stays in the browser as a blob: URL and never goes to the server. */
+/** One file in the lightbox: a blob: URL in the browser, and a copy in the owner's private footage vault. */
 export type DailiesItem = {
   id: string;
   name: string;
@@ -34,11 +34,21 @@ export type DailiesItem = {
   width: number | null;
   height: number | null;
   status: "reading" | "ready" | "no-preview";
-  /** The file itself, kept in memory for reading its sound. Never uploaded. */
+  /** The file itself, kept in memory for reading its sound. Uploaded only to the private vault. */
   file: File;
   hearing?: ClipHearing;
   score?: ScoreHearing | null;
+  /** The file's row in the footage vault, once it's saved there. */
+  footageId?: string | null;
+  /** Where the file stands in the vault. */
+  vault?: VaultState;
 };
+
+export type VaultState =
+  | { state: "uploading"; progress: number }
+  | { state: "saved" }
+  | { state: "too-big" }
+  | { state: "failed"; error: string };
 
 export type Stage = "dailies" | "screening" | "release";
 

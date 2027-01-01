@@ -127,11 +127,15 @@ export function PastCuts({
 export function ReopenBanner({
   cut,
   items,
+  fetching,
+  error,
   onScreen,
   onClose,
 }: {
   cut: SavedCut;
   items: DailiesItem[];
+  fetching: string | null;
+  error: string | null;
   onScreen: () => void;
   onClose: () => void;
 }) {
@@ -159,8 +163,18 @@ export function ReopenBanner({
           <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-ink-muted">
             {ready
               ? "All its footage is in the tray. Open it to watch, re-roll or make posters."
-              : "Your footage stays on this computer, so drop the same clips in the tray to watch, re-roll or make posters. The beats and social copy open now."}
+              : fetching
+                ? "Bringing its footage back from your storage."
+                : "Some of its footage isn't in your storage (it was made before footage was saved, or the file was over 50 MB or deleted). Drop the same clip in the tray once and it's saved from then on. The beats and social copy open now."}
           </p>
+          {(fetching || error) && (
+            <p
+              role={error ? "alert" : "status"}
+              className={`mt-2 font-mono text-[10px] tracking-[0.12em] ${error ? "text-tally-red" : "text-amber-tungsten"}`}
+            >
+              {error ?? fetching}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="key" onClick={onClose}>

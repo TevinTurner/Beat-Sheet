@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ClipHearing, CutSettings, DailiesItem } from "./dailies";
+import type { FootageRow } from "./footage";
 import type { DirectResult } from "./direct-client";
 import {
   BeatSheetPlanSchema,
@@ -21,6 +22,7 @@ export const SavedClipSchema = z.object({
   durationSec: z.number(),
   name: z.string().nullable().optional(),
   size: z.number().nullable().optional(),
+  footageId: z.string().nullable().optional(),
   hasAudio: z.boolean().optional(),
   energyPeaksSec: z.array(z.number()).optional(),
   dialogue: z.array(DialogueSegmentSchema).optional(),
@@ -99,11 +101,13 @@ export function hearingOf(clip: SavedClip): ClipHearing | undefined {
  * Returns saved clip id → tray item id.
  */
 export function matchFootage(clips: SavedClip[], items: DailiesItem[]): Map<string, string> {
-  const videos = items.filter((i) => i.kind === "video" && i.status !== "reading");
+  // Clips still being read or saved wait: a new id mid-upload would lose the upload's result.
+  const videos = items.filter((i) => i.kind === "video" && i.status !== "reading" && i.vault?.state !== "uploading");
   const used = new Set<string>();
   const out = new Map<string, string>();
   const tests: ((c: SavedClip, i: DailiesItem) => boolean)[] = [
     (c, i) => i.id === c.id,
+    (c, i) => !!c.footageId && i.footageId === c.footageId,
     (c, i) => !!c.name && i.name === c.name && i.size === c.size,
     (c, i) => !!c.name && i.name === c.name,
     (c, i) => i.duration !== null && Math.abs(i.duration - c.durationSec) < 0.1,
@@ -155,4 +159,46 @@ export function relink(cut: SavedCut, items: DailiesItem[]): DailiesItem[] {
     .sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
   let v = 0;
   return next.map((i) => (i.kind === "video" ? (videos[v++] ?? i) : i));
+}
+
+/**
+ * The stored files a reopened cut still needs in the tray, each with the tray id it should take:
+ * a clip takes its saved id (the plan refers to it), a score or stamp a new one. Clips are found by
+ * their footage id, then name and size, then length (for cuts saved before footage was kept).
+ */
+export function footageFor(
+  cut: SavedCut,
+  library: FootageRow[],
+  items: DailiesItem[],
+  newId: () => string = () => crypto.randomUUID(),
+): { trayId: string; row: FootageRow }[] {
+  const out: { trayId: string; row: FootageRow }[] = [];
+  const used = new Set(items.map((i) => i.footageId).filter(Boolean) as string[]);
+  const take = (row: FootageRow | undefined, trayId: string) => {
+    if (!row || used.has(row.id)) return;
+    used.add(row.id);
+    out.push({ trayId, row });
+  };
+  const videos = library.filter((r) => r.kind === "video");
+  for (const clip of missingClips(cut, relink(cut, items))) {
+    const row =
+      videos.find((r) => r.id === clip.footageId) ??
+      videos.find((r) => !used.has(r.id) && !!clip.name && r.name === clip.name && r.size === clip.size) ??
+      videos.find(
+        (r) => !used.has(r.id) && r.duration_sec !== null && Math.abs(r.duration_sec - clip.durationSec) < 0.1,
+      );
+    take(row, clip.id);
+  }
+  const extra = (file: SavedCut["edl_json"]["score"], kind: "audio" | "image") => {
+    if (!file || items.some((i) => i.kind === kind)) return;
+    take(
+      library.find(
+        (r) => r.kind === kind && (r.id === file.footageId || (r.name === file.name && r.size === file.size)),
+      ),
+      newId(),
+    );
+  };
+  extra(cut.edl_json.score, "audio");
+  extra(cut.edl_json.stamp, "image");
+  return out;
 }

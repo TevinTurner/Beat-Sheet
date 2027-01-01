@@ -37,6 +37,10 @@ export type DirectEvent =
     }
   | { type: "error"; error: string };
 
+function source(s: { name: string; size: number; footageId?: string | null }) {
+  return { name: plainText(s.name, 200), size: s.size, footageId: s.footageId ?? null };
+}
+
 export async function POST(request: Request) {
   const g = await guard("direct", 4);
   if (g instanceof NextResponse) return g;
@@ -178,17 +182,14 @@ export async function POST(request: Request) {
                   durationSec: c.durationSec,
                   name: src ? plainText(src.name, 200) : null,
                   size: src?.size ?? null,
+                  footageId: src?.footageId ?? null,
                   hasAudio: c.hasAudio,
                   energyPeaksSec: c.energyPeaksSec,
                   dialogue: c.dialogue,
                 };
               }),
-              score: req.sources?.score
-                ? { name: plainText(req.sources.score.name, 200), size: req.sources.score.size }
-                : null,
-              stamp: req.sources?.stamp
-                ? { name: plainText(req.sources.stamp.name, 200), size: req.sources.stamp.size }
-                : null,
+              score: req.sources?.score ? source(req.sources.score) : null,
+              stamp: req.sources?.stamp ? source(req.sources.stamp) : null,
               // A short fingerprint of each part of the request, to see which part changed between two runs.
               print: content.map((b) => createHash("sha256").update(JSON.stringify(b)).digest("hex").slice(0, 8)),
             },

@@ -110,7 +110,7 @@ export async function buildRequest(
     rerollSeed,
     seriesTitle: seriesTitle.slice(0, 60),
     sources: {
-      clips: clips.map((c) => ({ id: c.id, name: c.name.slice(0, 200), size: c.size })),
+      clips: clips.map((c) => ({ id: c.id, name: c.name.slice(0, 200), size: c.size, footageId: c.footageId ?? null })),
       score: fileOf(items.find((i) => i.kind === "audio")),
       stamp: fileOf(items.find((i) => i.kind === "image")),
     },
@@ -118,7 +118,7 @@ export async function buildRequest(
 }
 
 function fileOf(item: DailiesItem | undefined) {
-  return item ? { name: item.name.slice(0, 200), size: item.size } : null;
+  return item ? { name: item.name.slice(0, 200), size: item.size, footageId: item.footageId ?? null } : null;
 }
 
 /** Send the request and follow the director's progress until the plan arrives. */

@@ -218,6 +218,12 @@ export const MAX_FRAMES = 48;
 export const SourceFileSchema = z.object({
   name: z.string().max(200),
   size: z.number().int().min(0).max(1e12),
+  /** The file's row in the footage vault, when it was saved there. */
+  footageId: z
+    .string()
+    .regex(/^[0-9a-f-]{36}$/)
+    .nullable()
+    .optional(),
 });
 export type SourceFile = z.output<typeof SourceFileSchema>;
 
