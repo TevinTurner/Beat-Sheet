@@ -75,7 +75,13 @@ export function HardwareControlStrip({
             </p>
             <div className="flex flex-wrap gap-2">
               {CUT_FORMATS.map((f) => (
-                <button key={f} type="button" className="key" aria-pressed={settings.cutFormat === f} onClick={() => set("cutFormat", f)}>
+                <button
+                  key={f}
+                  type="button"
+                  className="key"
+                  aria-pressed={settings.cutFormat === f}
+                  onClick={() => set("cutFormat", f)}
+                >
                   {f}
                 </button>
               ))}
@@ -87,7 +93,13 @@ export function HardwareControlStrip({
             </p>
             <div className="flex flex-wrap gap-2">
               {GENRES.map((g) => (
-                <button key={g} type="button" className="key" aria-pressed={settings.genre === g} onClick={() => set("genre", g)}>
+                <button
+                  key={g}
+                  type="button"
+                  className="key"
+                  aria-pressed={settings.genre === g}
+                  onClick={() => set("genre", g)}
+                >
                   {g}
                 </button>
               ))}
@@ -120,7 +132,9 @@ export function HardwareControlStrip({
             Auto-direct beat sheet
           </button>
           <span className="font-mono text-[10px] tracking-[0.12em] text-ink-muted">
-            {videoCount === 0 ? "DROP AT LEAST 1 VIDEO CLIP" : `${videoCount} CLIP${videoCount === 1 ? "" : "S"} LOADED`}
+            {videoCount === 0
+              ? "DROP AT LEAST 1 VIDEO CLIP"
+              : `${videoCount} CLIP${videoCount === 1 ? "" : "S"} LOADED`}
           </span>
         </div>
       </div>

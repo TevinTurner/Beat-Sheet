@@ -8,7 +8,11 @@ const COLUMNS = "series_title, default_aspect_ratio, default_genre, default_lut,
 export async function GET() {
   const g = await guard("profile:get");
   if (g instanceof NextResponse) return g;
-  const { data, error } = await g.supabase.from("series_profiles").select(COLUMNS).eq("user_id", g.user.id).maybeSingle();
+  const { data, error } = await g.supabase
+    .from("series_profiles")
+    .select(COLUMNS)
+    .eq("user_id", g.user.id)
+    .maybeSingle();
   if (error) return fail(500, "Couldn't load the series profile.");
   return NextResponse.json({ profile: data ?? DEFAULT_PROFILE });
 }

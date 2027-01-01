@@ -59,9 +59,7 @@ export function DailiesLightbox({
 
     for (const item of accepted) {
       if (item.kind === "video") {
-        void probeVideo(item.url).then((p) =>
-          update(item.id, { ...p, status: p.thumbnail ? "ready" : "no-preview" }),
-        );
+        void probeVideo(item.url).then((p) => update(item.id, { ...p, status: p.thumbnail ? "ready" : "no-preview" }));
       } else if (item.kind === "audio") {
         void probeAudio(item.url).then((duration) => update(item.id, { duration, status: "ready" }));
       } else {
@@ -76,7 +74,10 @@ export function DailiesLightbox({
   }
 
   return (
-    <section aria-labelledby="lightbox-title" className="overflow-hidden rounded-[4px] border border-hairline bg-lightbox-warm">
+    <section
+      aria-labelledby="lightbox-title"
+      className="overflow-hidden rounded-[4px] border border-hairline bg-lightbox-warm"
+    >
       <div className="sprockets" aria-hidden="true" />
       <div className="flex items-center justify-between border-b border-hairline px-5 py-3">
         <h2 id="lightbox-title" className="font-mono text-[11px] tracking-[0.18em] text-amber-tungsten">
@@ -116,8 +117,8 @@ export function DailiesLightbox({
           >
             <span className="font-serif text-[40px] leading-none text-ink-primary">Lay your dailies on the light.</span>
             <span className="max-w-md text-[14px] leading-relaxed text-ink-muted">
-              Drop clips, a score and a PNG watermark here together, or choose files. They stay on this computer; nothing
-              is uploaded.
+              Drop clips, a score and a PNG watermark here together, or choose files. They stay on this computer;
+              nothing is uploaded.
             </span>
             <span className="font-mono text-[10px] tracking-[0.16em] text-ink-muted">
               MP4 · MOV ≤ 250 MB &nbsp;/&nbsp; MP3 · WAV ≤ 50 MB &nbsp;/&nbsp; PNG ≤ 5 MB
@@ -126,14 +127,22 @@ export function DailiesLightbox({
           </button>
         ) : (
           <>
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Files in the tray">
+            <ul
+              className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+              aria-label="Files in the tray"
+            >
               {items.map((item) => (
                 <Frame key={item.id} item={item} stamp={stampFor(item, items)} onRemove={() => remove(item)} />
               ))}
             </ul>
             <div className="mt-5 flex items-center justify-between gap-3">
               <p className="text-[13px] text-ink-muted">Drop more onto the tray, any type, in any order.</p>
-              <button type="button" className="key" onClick={() => input.current?.click()} disabled={items.length >= MAX_ITEMS}>
+              <button
+                type="button"
+                className="key"
+                onClick={() => input.current?.click()}
+                disabled={items.length >= MAX_ITEMS}
+              >
                 Add files
               </button>
             </div>
@@ -184,8 +193,7 @@ function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; on
               style={
                 item.kind === "image"
                   ? {
-                      backgroundImage:
-                        "repeating-conic-gradient(#1a1a1d 0% 25%, #121214 0% 50%)",
+                      backgroundImage: "repeating-conic-gradient(#1a1a1d 0% 25%, #121214 0% 50%)",
                       backgroundSize: "14px 14px",
                     }
                   : undefined

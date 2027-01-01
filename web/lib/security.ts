@@ -49,10 +49,9 @@ const EXTENSION_MIME: Record<string, MediaMime> = Object.fromEntries(
   Object.entries(MEDIA_RULES).flatMap(([mime, rule]) => rule.extensions.map((ext) => [ext, mime as MediaMime])),
 );
 
-export const ACCEPT_ATTRIBUTE = [
-  ...Object.keys(MEDIA_RULES),
-  ...Object.keys(EXTENSION_MIME).map((e) => `.${e}`),
-].join(",");
+export const ACCEPT_ATTRIBUTE = [...Object.keys(MEDIA_RULES), ...Object.keys(EXTENSION_MIME).map((e) => `.${e}`)].join(
+  ",",
+);
 
 const extensionOf = (name: string) => {
   const dot = name.lastIndexOf(".");

@@ -9,7 +9,14 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  if (!code) return NextResponse.redirect(new URL("/login?error=missing_code", origin));
+  if (!code) {
+    // Supabase or Google sent an error instead of a code: pass its reason on to the sign-in page.
+    const to = new URL("/login", origin);
+    const reason = searchParams.get("error_description") ?? searchParams.get("error");
+    to.searchParams.set("error", reason ? "provider" : "missing_code");
+    if (reason) to.searchParams.set("reason", reason.slice(0, 200));
+    return NextResponse.redirect(to);
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);

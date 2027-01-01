@@ -25,7 +25,9 @@ export function SeriesProfileDrawer({
   onSaved: (p: SeriesProfile) => void;
 }) {
   const [draft, setDraft] = useState(profile);
-  const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "error"; message?: string }>({ kind: "idle" });
+  const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "error"; message?: string }>({
+    kind: "idle",
+  });
   const [watermarkUrl, setWatermarkUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -66,7 +68,10 @@ export function SeriesProfileDrawer({
   async function upload(file: File) {
     const parsed = MediaFileSchema.safeParse(file);
     if (!parsed.success || parsed.data.kind !== "image") {
-      setState({ kind: "error", message: parsed.success ? "The watermark must be a PNG." : parsed.error.issues[0]?.message });
+      setState({
+        kind: "error",
+        message: parsed.success ? "The watermark must be a PNG." : parsed.error.issues[0]?.message,
+      });
       return;
     }
     setUploading(true);
@@ -119,7 +124,11 @@ export function SeriesProfileDrawer({
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div ref={panel} tabIndex={-1} className="flex items-center justify-between border-b border-hairline px-6 py-4 outline-none">
+        <div
+          ref={panel}
+          tabIndex={-1}
+          className="flex items-center justify-between border-b border-hairline px-6 py-4 outline-none"
+        >
           <h2 id="profile-title" className="font-serif text-[28px] leading-none">
             Series profile
           </h2>
@@ -205,29 +214,43 @@ export function SeriesProfileDrawer({
 
           <div>
             <p className="label">Persistent watermark • transparent PNG ≤ 5 MB</p>
-            <div className="mt-2 flex items-center gap-3 rounded-[3px] border border-hairline bg-console-elevated p-3">
+            <div className="mt-2 space-y-3 rounded-[3px] border border-hairline bg-console-elevated p-3">
               <div
-                className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-hairline"
-                style={{ backgroundImage: "repeating-conic-gradient(#1a1a1d 0% 25%, #121214 0% 50%)", backgroundSize: "12px 12px" }}
+                className="flex h-32 w-full items-center justify-center overflow-hidden rounded-[2px] border border-hairline"
+                style={{
+                  backgroundImage: "repeating-conic-gradient(#2a2a30 0% 25%, #141417 0% 50%)",
+                  backgroundSize: "16px 16px",
+                }}
               >
                 {watermarkUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage
-                  <img src={watermarkUrl} alt="Current watermark" className="max-h-full max-w-full object-contain p-1" />
+                  <img
+                    src={watermarkUrl}
+                    alt="Current watermark"
+                    className="max-h-full max-w-full object-contain p-3"
+                  />
                 ) : (
-                  <span className="font-mono text-[9px] tracking-[0.14em] text-ink-muted">NONE</span>
+                  <span className="font-mono text-[10px] tracking-[0.14em] text-ink-muted">
+                    {draft.watermark_storage_path ? "LOADING…" : "NO WATERMARK"}
+                  </span>
                 )}
               </div>
-              <div className="flex flex-1 flex-col gap-2">
-                <button type="button" className="key" disabled={uploading} onClick={() => fileInput.current?.click()}>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="key flex-1"
+                  disabled={uploading}
+                  onClick={() => fileInput.current?.click()}
+                >
                   {uploading ? "Uploading…" : draft.watermark_storage_path ? "Replace PNG" : "Upload PNG"}
                 </button>
                 {draft.watermark_storage_path && (
                   <button
                     type="button"
-                    className="font-mono text-[10px] tracking-[0.12em] text-ink-muted hover:text-tally-red"
+                    className="key hover:text-tally-red"
                     onClick={() => setDraft({ ...draft, watermark_storage_path: null })}
                   >
-                    DETACH FROM SERIES
+                    Detach
                   </button>
                 )}
               </div>
@@ -258,7 +281,12 @@ export function SeriesProfileDrawer({
             </p>
           )}
           <div className="flex items-center gap-3">
-            <button type="button" className="shutter h-11 flex-1" disabled={state.kind === "saving"} onClick={() => void save()}>
+            <button
+              type="button"
+              className="shutter h-11 flex-1"
+              disabled={state.kind === "saving"}
+              onClick={() => void save()}
+            >
               {state.kind === "saving" ? "Saving…" : "Save profile"}
             </button>
             <form action="/auth/signout" method="post">

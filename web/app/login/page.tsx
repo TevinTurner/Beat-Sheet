@@ -7,9 +7,26 @@ const MESSAGES: Record<string, string> = {
   not_configured: "The console isn't configured yet. Set the Supabase environment variables.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  const message = error ? (MESSAGES[error] ?? "Sign-in failed. Try again.") : null;
+/** Supabase's own wording for the common cases, in plain words. */
+function providerMessage(reason: string): string {
+  if (/signups? not allowed/i.test(reason))
+    return "Supabase isn't accepting new accounts. If this is your first sign-in, turn on Allow new users to sign up in Supabase, sign in, then turn it off again.";
+  if (/access_denied|denied/i.test(reason)) return "Google sign-in was cancelled or refused.";
+  // Anything else: Supabase's message, cleaned of anything that isn't plain text.
+  return `Sign-in failed: ${reason.replace(/[^\w\s.,:;'()/-]/g, "").slice(0, 160)}`;
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; reason?: string }>;
+}) {
+  const { error, reason } = await searchParams;
+  const message = !error
+    ? null
+    : error === "provider" && reason
+      ? providerMessage(reason)
+      : (MESSAGES[error] ?? "Sign-in failed. Try again.");
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-16">

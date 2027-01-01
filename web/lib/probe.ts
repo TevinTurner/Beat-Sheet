@@ -4,7 +4,12 @@
 const THUMB_WIDTH = 360;
 const TIMEOUT_MS = 15_000;
 
-export type VideoProbe = { duration: number | null; thumbnail: string | null; width: number | null; height: number | null };
+export type VideoProbe = {
+  duration: number | null;
+  thumbnail: string | null;
+  width: number | null;
+  height: number | null;
+};
 
 /**
  * Reads a video's duration and draws the frame at 0.5 s (or the middle of a shorter clip) onto an

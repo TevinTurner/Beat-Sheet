@@ -21,7 +21,10 @@ export function ScreeningPlaceholder({
     ["STAMP", items.some((i) => i.kind === "image") ? "Loaded" : "None"],
   ];
   return (
-    <section aria-labelledby="screening-title" className="mx-auto max-w-3xl rounded-[4px] border border-hairline bg-slate-matte">
+    <section
+      aria-labelledby="screening-title"
+      className="mx-auto max-w-3xl rounded-[4px] border border-hairline bg-slate-matte"
+    >
       <div className="flex items-center justify-between border-b border-hairline px-6 py-3">
         <span className="font-mono text-[11px] tracking-[0.18em] text-amber-tungsten">02 SCREENING // STANDING BY</span>
         <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-ink-muted">
@@ -34,8 +37,8 @@ export function ScreeningPlaceholder({
           The screening room is being built.
         </h2>
         <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-muted">
-          Your dailies and settings are held for this session. The AI director reads them here once the next step is
-          in. Nothing has been uploaded.
+          Your dailies and settings are held for this session. The AI director reads them here once the next step is in.
+          Nothing has been uploaded.
         </p>
         <dl className="mt-8 divide-y divide-hairline rounded-[3px] border border-hairline">
           {rows.map(([k, v]) => (
