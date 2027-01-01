@@ -1,4 +1,4 @@
-.frame { position: relative; overflow: hidden; border-radius: 6px; background: #0d0c0a; box-shadow: 0 20px 60px rgb(0 0 0 / 0.55); }
+.frame { position: relative; overflow: hidden; border-radius: 6px; background: #0a0a0b; box-shadow: 0 20px 60px rgb(0 0 0 / 0.55); }
 .img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .blank { position: absolute; inset: 0; background: radial-gradient(circle at 58% 34%, #b8875e 0 8%, #5a4030 22%, #1d1711 60%); }
 .pill { position: absolute; left: 12px; top: 12px; padding: 2px 8px; border-radius: 4px; background: rgb(0 0 0 / 0.6); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }

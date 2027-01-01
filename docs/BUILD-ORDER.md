@@ -27,7 +27,28 @@ Built in five pull requests, then the redesign:
 4. **The script comes out:** script uploads, the episode-matching screen and Read with AI are removed (they stay in the project's history). The script sections of the brief are retired then.
 5. **Make a teaser:** one button on an episode, with sensible defaults, straight into the editor.
 
-Then the redesign (a full-width, editor-style layout and fonts you can change per text item) and the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
+**The redesign comes first** (decided January 1, 2027, after the mockups were approved), so the rest is built straight into the new screens. Beat Sheet should look **and work** like CapCut, for short-drama promos: clips you drag and trim, several tracks, and a preview that matches the export. Its own strengths stay on top: the first cut made for you, edges on the beat, the ending locked away. The AI still only reads and suggests; you make every edit.
+
+**Nothing deviates from CapCut** (decided January 1, 2027), except four extras that are CapCut features tuned for short drama: the automatic first cut (CapCut has AutoCut; ours holds back the ending), beat snapping, auto-captions from the episode's transcript, and the locked ending (the one thing CapCut doesn't do, and the reason to use Beat Sheet). Everything else is arranged CapCut's way:
+
+- The **series kit** becomes a **Brand kit**, as in CapCut: the logo (the watermark), the series' fonts and colours. Songs and stills are ordinary files in the media library.
+- **Home shows Projects** (your cuts), and the **Library is a media library** you import into. Series stay only as a label or folder for an episode's show; the Series → Season → Episode tree and episode stages go.
+- **Scripts come out now,** straight after the new look, instead of waiting for PR 4: script uploads, the episode-matching screen and the Read with AI buttons.
+- The **watermark station** folds into export: each export carries the Brand kit's logo, the way CapCut adds its own.
+
+1. **The new look** (built January 1, 2027): dark neutral colours with Small Hours red as the one accent, one typeface, a sidebar on a computer, full-width pages, and Home led by a big **Make a teaser** card.
+2. **The timeline and the editor layout:** a cut becomes a real timeline (tracks, clips with start and end times; cuts already made carry across). Tools on the left, the preview in the middle, settings on the right, the timeline along the bottom. Drag to reorder, drag edges to trim, split at the playhead, delete and close the gap, zoom, scrub, keyboard shortcuts, beat marks with snapping you can turn off.
+3. **More tracks and speed:** an overlay track (a second shot on top, a flash frame), a sound-effects track, slow motion and speed ramps.
+4. **Text like CapCut:** drag text on the preview, in and out animations, a font for each item, and auto-captions from the episode's transcript.
+5. **Transitions and the series' colour look:** hard cut, dissolve, dip to black, white flash, whip; a few colour settings saved per series. No filter library.
+6. **Fan-edit tools:** punch-ins and drifts (a start and end framing on a clip), flash, shake and zoom-pulse hits placed on a beat, freeze frame, reverse, and a fan-montage first cut (shorter clips, hard on every beat, faces first, the ending still locked).
+7. **Montage tools:** stills on the timeline with a slow push-in or pan, and split-screen layouts of two or three panels. The still Instagram collage and posters stay in milestone 6.
+8. **Export on the worker:** the finished cut at 1080p with the watermark, saved to the Library (the worker needs a redeploy).
+9. **The editor on a phone.**
+
+Left out on purpose: sticker and effect libraries, templates, green screen, retouching, voice changers, AI avatars, and anything that edits on its own.
+
+PRs 2 to 5 above (reading the episode, the ending marker, taking the script out, Make a teaser) fit in alongside, the ending marker as part of the timeline; then the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
 
 ## At a glance
 

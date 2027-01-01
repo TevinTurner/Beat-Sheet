@@ -1,6 +1,6 @@
 .track { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; }
 .dots { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #5d554a; background: transparent; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #a1a1a8; background: transparent; }
 .dots i.done { border-color: #7fbf8a; background: #7fbf8a; }
 .dots i.now { border-color: var(--safelight); background: var(--safelight); box-shadow: 0 0 0 3px rgb(255 77 31 / 0.18); }
 .text { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

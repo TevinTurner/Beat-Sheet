@@ -1,26 +1,49 @@
-.tabs { display: flex; gap: 2px; align-self: stretch; }
-.tab {
-  display: grid;
-  place-items: center;
-  padding: 0 12px;
-  margin-bottom: -11px;
-  padding-bottom: 2px;
-  font-family: var(--font-type), monospace;
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
+/* Computers: the sidebar. Fixed down the left; globals.css pads the page by --rail. */
+.rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 8;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
 }
-.tab:hover { color: var(--paper); }
-.tab[aria-current="page"] { color: var(--paper); border-bottom-color: var(--safelight); }
-.tab:focus-visible { outline: 2px solid var(--safelight); outline-offset: -2px; border-radius: 3px; }
-@media (max-width: 640px) { .tab { padding: 0 8px; font-size: 15px; } }
+.railMark { display: block; padding: 0 6px 18px; }
+.railMark img { width: 150px; height: auto; display: block; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #c9c9cf;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tab:hover { background: #242428; color: var(--paper); }
+.tab[aria-current="page"] { background: var(--accent-tint); color: var(--accent-text); }
+.tab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.railOut { margin-top: auto; }
+.icon { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 
-/* Phones: a bottom tab bar replaces the top tabs. It sits under popups and the viewer. */
+/* Phones: a bottom tab bar replaces the sidebar. It sits under popups and the viewer. */
 .bottom { display: none; }
 @media (max-width: 640px) {
-  .tabs { display: none; }
+  .rail { display: none; }
   .bottom {
     position: fixed;
     left: 0;
@@ -43,11 +66,8 @@
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
-    border-top: 2px solid transparent;
-    margin-top: -1px;
   }
-  .bottomTab[aria-current="page"] { color: var(--paper); border-top-color: var(--safelight); }
-  .bottomTab:focus-visible { outline: 2px solid var(--safelight); outline-offset: -3px; }
-  .icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .bottomTab[aria-current="page"] { color: var(--accent-text); }
+  .bottomTab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -3px; }
   .bottomTab[aria-current="page"] .icon { fill: rgb(255 75 31 / 0.18); }
 }

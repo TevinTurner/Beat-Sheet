@@ -14,3 +14,6 @@
   .signout { display: none; }
   .phoneMenu { display: block; }
 }
+
+/* Computers: the sidebar carries the lockup and Sign out. */
+@media (min-width: 641px) { .top { display: none; } }

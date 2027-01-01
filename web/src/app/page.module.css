@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(ellipse at 50% 35%, #231f18 0%, var(--room) 60%);
+  background: radial-gradient(ellipse at 50% 35%, #1a1a1d 0%, var(--room) 60%);
 }
 .card { display: grid; justify-items: center; gap: 18px; text-align: center; max-width: 34em; }
 .logo { width: 220px; height: auto; }

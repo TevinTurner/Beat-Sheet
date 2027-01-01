@@ -1,16 +1,23 @@
-/* Design tokens from docs/DESIGN.md: an editing room at 2 a.m. */
+/* Design tokens (docs/DESIGN.md, January 1, 2027): a dark video editor, with Small Hours red as the one accent. */
 :root {
   color-scheme: dark;
-  --room: #14120e;
-  --panel: #1e1b16;
-  --paper: #ece4d2;
-  --ink: #1d1b17;
-  --safelight: #ff4b1f;
+  --room: #0d0d0f; /* the window */
+  --panel: #17171a; /* panels, the sidebar */
+  --raised: #202024; /* cards and fields inside a panel */
+  --paper: #ececef; /* text (the name is older than the look) */
+  --ink: #0d0d0f; /* dark text on a light or coloured fill */
+  --safelight: #ff4b1f; /* the accent: playhead, selection, main buttons */
+  --accent-text: #ff8a6b; /* the accent as text or a thin line on dark */
+  --accent-tint: #2a1610; /* a selected item's fill */
   --stamp: #c42e0b;
-  --marker: #1d3fd6;
-  --marker-on-dark: #7b96ff;
-  --muted: #a59d8c;
-  --line: #3a352b;
+  --marker: #ff4b1f;
+  --marker-on-dark: #ff8a6b;
+  --muted: #a1a1a8;
+  --line: #2b2b30;
+  --rail: 208px; /* the sidebar's width on a computer */
+  /* One typeface throughout; the older names point at it. */
+  --font-type: var(--font-ui);
+  --font-hand: var(--font-ui);
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -21,12 +28,19 @@ body {
   background: var(--room);
   color: var(--paper);
   font-family: var(--font-ui), system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-:focus-visible { outline: 3px solid var(--marker-on-dark); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+
+* { scrollbar-color: #3a3a40 transparent; }
+
+/* Computers: room for the sidebar (src/app/tabs.tsx) on every signed-in page. */
+@media (min-width: 641px) {
+  body:has(nav[data-rail]) { padding-left: var(--rail); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

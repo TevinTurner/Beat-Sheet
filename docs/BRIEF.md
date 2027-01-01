@@ -239,7 +239,7 @@ A full editing timeline · more than one user · public sign-up · a demo mode �
 
 ## Look and feel
 
-A dark editing bay at night, from the same world as the portfolio's production paperwork: the beat sheet is a typed paper page next to a viewer. Custom logo built as vector, custom motion, a still version for reduced motion. Custom and head-turning, never vibe-coded.
+A video editor for short drama, laid out the way CapCut is (decided January 1, 2027): dark neutral panels, the preview in the middle, the timeline along the bottom, full width, and Small Hours red as the only accent. Details in `DESIGN.md`. It was a typed paper page in a dark editing bay until then. Custom logo built as vector, custom motion, a still version for reduced motion. Custom and head-turning, never vibe-coded.
 
 ## Devices
 
