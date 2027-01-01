@@ -124,8 +124,42 @@ export type ShotItem = {
   in: number;
   out: number;
   sound: Sound;
+  /** Words over the shot, if any. */
+  text?: ShotText;
 };
-export type CardItem = { type: "card"; length: number };
+/** A black card, with words on it if `text` is set. */
+export type CardItem = { type: "card"; length: number; text?: string };
+
+export const TEXT_PLACES = ["top", "middle", "bottom"] as const;
+export type TextPlace = (typeof TEXT_PLACES)[number];
+export const MAX_TEXT = 120;
+/**
+ * Words over a shot: where they sit inside the safe area, whether they're set as a caption (smaller,
+ * at the bottom) or a title, and when they show, in seconds from the shot's start (`to` null: to its end).
+ */
+export type ShotText = { text: string; place: TextPlace; caption: boolean; from: number; to: number | null };
+
+/**
+ * The part of a tall frame that each platform's own buttons and captions leave clear, as shares of
+ * the frame's width and height. The app's own margins, kept a little generous: the platforms change
+ * their layouts, and the export's check (Milestone 4b) looks again.
+ */
+export const SAFE_AREA: Record<Platform, { top: number; bottom: number; left: number; right: number }> = {
+  tiktok: { top: 0.12, bottom: 0.22, left: 0.06, right: 0.16 },
+  reels: { top: 0.12, bottom: 0.24, left: 0.06, right: 0.14 },
+  story: { top: 0.14, bottom: 0.18, left: 0.06, right: 0.06 },
+};
+/** A wide frame has no app buttons over it: a plain margin. */
+export const WIDE_SAFE_AREA = { top: 0.08, bottom: 0.1, left: 0.06, right: 0.06 };
+
+/** When a shot's words show, in seconds from the shot's start, or null if it has none. */
+export function textWindow(item: ShotItem): { from: number; to: number } | null {
+  if (!item.text?.text.trim()) return null;
+  const length = item.out - item.in;
+  const from = Math.min(Math.max(0, item.text.from), length);
+  const to = item.text.to === null ? length : Math.min(Math.max(from, item.text.to), length);
+  return { from, to };
+}
 export type CutItem = ShotItem | CardItem;
 /** How the song sits under the cut: its level (0 to 1) and fades in seconds. Missing means full, no fades. */
 export type SongMix = { volume: number; fadeIn: number; fadeOut: number };
@@ -184,6 +218,8 @@ export function checkCut(cut: unknown, videos: Record<string, { duration: number
     if (item.type === "card") {
       if (!num(item.length) || item.length < MIN_ITEM_SECONDS || item.length > MAX_CARD_SECONDS)
         problems.push(`${at}: a card lasts between ${MIN_ITEM_SECONDS} and ${MAX_CARD_SECONDS} seconds.`);
+      if (item.text !== undefined && (typeof item.text !== "string" || item.text.length > MAX_TEXT))
+        problems.push(`${at}: a card's words are up to ${MAX_TEXT} characters.`);
       return;
     }
     if (item.type !== "shot") return problems.push(`${at} isn't a shot or a card.`);
@@ -195,6 +231,21 @@ export function checkCut(cut: unknown, videos: Record<string, { duration: number
       problems.push(`${at} runs outside its video.`);
     else if (item.out - item.in < MIN_ITEM_SECONDS) problems.push(`${at} is too short to see.`);
     if (!SOUNDS.includes(item.sound)) problems.push(`${at} has no sound setting.`);
+    if (item.text !== undefined) {
+      const t = item.text as Partial<ShotText> | null;
+      const length = num(item.in) && num(item.out) ? item.out - item.in : 0;
+      if (!t || typeof t.text !== "string" || t.text.length > MAX_TEXT)
+        problems.push(`${at}: its words are up to ${MAX_TEXT} characters.`);
+      else if (!TEXT_PLACES.includes(t.place as TextPlace) || typeof t.caption !== "boolean")
+        problems.push(`${at}: its words have no place.`);
+      else if (
+        !num(t.from) ||
+        t.from < 0 ||
+        t.from > length + 0.05 ||
+        (t.to !== null && (!num(t.to) || t.to < t.from || t.to > length + 0.05))
+      )
+        problems.push(`${at}: its words show outside the shot.`);
+    }
   });
   return problems;
 }

@@ -5,7 +5,17 @@
  * saved version is checked against the pool on the server too.
  */
 
-import { MIN_ITEM_SECONDS, type CutFile, type CutItem, type ShotItem, type SongMix, type Sound } from "./cuts";
+import {
+  MAX_CARD_SECONDS,
+  MAX_TEXT,
+  MIN_ITEM_SECONDS,
+  type CutFile,
+  type CutItem,
+  type ShotItem,
+  type ShotText,
+  type SongMix,
+  type Sound,
+} from "./cuts";
 
 /** One shot the cut can use, as the worker saved it (worker/beat_sheet_worker/first_cut.py). */
 export type PoolShot = {
@@ -86,7 +96,8 @@ export function snap(cut: CutFile, pool: PoolShot[], grid: number[]): CutFile {
       const hi = src ? src.end : item.out;
       const mid = (item.in + item.out) / 2;
       const cutIn = r3(Math.min(Math.max(lo, mid - length / 2), hi - length));
-      items.push({ ...item, in: cutIn, out: r3(Math.min(hi, cutIn + length)) });
+      const out = r3(Math.min(hi, cutIn + length));
+      items.push(fitText({ ...item, in: cutIn, out }));
     }
     t = r3(t + length);
   }
@@ -184,4 +195,75 @@ export function setSongMix(cut: CutFile, mix: SongMix): CutFile {
     return rest;
   }
   return { ...cut, song: mix };
+}
+
+/** Keeps a shot's words inside it after it's trimmed: a window past its new end moves back in. */
+function fitText(item: ShotItem): ShotItem {
+  if (!item.text) return item;
+  const length = r3(item.out - item.in);
+  const from = Math.min(item.text.from, Math.max(0, length - MIN_ITEM_SECONDS));
+  const to = item.text.to === null ? null : Math.min(Math.max(item.text.to, from), length);
+  return { ...item, text: { ...item.text, from: r3(from), to: to === null ? null : r3(to) } };
+}
+
+/** Sets a shot's words, or takes them off (null or only spaces). */
+export function setText(cut: CutFile, at: number, text: ShotText | null): CutFile {
+  return {
+    ...cut,
+    items: cut.items.map((it, i) => {
+      if (i !== at || it.type !== "shot") return it;
+      if (!text || !text.text.trim()) {
+        const { text: _drop, ...rest } = it;
+        void _drop;
+        return rest;
+      }
+      return fitText({ ...it, text: { ...text, text: text.text.slice(0, MAX_TEXT) } });
+    }),
+  };
+}
+
+/** A caption from the script: the shot's own line, set at the bottom for the whole shot. */
+export function captionText(line: string): ShotText {
+  return {
+    text: line.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT),
+    place: "bottom",
+    caption: true,
+    from: 0,
+    to: null,
+  };
+}
+
+/** Drops a black card in after item `after` (-1: at the start). */
+export function addCard(cut: CutFile, after: number, length = 1.4, text = ""): CutFile {
+  const card: CutItem = {
+    type: "card",
+    length: Math.min(MAX_CARD_SECONDS, Math.max(MIN_ITEM_SECONDS, length)),
+    ...(text.trim() ? { text: text.slice(0, MAX_TEXT) } : {}),
+  };
+  const items = [...cut.items];
+  items.splice(after + 1, 0, card);
+  return { ...cut, items };
+}
+
+export function setCardText(cut: CutFile, at: number, text: string): CutFile {
+  return {
+    ...cut,
+    items: cut.items.map((it, i) => {
+      if (i !== at || it.type !== "card") return it;
+      if (!text.trim()) return { type: "card", length: it.length };
+      return { ...it, text: text.slice(0, MAX_TEXT) };
+    }),
+  };
+}
+
+/** Makes a card about `beats` beats long, where there's a song; otherwise a set length. */
+export function setCardLength(cut: CutFile, at: number, length: number): CutFile {
+  return {
+    ...cut,
+    items: cut.items.map((it, i) =>
+      i === at && it.type === "card"
+        ? { ...it, length: Math.min(MAX_CARD_SECONDS, Math.max(MIN_ITEM_SECONDS, r3(length))) }
+        : it,
+    ),
+  };
 }

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  addCard,
   beatGrid,
+  captionText,
   move,
   nearestDownbeat,
   remove,
+  setCardText,
   setSongMix,
   setSongStart,
   setSound,
+  setText,
   shiftStart,
   snap,
   swap,
@@ -15,7 +19,7 @@ import {
   videoLengths,
   type PoolShot,
 } from "./cut-edit";
-import { checkCut, cutSeconds, FULL_SONG, songLevel, type CutFile } from "./cuts";
+import { checkCut, cutSeconds, FULL_SONG, songLevel, textWindow, type CutFile } from "./cuts";
 
 const shot = (n: number, start: number, end: number, extra: Partial<PoolShot> = {}): PoolShot => ({
   id: `1.sh${n}`,
@@ -166,5 +170,56 @@ describe("adjusting the song", () => {
       "The song's volume isn't valid.",
     ]);
     expect(checkCut({ ...cut, song: { volume: 0.5, fadeIn: 1, fadeOut: 1 } }, videoLengths(pool))).toEqual([]);
+  });
+});
+
+describe("text", () => {
+  it("puts words on a shot and takes them off", () => {
+    const c = setText(cut, 0, { text: "Episode 1", place: "top", caption: false, from: 0, to: null });
+    expect(c.items[0].type === "shot" && c.items[0].text?.text).toBe("Episode 1");
+    const off = setText(c, 0, { text: "   ", place: "top", caption: false, from: 0, to: null });
+    expect(off.items[0].type === "shot" && "text" in off.items[0]).toBe(false);
+  });
+
+  it("sets a caption from the script's line, tidied", () => {
+    expect(captionText("  Who keeps\n a key like this? ")).toEqual({
+      text: "Who keeps a key like this?",
+      place: "bottom",
+      caption: true,
+      from: 0,
+      to: null,
+    });
+  });
+
+  it("keeps words inside the shot when it gets shorter", () => {
+    const c = setText(cut, 0, { text: "Now", place: "middle", caption: false, from: 1.2, to: 2.1 });
+    // Swapping in sh2 (1.54 s long) trims the opening shot to two beats (1.4 s).
+    const swapped = snap(swap(c, 0, pool[1]), pool, grid);
+    const first = swapped.items[0];
+    expect(first.type === "shot" && first.text).toEqual({
+      text: "Now",
+      place: "middle",
+      caption: false,
+      from: 1.2,
+      to: 1.4,
+    });
+    expect(first.type === "shot" && textWindow(first)).toEqual({ from: 1.2, to: 1.4 });
+    expect(checkCut(swapped, videoLengths(pool))).toEqual([]);
+  });
+
+  it("drops in a black card with words, stays on the beat, and checks it", () => {
+    const c = snap(addCard(cut, 1, 1.4, "THIS FRIDAY"), pool, grid);
+    expect(c.items[2]).toEqual({ type: "card", length: 1.4, text: "THIS FRIDAY" });
+    expect(onBeats(c)).toBe(true);
+    expect(setCardText(c, 2, "").items[2]).toEqual({ type: "card", length: 1.4 });
+    expect(checkCut({ ...c, items: [{ type: "card", length: 1, text: "x".repeat(121) }] }, {})).toEqual([
+      "Item 1: a card's words are up to 120 characters.",
+    ]);
+    expect(
+      checkCut(
+        { ...cut, items: [{ ...cut.items[0], text: { text: "Hi", place: "top", caption: false, from: 0, to: 9 } }] },
+        videoLengths(pool),
+      ),
+    ).toEqual(["Item 1: its words show outside the shot."]);
   });
 });
