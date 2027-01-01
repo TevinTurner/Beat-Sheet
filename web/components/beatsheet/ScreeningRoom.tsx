@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { clipLabel, clock, type CutSettings, type DailiesItem } from "@/lib/dailies";
 import type { DirectResult } from "@/lib/direct-client";
+import type { SavedClip } from "@/lib/past-cuts";
 import { DOODLE_LABELS } from "@/lib/edl-schema";
 import { beatSeconds, planSeconds } from "@/lib/plan-checks";
 import { LUTS } from "@/lib/security";
@@ -22,6 +23,7 @@ export function ScreeningRoom({
   settings,
   result,
   seriesTitle,
+  missing,
   onReroll,
   onBack,
 }: {
@@ -29,6 +31,8 @@ export function ScreeningRoom({
   settings: CutSettings;
   result: DirectResult;
   seriesTitle: string;
+  /** Clips of a reopened cut that aren't in the tray yet. */
+  missing: SavedClip[];
   onReroll: () => void;
   onBack: () => void;
 }) {
@@ -56,11 +60,30 @@ export function ScreeningRoom({
           <button type="button" className="key" onClick={onBack}>
             ← Dailies
           </button>
-          <button type="button" className="shutter h-10 px-4" onClick={onReroll}>
+          <button
+            type="button"
+            className="shutter h-10 px-4"
+            onClick={onReroll}
+            disabled={missing.length > 0}
+            title={missing.length > 0 ? "Drop this cut's clips in the tray first." : undefined}
+          >
             ↻ Re-roll cut
           </button>
         </div>
       </div>
+
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-amber-tungsten/40 bg-amber-tungsten/5 px-4 py-3">
+          <p className="text-[13px] leading-relaxed text-ink-primary">
+            <span className="label text-amber-tungsten">Footage needed</span>{" "}
+            {missing.map((c) => `${c.label}${c.name ? ` (${c.name})` : ""}`).join(", ")}. Your clips stay on this
+            computer, so drop them in the tray to watch, re-roll or make posters.
+          </p>
+          <button type="button" className="key" onClick={onBack}>
+            ← Drop footage in Dailies
+          </button>
+        </div>
+      )}
 
       {result.warnings.length > 0 && (
         <div className="rounded-[3px] border border-tally-red/40 bg-tally-red/5 px-4 py-3">
@@ -100,13 +123,17 @@ export function ScreeningRoom({
           aria-labelledby="tab-cut"
           className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]"
         >
-          <CutPreview
-            plan={plan}
-            items={items}
-            aspectRatio={settings.aspectRatio}
-            selected={selected}
-            onSelect={setSelected}
-          />
+          {missing.length > 0 ? (
+            <Needs what="The preview plays from your clips." onBack={onBack} />
+          ) : (
+            <CutPreview
+              plan={plan}
+              items={items}
+              aspectRatio={settings.aspectRatio}
+              selected={selected}
+              onSelect={setSelected}
+            />
+          )}
           <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-[11px] tracking-[0.1em] text-ink-muted">
               <span>
@@ -168,7 +195,11 @@ export function ScreeningRoom({
       )}
       {tab === "posters" && (
         <div id="panel-posters" role="tabpanel" aria-labelledby="tab-posters">
-          <PosterArtDirector plan={plan.posterPlan} items={items} />
+          {missing.some((c) => c.id === plan.posterPlan.keyFrameClipId) ? (
+            <Needs what="The posters are drawn from the key frame in your clip." onBack={onBack} />
+          ) : (
+            <PosterArtDirector plan={plan.posterPlan} items={items} />
+          )}
         </div>
       )}
       {tab === "social" && (
@@ -177,5 +208,19 @@ export function ScreeningRoom({
         </div>
       )}
     </section>
+  );
+}
+
+function Needs({ what, onBack }: { what: string; onBack: () => void }) {
+  return (
+    <div className="flex min-h-[240px] flex-col items-start justify-center gap-3 rounded-[3px] border border-hairline bg-slate-matte p-6">
+      <p className="font-mono text-[11px] tracking-[0.14em] text-ink-muted">FOOTAGE NOT IN THE TRAY</p>
+      <p className="max-w-sm text-[14px] leading-relaxed text-ink-primary">
+        {what} Drop the same clip in the tray and it links up by itself.
+      </p>
+      <button type="button" className="key" onClick={onBack}>
+        ← Drop footage in Dailies
+      </button>
+    </div>
   );
 }

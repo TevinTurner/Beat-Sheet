@@ -26,6 +26,10 @@ An AI-first short-drama trailer, fan-edit and finishing studio, made by Small Ho
 - **Social copy:** Instagram Reels (hook, caption, hashtags), Story (sticker prompt, teaser) and YouTube (SEO title, description, tags), each ready to copy.
 - **Spending:** every AI run's cost is recorded in `ai_usage`; Auto-direct pauses when the month reaches `AI_MONTHLY_CAP_USD` (default $10).
 
+### Past cuts
+
+Every cut Auto-direct makes is saved. **PAST CUTS // ARCHIVE**, under the control strip in 01 DAILIES, lists them newest first with what each cost. **Open** brings a cut back: its settings, beat list and social copy straight away. Footage never leaves the browser, so the preview, posters and re-roll need the same clips dropped in the tray again; they link by file name and size (or by length for cuts saved before names were kept), and a re-roll then uses what was heard in them without listening again.
+
 ## Layout
 
 | Path | What's there |
@@ -37,6 +41,7 @@ An AI-first short-drama trailer, fan-edit and finishing studio, made by Small Ho
 | `web/lib/genre-playbooks.ts` | Pacing rules per cut format and genre. |
 | `web/lib/audio-extractor.ts`, `audio-dsp.ts`, `transcribe.worker.ts` | Sound, peaks, tempo and dialogue, all in the browser. |
 | `web/app/api/direct/route.ts` | The auto-director: owner check, rate limit, monthly cap, Claude, checks, save. |
+| `web/app/api/cuts/route.ts`, `web/lib/past-cuts.ts` | The archive of saved cuts, and linking their clips again. |
 | `web/components/beatsheet/` | The console: rail, lightbox, control strip, darkroom, screening room, posters, social copy, profile drawer. |
 | `supabase/migrations/` | The database: tables, row-level security, the private `brand-assets` bucket. |
 | `legacy/` | The previous version of Beat Sheet (the CapCut-style editor, its Modal worker, docs and migrations), kept for reference. |

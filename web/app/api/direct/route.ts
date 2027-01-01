@@ -1,10 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { DIRECTOR_MODEL, MONTHLY_CAP_USD, costUsd, type Usage } from "@/lib/ai-cost";
 import { fail, guard } from "@/lib/api";
 import { SYSTEM_PROMPT, buildUserContent } from "@/lib/director-prompt";
-import { BeatSheetPlanSchema, DirectRequestSchema, sanitizePlan, type BeatSheetPlan } from "@/lib/edl-schema";
+import {
+  BeatSheetPlanSchema,
+  DirectRequestSchema,
+  plainText,
+  sanitizePlan,
+  type BeatSheetPlan,
+} from "@/lib/edl-schema";
 import { checkPlan, repairPlan } from "@/lib/plan-checks";
 import { DirectorNoteSchema } from "@/lib/security";
 
@@ -162,7 +169,28 @@ export async function POST(request: Request) {
               colorLut: plan.colorLut,
               musicDuckingDb: plan.musicDuckingDb,
               warnings: problems,
-              clips: req.clips.map((c) => ({ id: c.id, label: c.label, durationSec: c.durationSec })),
+              // What a saved cut needs to find its footage again and re-roll without listening again.
+              clips: req.clips.map((c) => {
+                const src = req.sources?.clips.find((s) => s.id === c.id);
+                return {
+                  id: c.id,
+                  label: c.label,
+                  durationSec: c.durationSec,
+                  name: src ? plainText(src.name, 200) : null,
+                  size: src?.size ?? null,
+                  hasAudio: c.hasAudio,
+                  energyPeaksSec: c.energyPeaksSec,
+                  dialogue: c.dialogue,
+                };
+              }),
+              score: req.sources?.score
+                ? { name: plainText(req.sources.score.name, 200), size: req.sources.score.size }
+                : null,
+              stamp: req.sources?.stamp
+                ? { name: plainText(req.sources.stamp.name, 200), size: req.sources.stamp.size }
+                : null,
+              // A short fingerprint of each part of the request, to see which part changed between two runs.
+              print: content.map((b) => createHash("sha256").update(JSON.stringify(b)).digest("hex").slice(0, 8)),
             },
             poster_plan_json: plan.posterPlan,
             seo_copy_json: plan.seoCopy,

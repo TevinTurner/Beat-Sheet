@@ -214,6 +214,20 @@ export type FrameInput = z.output<typeof FrameInputSchema>;
 /** At most this many stills go to the director per cut, so a request stays well under 4 MB. */
 export const MAX_FRAMES = 48;
 
+/** The file a clip, score or stamp came from, so a saved cut can find the same footage again. Never sent to the model. */
+export const SourceFileSchema = z.object({
+  name: z.string().max(200),
+  size: z.number().int().min(0).max(1e12),
+});
+export type SourceFile = z.output<typeof SourceFileSchema>;
+
+export const SourcesSchema = z.object({
+  clips: z.array(SourceFileSchema.extend({ id: z.string().regex(/^[0-9a-f-]{36}$/) })).max(40),
+  score: SourceFileSchema.nullable(),
+  stamp: SourceFileSchema.nullable(),
+});
+export type Sources = z.output<typeof SourcesSchema>;
+
 export const DirectRequestSchema = z.object({
   clips: z.array(ClipInputSchema).min(1).max(40),
   frames: z.array(FrameInputSchema).max(MAX_FRAMES),
@@ -232,5 +246,6 @@ export const DirectRequestSchema = z.object({
   directorNote: z.string().max(300),
   rerollSeed: z.number().int().min(0).max(9999).optional(),
   seriesTitle: z.string().max(60),
+  sources: SourcesSchema.optional(),
 });
 export type DirectRequest = z.output<typeof DirectRequestSchema>;

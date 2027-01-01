@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SESSION_KEY, sessionSnapshot, type CutSettings, type DailiesItem, type Stage } from "@/lib/dailies";
 import { buildRequest, hearDailies, requestPlan, type DirectResult, type Progress } from "@/lib/direct-client";
+import { missingClips, relink, resultOf, settingsOf, type SavedCut } from "@/lib/past-cuts";
 import { CUT_FORMATS, DirectorNoteSchema, type SeriesProfile } from "@/lib/security";
 import { DailiesLightbox } from "./DailiesLightbox";
 import { DarkroomProgress } from "./DarkroomProgress";
 import { HardwareControlStrip } from "./HardwareControlStrip";
+import { PastCuts, ReopenBanner } from "./PastCuts";
 import { ScreeningRoom } from "./ScreeningRoom";
 import { SeriesProfileDrawer, type Owner } from "./SeriesProfileDrawer";
 import { TopConsoleRail } from "./TopConsoleRail";
@@ -35,6 +37,26 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
   const [runError, setRunError] = useState<string | null>(null);
   const [result, setResult] = useState<DirectResult | null>(null);
   const abort = useRef<AbortController | null>(null);
+  /** A past cut brought back from the archive, until a new cut replaces it. */
+  const [reopen, setReopen] = useState<SavedCut | null>(null);
+  const [archiveKey, setArchiveKey] = useState(0);
+
+  // While a past cut is open, clips dropped in the tray take its clip ids and what was heard.
+  useEffect(() => {
+    if (!reopen) return;
+    const next = relink(reopen, items);
+    if (next !== items) setItems(next);
+  }, [reopen, items]);
+
+  function openCut(cut: SavedCut, monthUsd: number, capUsd: number) {
+    setSettings(settingsOf(cut));
+    setResult(resultOf(cut, monthUsd, capUsd));
+    setReopen(cut);
+    if (missingClips(cut, relink(cut, items)).length === 0) {
+      setStage("screening");
+    }
+    window.scrollTo({ top: 0 });
+  }
 
   const save = useCallback(
     (id: string, patch: Partial<DailiesItem>) =>
@@ -65,6 +87,8 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
       const body = await buildRequest(heard, clean, profile.series_title, rerollSeed);
       const plan = await requestPlan(body, setProgress, controller.signal);
       setResult(plan);
+      setReopen(null);
+      setArchiveKey((k) => k + 1);
       setRunning(false);
       setStage("screening");
       window.scrollTo({ top: 0 });
@@ -92,6 +116,17 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
                 01 DAILIES // LOAD FOOTAGE, SET THE CUT
               </p>
             </div>
+            {reopen && result && (
+              <ReopenBanner
+                cut={reopen}
+                items={items}
+                onScreen={() => {
+                  setStage("screening");
+                  window.scrollTo({ top: 0 });
+                }}
+                onClose={() => setReopen(null)}
+              />
+            )}
             <DailiesLightbox items={items} setItems={setItems} />
             <HardwareControlStrip
               settings={settings}
@@ -99,6 +134,7 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
               videoCount={items.filter((i) => i.kind === "video").length}
               onDirect={() => void direct()}
             />
+            <PastCuts refreshKey={archiveKey} openId={reopen?.id ?? null} onOpen={openCut} />
           </>
         ) : result ? (
           <ScreeningRoom
@@ -106,6 +142,7 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
             settings={settings}
             result={result}
             seriesTitle={profile.series_title}
+            missing={reopen ? missingClips(reopen, items) : []}
             onReroll={() => void direct(1 + Math.floor(Math.random() * 9999))}
             onBack={() => setStage("dailies")}
           />

@@ -109,7 +109,16 @@ export async function buildRequest(
     directorNote: settings.directorNote,
     rerollSeed,
     seriesTitle: seriesTitle.slice(0, 60),
+    sources: {
+      clips: clips.map((c) => ({ id: c.id, name: c.name.slice(0, 200), size: c.size })),
+      score: fileOf(items.find((i) => i.kind === "audio")),
+      stamp: fileOf(items.find((i) => i.kind === "image")),
+    },
   };
+}
+
+function fileOf(item: DailiesItem | undefined) {
+  return item ? { name: item.name.slice(0, 200), size: item.size } : null;
 }
 
 /** Send the request and follow the director's progress until the plan arrives. */
