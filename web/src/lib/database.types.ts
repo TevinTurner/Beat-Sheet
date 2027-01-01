@@ -96,6 +96,12 @@ export type Database = {
         Update: { id?: string; owner_id?: string; file_id?: string; episode_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
         Relationships: [];
       };
+      spoiler_marks: {
+        Row: { id: string; owner_id: string; file_id: string; turn_at: number | null; ending_at: number | null; shots: Json; updated_at: string };
+        Insert: { id?: string; owner_id?: string; file_id: string; turn_at?: number | null; ending_at?: number | null; shots?: Json; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; turn_at?: number | null; ending_at?: number | null; shots?: Json; updated_at?: string };
+        Relationships: [];
+      };
       settings: {
         Row: { owner_id: string; data: Json; updated_at: string };
         Insert: { owner_id?: string; data?: Json; updated_at?: string };
