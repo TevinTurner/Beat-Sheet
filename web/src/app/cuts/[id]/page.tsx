@@ -120,6 +120,7 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
         info={info}
         firstCut={made ? { number: made.number, madeBy: made.made_by, cut: made.cut as unknown as CutFile } : null}
         beats={ready.beats}
+        downbeats={ready.downbeats}
         media={media}
         previews={previews}
       />

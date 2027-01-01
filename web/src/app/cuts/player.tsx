@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { itemAt, mix } from "@/lib/cut-play";
-import { cutSeconds, type CutFile } from "@/lib/cuts";
+import { cutSeconds, songLevel, songMix, type CutFile } from "@/lib/cuts";
 import { clock } from "./cut-ui";
 import s from "./cuts.module.css";
 
@@ -57,12 +57,14 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia) {
         return;
       }
       const item = cut.items[at.index];
+      // The song's level: the shot's sound setting, times the cut's volume and fades.
+      const level = songLevel(songMix(cut), now, cutSeconds(cut));
+      if (a) a.volume = (item.type === "shot" ? mix(item.sound, hasSong).song : 1) * level;
       if (item.type === "shot") {
         const v = videos.current.get(item.file);
         const want = item.in + at.offset;
         if (at.index !== current.current) {
           const m = mix(item.sound, hasSong);
-          if (a) a.volume = m.song;
           for (const [file, other] of videos.current) if (file !== item.file) other.pause();
           if (v) {
             v.muted = !m.clip;
@@ -73,7 +75,6 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia) {
         } else if (v && Math.abs(v.currentTime - want) > DRIFT) v.currentTime = want;
       } else if (at.index !== current.current) {
         for (const v of videos.current.values()) v.pause();
-        if (a) a.volume = 1;
         setActive(null);
       }
       current.current = at.index;

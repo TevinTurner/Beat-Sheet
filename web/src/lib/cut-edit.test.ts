@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   beatGrid,
   move,
+  nearestDownbeat,
   remove,
+  setSongMix,
+  setSongStart,
   setSound,
+  shiftStart,
   snap,
   swap,
   swapChoices,
@@ -11,7 +15,7 @@ import {
   videoLengths,
   type PoolShot,
 } from "./cut-edit";
-import { cutSeconds, type CutFile } from "./cuts";
+import { checkCut, cutSeconds, FULL_SONG, songLevel, type CutFile } from "./cuts";
 
 const shot = (n: number, start: number, end: number, extra: Partial<PoolShot> = {}): PoolShot => ({
   id: `1.sh${n}`,
@@ -116,5 +120,51 @@ describe("the beat sheet's edits", () => {
     const c = snap(swap(cut, 0, pool[1]), pool, []);
     expect(cutSeconds(c)).toBeLessThan(cutSeconds(cut));
     expect(videoLengths(pool)).toEqual({ v1: { duration: 15.166 } });
+  });
+});
+
+describe("adjusting the song", () => {
+  const downbeats = [0.3, 3.12, 5.9, 8.68, 11.46, 14.2];
+  it("steps the start a bar at a time, inside the song", () => {
+    expect(shiftStart(cut, downbeats, 1).songStart).toBe(3.12);
+    expect(shiftStart(cut, downbeats, -1).songStart).toBe(0.3);
+    expect(shiftStart(cut, downbeats, 99).songStart).toBe(14.2);
+    expect(nearestDownbeat(downbeats, 6.2)).toBe(5.9);
+  });
+
+  it("keeps every cut on a beat after the start moves", () => {
+    const moved = setSongStart(cut, 3.12);
+    const newGrid = beatGrid([...beats, 10.78, 11.48, 12.18, 12.88, 13.56, 14.26, 14.96, 15.66, 16.36], 3.12);
+    const snapped = snap(moved, pool, newGrid);
+    let t = 0;
+    for (const it of snapped.items) {
+      t = Math.round((t + (it.type === "card" ? it.length : it.out - it.in)) * 1000) / 1000;
+      expect(newGrid.some((g) => Math.abs(g - t) < 0.002)).toBe(true);
+    }
+  });
+
+  it("stores the mix only when it isn't full volume without fades", () => {
+    expect(setSongMix(cut, { volume: 1, fadeIn: 0, fadeOut: 0 }).song).toBeUndefined();
+    expect(setSongMix(cut, { volume: 0.6, fadeIn: 1, fadeOut: 2 }).song).toEqual({
+      volume: 0.6,
+      fadeIn: 1,
+      fadeOut: 2,
+    });
+  });
+
+  it("fades the song in and out", () => {
+    const m = { volume: 0.8, fadeIn: 1, fadeOut: 2 };
+    expect(songLevel(m, 0, 6)).toBe(0);
+    expect(songLevel(m, 0.5, 6)).toBeCloseTo(0.4);
+    expect(songLevel(m, 3, 6)).toBeCloseTo(0.8);
+    expect(songLevel(m, 5, 6)).toBeCloseTo(0.4);
+    expect(songLevel(FULL_SONG, 3, 6)).toBe(1);
+  });
+
+  it("checks the mix before saving", () => {
+    expect(checkCut({ ...cut, song: { volume: 2, fadeIn: 0, fadeOut: 0 } }, videoLengths(pool))).toEqual([
+      "The song's volume isn't valid.",
+    ]);
+    expect(checkCut({ ...cut, song: { volume: 0.5, fadeIn: 1, fadeOut: 1 } }, videoLengths(pool))).toEqual([]);
   });
 });

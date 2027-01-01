@@ -31,6 +31,7 @@ export function CutView({
   info,
   firstCut,
   beats,
+  downbeats,
   media,
   previews,
 }: {
@@ -38,6 +39,7 @@ export function CutView({
   version: Version | null;
   firstCut: Version | null;
   beats: number[];
+  downbeats: number[];
   media: PreviewMedia;
   previews: "none" | "working" | "done" | "failed";
   choices: SetupChoices;
@@ -121,7 +123,7 @@ export function CutView({
 
       {made && cut.pool?.length && !(again && state !== "working") ? (
         <BeatSheet
-          key={made.number}
+          key={`${made.number}:${cut.song_file_id}`}
           cutId={cut.id}
           mode={cut.mode}
           angle={cut.angle}
@@ -129,7 +131,28 @@ export function CutView({
           firstCut={firstCut}
           pool={cut.pool}
           beats={beats}
+          downbeats={downbeats}
           hasSong={Boolean(cut.song_file_id) && beats.length >= 8}
+          songs={choices.songs}
+          songId={cut.song_file_id}
+          onSwapSong={async (songId) => {
+            const res = await fetch(`/api/cuts/${cut.id}`, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                mode: cut.mode,
+                episodeIds: cut.episode_ids,
+                songId,
+                reveal: cut.reveal,
+                platform: cut.platform,
+              }),
+            });
+            if (!res.ok) {
+              const json = await res.json().catch(() => ({}));
+              throw new Error(json.error ?? "Couldn't change the song. Try again.");
+            }
+            router.refresh();
+          }}
           working={state === "working"}
           takeProblem={cut.angle ? aiProblem : plainProblem}
           picksCeiling={picksCeiling}

@@ -5,7 +5,7 @@
  * saved version is checked against the pool on the server too.
  */
 
-import { MIN_ITEM_SECONDS, type CutFile, type CutItem, type ShotItem, type Sound } from "./cuts";
+import { MIN_ITEM_SECONDS, type CutFile, type CutItem, type ShotItem, type SongMix, type Sound } from "./cuts";
 
 /** One shot the cut can use, as the worker saved it (worker/beat_sheet_worker/first_cut.py). */
 export type PoolShot = {
@@ -155,4 +155,33 @@ export function videoLengths(pool: PoolShot[]): Record<string, { duration: numbe
   const out: Record<string, { duration: number }> = {};
   for (const p of pool) out[p.file] = { duration: Math.max(out[p.file]?.duration ?? 0, p.end) };
   return out;
+}
+
+/** The downbeat nearest `t` in the song, or `t` itself when there are none. */
+export function nearestDownbeat(downbeats: number[], t: number): number {
+  if (!downbeats.length) return t;
+  return downbeats.reduce((best, d) => (Math.abs(d - t) < Math.abs(best - t) ? d : best), downbeats[0]);
+}
+
+/** Starts the cut `bars` downbeats later (or earlier, when negative) in the song, kept inside it. */
+export function shiftStart(cut: CutFile, downbeats: number[], bars: number): CutFile {
+  if (!downbeats.length) return cut;
+  const sorted = [...downbeats].sort((a, b) => a - b);
+  const here = sorted.indexOf(nearestDownbeat(sorted, cut.songStart));
+  const next = Math.max(0, Math.min(sorted.length - 1, here + bars));
+  return { ...cut, songStart: sorted[next] };
+}
+
+export function setSongStart(cut: CutFile, songStart: number): CutFile {
+  return { ...cut, songStart: r3(Math.max(0, songStart)) };
+}
+
+export function setSongMix(cut: CutFile, mix: SongMix): CutFile {
+  const full = mix.volume === 1 && mix.fadeIn === 0 && mix.fadeOut === 0;
+  if (full) {
+    const { song: _drop, ...rest } = cut;
+    void _drop;
+    return rest;
+  }
+  return { ...cut, song: mix };
 }
