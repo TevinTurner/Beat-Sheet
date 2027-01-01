@@ -3,6 +3,7 @@ import { THUMB_SECONDS } from "@/lib/files";
 import { storageUsed } from "@/lib/storage-use";
 import { readingSummary, transcriptSummary } from "@/lib/media-readings";
 import { shotNotesCeilingUsd, shotNotesProblem, type Shot, type ShotNotesRow } from "@/lib/shot-notes";
+import { marksFrom } from "@/lib/spoilers";
 import { createClient } from "@/lib/supabase/server";
 import type { CutSummary } from "@/lib/cuts";
 import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
@@ -10,40 +11,54 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, media, transcripts, shotRows, cuts] =
-    await Promise.all([
-      supabase
-        .from("series")
-        .select("id, title, description, default_watermark_id, frame, deleted_at")
-        .order("created_at"),
-      supabase.from("seasons").select("id, series_id, number").order("number"),
-      supabase
-        .from("episodes")
-        .select("id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram")
-        .order("number"),
-      supabase.from("collections").select("id, name").order("name"),
-      supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
-      supabase
-        .from("files")
-        .select(
-          "id, kind, series_id, season_id, episode_id, replaces_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(1000),
-      // Names only, for choosing a series' default watermark.
-      supabase.from("watermarks").select("id, name, is_default").order("created_at"),
-      // Shots and beats the worker found (summed up in a few words on each file).
-      supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
-      // Each episode's dialogue, as the worker heard it.
-      supabase.from("transcripts").select("file_id, status, error, result, updated_at"),
-      // What Claude saw in each episode, after the worker checked it.
-      supabase.from("shot_notes").select("file_id, status, error, notes, updated_at"),
-      supabase
-        .from("cuts")
-        .select("id, series_id, title, mode, episode_ids, updated_at")
-        .order("updated_at", { ascending: false })
-        .limit(500),
-    ]);
+  const [
+    series,
+    seasons,
+    episodes,
+    collections,
+    members,
+    files,
+    watermarks,
+    media,
+    transcripts,
+    shotRows,
+    marks,
+    cuts,
+  ] = await Promise.all([
+    supabase
+      .from("series")
+      .select("id, title, description, default_watermark_id, frame, deleted_at")
+      .order("created_at"),
+    supabase.from("seasons").select("id, series_id, number").order("number"),
+    supabase
+      .from("episodes")
+      .select("id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram")
+      .order("number"),
+    supabase.from("collections").select("id, name").order("name"),
+    supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
+    supabase
+      .from("files")
+      .select(
+        "id, kind, series_id, season_id, episode_id, replaces_id, original_name, size_bytes, status, reject_reason, note, thumb_path, source_file_id, created_at, deleted_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    // Names only, for choosing a series' default watermark.
+    supabase.from("watermarks").select("id, name, is_default").order("created_at"),
+    // Shots and beats the worker found (summed up in a few words on each file).
+    supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
+    // Each episode's dialogue, as the worker heard it.
+    supabase.from("transcripts").select("file_id, status, error, result, updated_at"),
+    // What Claude saw in each episode, after the worker checked it.
+    supabase.from("shot_notes").select("file_id, status, error, notes, updated_at"),
+    // The owner's spoiler marks on each episode video.
+    supabase.from("spoiler_marks").select("file_id, turn_at, ending_at, shots"),
+    supabase
+      .from("cuts")
+      .select("id, series_id, title, mode, episode_ids, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(500),
+  ]);
   // Thumbnails are private: sign them all in one request. A missing link just shows the plain tile.
   const paths = (files.data ?? []).flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
   const signed = paths.length ? await supabase.storage.from("vault").createSignedUrls(paths, THUMB_SECONDS) : null;
@@ -74,6 +89,7 @@ export async function loadLibrary() {
   const used = await storageUsed(supabase);
 
   // For each episode video: what must happen before it can be read, and the most reading it can cost.
+  const marksOf = new Map((marks.data ?? []).map((r) => [r.file_id, marksFrom(r)]));
   const shotReady = live.files.flatMap((f) => {
     if (f.kind !== "episode" || f.source_file_id || f.status !== "ready" || !f.episode_id) return [];
     const m = found.get(f.id);
@@ -83,7 +99,18 @@ export async function loadLibrary() {
     const lines = t?.status === "done" ? ((t.result as { lines?: unknown[] } | null)?.lines?.length ?? 0) : 0;
     const problem = shotNotesProblem({ shots, heard: t?.status === "done" });
     const ceiling = shots ? shotNotesCeilingUsd(shots, lines) : null;
-    return [{ file_id: f.id, episode_id: f.episode_id, problem, ai_ceiling_usd: ceiling }];
+    const duration = m?.status === "done" ? Number((m.result as { duration?: number } | null)?.duration) || null : null;
+    return [
+      {
+        file_id: f.id,
+        episode_id: f.episode_id,
+        problem,
+        ai_ceiling_usd: ceiling,
+        shots,
+        duration,
+        marks: marksOf.get(f.id) ?? null,
+      },
+    ];
   });
   return {
     failed: [series, seasons, episodes, collections, members, files].some((r) => r.error),

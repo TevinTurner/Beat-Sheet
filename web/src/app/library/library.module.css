@@ -722,7 +722,20 @@
 .shotLine { font-size: 14px; }
 .shotWhy { font-size: 13px; color: #ffb4a2; }
 .shotOut { background: rgba(255, 90, 60, 0.05); }
-@media (max-width: 640px) { .shotList > li { grid-template-columns: 1fr; gap: 4px; } }
+.shotList > li { grid-template-columns: 88px minmax(0, 1fr) auto; }
+.shotCall { align-self: start; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--paper); font: inherit; font-size: 13px; }
+@media (max-width: 640px) { .shotList > li { grid-template-columns: 1fr; gap: 4px; } .shotCall { justify-self: start; } }
+/* The episode as a strip of shots: usable shots lit, the rest dim, markers where the turn and the ending start. */
+.strip { position: relative; height: 28px; margin: 6px 0 2px; border-radius: 6px; background: var(--room); overflow: hidden; }
+.stripShot { position: absolute; top: 0; bottom: 0; border-right: 2px solid var(--panel); background: #2a2a2f; }
+.stripSafe { background: var(--accent-tint); box-shadow: inset 0 -3px 0 var(--safelight); }
+.stripCut { position: absolute; top: 0; bottom: 0; right: 0; background: #2a2a2f; }
+.stripMark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--paper); }
+.stripEnd { background: var(--accent-text); }
+.markRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; }
+.markLabel { min-width: 120px; font-weight: 600; }
+.markRange { flex: 1 1 220px; accent-color: var(--safelight); }
+.markTime { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--muted); }
 
 /* Cuts on an episode page */
 .cutsHead { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }

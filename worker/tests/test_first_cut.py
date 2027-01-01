@@ -301,3 +301,36 @@ def test_a_plain_take_shakes_up_the_choice():
     first = [p["cand"]["id"] for p in fc.plain_picks(pool, "montage")]
     other = [p["cand"]["id"] for p in fc.plain_picks(pool, "montage", variant=3)]
     assert first != other and len(set(other)) == len(other)
+
+
+def part_with(notes=NOTES, marks=None):
+    return {"episode": {"number": 1}, "file_id": "v1", "shots": SHOTS, "notes": notes, "marks": marks}
+
+
+def test_a_shot_running_into_the_cutoff_is_trimmed_to_its_safe_part():
+    # The owner's ending at 14.0 cuts sh4 (12-16) back to 12-14; their show lets it in.
+    pool = fc.episode_pool(
+        part_with(marks={"ending_at": 14.0, "turn_at": None, "shots": {"sh4": "show"}}), "setup"
+    )
+    sh4 = next(c for c in pool if c["sid"] == "sh4")
+    assert sh4["safe"] and sh4["end"] == 14.0
+    assert not next(c for c in pool if c["sid"] == "sh5")["safe"]
+
+
+def test_the_owners_calls_win_over_the_ais_but_never_past_the_cutoff():
+    marks = {"turn_at": None, "ending_at": None, "shots": {"sh2": "hide", "sh4": "show", "sh5": "show"}}
+    pool = fc.episode_pool(part_with(marks=marks), "episode")
+    by = {c["sid"]: c for c in pool}
+    assert by["sh2"]["why_out"] == "You kept it out."
+    # The AI's turn is at 12.0: sh4 and sh5 start there, so "show" can't let them in.
+    assert not by["sh4"]["safe"] and not by["sh5"]["safe"]
+    # Moving the turn later lets the owner's sh4 in, trimmed at the ending (16.0).
+    marks["turn_at"] = 20.0
+    by = {c["sid"]: c for c in fc.episode_pool(part_with(marks=marks), "episode")}
+    assert by["sh4"]["safe"] and by["sh4"]["end"] == 16.0 and not by["sh5"]["safe"]
+
+
+def test_marks_work_before_the_ai_has_read_the_episode():
+    by = {c["sid"]: c for c in fc.episode_pool(part_with(notes=None, marks={"ending_at": 18.0}), "setup")}
+    assert by["sh5"]["safe"] and by["sh5"]["end"] == 18.0
+    assert fc.spoiler_points(part_with(notes=None)) == (None, 15.0)

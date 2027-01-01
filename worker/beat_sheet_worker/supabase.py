@@ -214,7 +214,7 @@ class Supabase:
                 },
             )
             file_id = videos[0]["id"] if videos else None
-            shots = notes = None
+            shots = notes = marks = None
             if file_id:
                 got = self._rows(
                     "media_readings", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "result"}
@@ -224,7 +224,11 @@ class Supabase:
                     "shot_notes", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "notes"}
                 )
                 notes = got[0]["notes"] if got else None
-            parts.append({"episode": ep, "file_id": file_id, "shots": shots, "notes": notes})
+                got = self._rows(
+                    "spoiler_marks", {"file_id": f"eq.{file_id}", "select": "turn_at,ending_at,shots"}
+                )
+                marks = got[0] if got else None
+            parts.append({"episode": ep, "file_id": file_id, "shots": shots, "notes": notes, "marks": marks})
         song = None
         if cut.get("song_file_id"):
             got = self._rows(

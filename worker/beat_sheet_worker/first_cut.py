@@ -5,8 +5,10 @@ Three steps, all in the background, each reported on the cut's row:
    back. Held back: any shot the shot notes say gives something away (or didn't check), and
    everything from the episode's spoiler point on (guarded forward: by scene and by time). The
    spoiler point is the first turn, ending or cliffhanger for "this episode only", the ending or
-   cliffhanger for "the series set-up". An episode without shot notes holds back its last quarter
-   as the ending instead, and a shot that runs into it is cut off where it starts.
+   cliffhanger for "the series set-up". An episode the AI hasn't read holds back its last quarter
+   as the ending instead. A shot that runs into the cutoff is trimmed back to its safe part. The
+   owner's spoiler marks (their turn and ending, and "show" or "keep out" on a shot) win over the
+   AI's, but nothing past the cutoff is ever safe.
 2. Angles and picks (Claude, text only, a few cents): Claude only ever sees the safe shots and the
    story beats before the spoiler point, so nothing it writes can give the ending away. Every shot
    it names is checked against the safe pool; anything else is dropped.
@@ -150,54 +152,72 @@ def spoiler_kinds(reveal: str) -> tuple[str, ...]:
     return ("ending", "cliffhanger") if reveal == "setup" else ("turn", "ending", "cliffhanger")
 
 
+def spoiler_points(part: dict) -> tuple[float | None, float | None]:
+    """Where the story turns and where the ending starts in one episode video, in seconds: the
+    owner's marks when they set them, otherwise the AI's reading, otherwise (not read yet) no turn
+    and the last quarter as the ending."""
+    shots = (part.get("shots") or {}).get("shots") or []
+    duration = float((part.get("shots") or {}).get("duration") or (shots[-1]["end"] if shots else 0))
+    notes = part.get("notes") or {}
+    marks = part.get("marks") or {}
+    beats = notes.get("beats") or []
+    turn = next((b["at"] for b in beats if b.get("kind") == "turn"), None)
+    ending = notes.get("ending_at")
+    endings = [b["at"] for b in beats if b.get("kind") in ("ending", "cliffhanger")]
+    if endings:
+        ending = min([ending, *endings]) if ending is not None else min(endings)
+    if not part.get("notes"):
+        ending = round(duration * (1 - ENDING_SHARE), 3)
+    if marks.get("turn_at") is not None:
+        turn = float(marks["turn_at"])
+    if marks.get("ending_at") is not None:
+        ending = float(marks["ending_at"])
+    return turn, ending
+
+
 def episode_pool(part: dict, reveal: str) -> list[dict]:
     """Every shot of one episode's video, marked safe or not, with why not.
 
-    `part` is {"episode": {...}, "file_id", "shots": {"duration", "shots"}, "notes": shot notes or None}.
+    `part` is {"episode": {...}, "file_id", "shots": {"duration", "shots"}, "notes": the AI's
+    reading or None, "marks": the owner's spoiler marks or None}.
+
+    The cutoff is where the ending starts ("the series set-up") or the earlier of the turn and the
+    ending ("this episode only"). Nothing from the cutoff on is ever safe, whatever anyone said, and
+    a shot that runs into it is trimmed back to its safe part if that's long enough to see. Before
+    that, the owner's "show" or "keep out" on a shot wins over the AI's call.
     """
     shots = (part.get("shots") or {}).get("shots") or []
-    duration = float((part.get("shots") or {}).get("duration") or (shots[-1]["end"] if shots else 0))
     notes = part.get("notes")
+    marks = part.get("marks") or {}
+    calls = marks.get("shots") if isinstance(marks.get("shots"), dict) else {}
     number = part["episode"]["number"]
-    out = []
-    if not notes:
-        cutoff = round(duration * (1 - ENDING_SHARE), 3)
-        for i, sh in enumerate(shots):
-            # A shot that runs into the ending is cut off where the ending starts; what's left must
-            # still be long enough to see.
-            end = min(sh["end"], cutoff)
-            safe = end - sh["start"] >= MIN_ITEM
-            out.append(
-                {
-                    "id": f"{number}.sh{i + 1}",
-                    "sid": f"sh{i + 1}",
-                    "file": part["file_id"],
-                    "episode": number,
-                    "start": sh["start"],
-                    "end": end if safe else sh["end"],
-                    "note": None,
-                    "safe": safe,
-                    "why_out": None if safe else "Held back as the ending (not read by the AI yet).",
-                }
-            )
-        return out
-
-    # The spoiler point, by time: the first beat this cut may not show, or where the ending starts.
-    points = [b["at"] for b in notes.get("beats", []) if b.get("kind") in spoiler_kinds(reveal)]
-    if notes.get("ending_at") is not None:
-        points.append(notes["ending_at"])
+    turn, ending = spoiler_points(part)
+    points = [p for p in ([ending] if reveal == "setup" else [turn, ending]) if p is not None]
     cutoff = min(points) if points else None
-    by_sid = {n.get("shot"): n for n in notes.get("shots", [])}
+    by_sid = {n.get("shot"): n for n in (notes or {}).get("shots", [])}
+    out = []
     for i, sh in enumerate(shots):
         sid = f"sh{i + 1}"
         n = by_sid.get(sid)
-        why = None
-        if not n or abs(float(n.get("start", -1)) - sh["start"]) > 0.05 or not n.get("checked"):
+        call = calls.get(sid)
+        end, why = sh["end"], None
+        if call == "hide":
+            why = "You kept it out."
+        elif call == "show":
+            pass
+        elif notes and (not n or abs(float(n.get("start", -1)) - sh["start"]) > 0.05 or not n.get("checked")):
             why = "Not checked by the AI, so it's held back to be safe."
-        elif n.get("reveals"):
+        elif n and n.get("reveals"):
             why = n.get("why") or "Gives something away."
-        elif cutoff is not None and sh["start"] >= cutoff:
-            why = "Past the point this cut may reveal."
+        if why is None and cutoff is not None and sh["end"] > cutoff:
+            if cutoff - sh["start"] >= MIN_ITEM:
+                end = cutoff  # trimmed back to its safe part
+            else:
+                why = (
+                    "Past the point this cut may reveal."
+                    if notes
+                    else "Held back as the ending (not read yet)."
+                )
         out.append(
             {
                 "id": f"{number}.{sid}",
@@ -205,7 +225,7 @@ def episode_pool(part: dict, reveal: str) -> list[dict]:
                 "file": part["file_id"],
                 "episode": number,
                 "start": sh["start"],
-                "end": sh["end"],
+                "end": end,
                 "note": n,
                 "safe": why is None,
                 "why_out": why,
