@@ -18,6 +18,11 @@ const TABS: Tab[] = [
     ),
   },
   {
+    href: "/dailies",
+    label: "Dailies",
+    icon: <path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />,
+  },
+  {
     href: "/watermark",
     label: "Watermark",
     icon: (
@@ -31,7 +36,7 @@ const TABS: Tab[] = [
   },
 ];
 
-export type Section = "Home" | "Library" | "Watermark" | "Settings";
+export type Section = "Home" | "Library" | "Dailies" | "Watermark" | "Settings";
 
 /**
  * The main sections. A sidebar down the left on a computer (the page makes room for it in

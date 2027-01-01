@@ -43,16 +43,37 @@ MODES: dict[str, dict[str, float]] = {
     "trailer": {"min": 30, "max": 60, "target": 45, "shot": 1.8},
     "promo": {"min": 4, "max": 10, "target": 7, "shot": 3.5},
     "montage": {"min": 10, "max": 25, "target": 18, "shot": 1.1},
+    "teaser_15s": {"min": 12, "max": 28, "target": 20, "shot": 1.8},
+    "promo_30s": {"min": 28, "max": 50, "target": 38, "shot": 2.8},
+    "trailer_90s": {"min": 55, "max": 95, "target": 78, "shot": 2.4},
+    "scene_cut_120s": {"min": 60, "max": 130, "target": 95, "shot": 6.0},
 }
-MODE_LABEL = {"teaser": "teaser", "trailer": "trailer", "promo": "episode promo", "montage": "fan montage"}
+MODE_LABEL = {
+    "teaser": "teaser",
+    "trailer": "trailer",
+    "promo": "episode promo",
+    "montage": "fan montage",
+    "teaser_15s": "cold-open teaser",
+    "promo_30s": "character spot",
+    "trailer_90s": "full trailer",
+    "scene_cut_120s": "scene cut",
+}
 MODE_SHAPE = {
     "teaser": "Charged moments building to one held shot at the end (the title follows it).",
     "trailer": "Set-up, tension, the turn of the premise, a fast run of moments, then a held shot.",
     "promo": "One or two moments only: the single strongest safe moment, held.",
     "montage": "Fast, cut hard to the song: many short charged shots, faces and looks, "
     "ending on one held shot.",
+    "teaser_15s": "Open mid-moment on the strongest hook, no set-up, then stop on an unanswered question.",
+    "promo_30s": "One character or pairing: who they are and how it feels, in a few longer shots, "
+    "ending on a held look.",
+    "trailer_90s": "Three acts: the world and who's in it, the trouble building, then a fast run of "
+    "moments and a held shot for the title.",
+    "scene_cut_120s": "One continuous stretch of the episode in story order, unhurried, letting looks "
+    "and lines play out.",
 }
-HELD_MODES = ("teaser", "promo", "montage", "trailer")  # the last shot is held twice as long
+STORY_ORDER_MODES = ("scene_cut_120s",)  # one stretch of the episode, never reordered
+HELD_MODES = tuple(m for m in MODES if m not in STORY_ORDER_MODES)  # the last shot is held twice as long
 
 STOP_MESSAGES = {
     "max_tokens": "Claude's answer ran too long. Try again.",
@@ -371,9 +392,24 @@ def clean_picks(raw: dict, pool: list[dict]) -> list[dict]:
 # 3. Picking without AI, and fitting to the beats
 
 
+def _plain_pick(c: dict) -> dict:
+    return {"cand": c, "sound": "both" if (c["note"] or {}).get("line_text") else "song"}
+
+
+def _run_from(safe: list[dict], start: int, m: dict[str, float]) -> list[dict] | None:
+    """The neighbouring safe shots from `start` on that fill the mode's target length, if they do."""
+    total = 0.0
+    for end in range(start, len(safe)):
+        total += min(safe[end]["end"] - safe[end]["start"], m["shot"])
+        if total >= m["target"]:
+            return safe[start : end + 1]
+    return None
+
+
 def plain_picks(pool: list[dict], mode: str, variant: int = 0) -> list[dict]:
     """The most charged safe shots (evenly spread when there are no notes), in story order, ending
-    on the strongest one. Another take (`variant` above 0) shakes up which shots are chosen."""
+    on the strongest one. A scene cut is one stretch of the episode instead. Another take (`variant`
+    above 0) shakes up which shots are chosen."""
     safe = [c for c in pool if c["safe"] and c["end"] - c["start"] >= MIN_ITEM]
     if not safe:
         return []
@@ -382,6 +418,11 @@ def plain_picks(pool: list[dict], mode: str, variant: int = 0) -> list[dict]:
     charge = lambda c: (c["note"] or {}).get("charge") or 0  # noqa: E731
     rng = random.Random(variant)  # noqa: S311 (a repeatable shuffle for another take, not security)
     noise = {c["id"]: rng.random() * 2.5 if variant else 0 for c in safe}
+    if mode in STORY_ORDER_MODES:
+        safe.sort(key=lambda c: (c["episode"], c["start"]))
+        runs = [r for r in (_run_from(safe, i, m) for i in range(len(safe))) if r] or [safe]
+        best = max(runs, key=lambda run: sum(charge(c) + noise[c["id"]] for c in run) / len(run))
+        return [_plain_pick(c) for c in best]
     if any(charge(c) for c in safe):
         chosen = sorted(safe, key=lambda c: (-(charge(c) + noise[c["id"]]), c["episode"], c["start"]))[:want]
     else:
@@ -394,7 +435,7 @@ def plain_picks(pool: list[dict], mode: str, variant: int = 0) -> list[dict]:
     if charge(strongest):
         chosen.remove(strongest)
         chosen.append(strongest)
-    return [{"cand": c, "sound": "both" if (c["note"] or {}).get("line_text") else "song"} for c in chosen]
+    return [_plain_pick(c) for c in chosen]
 
 
 def beat_grid(song: dict | None) -> tuple[float, list[float]]:
@@ -643,6 +684,8 @@ def run_first_cut(db, cut_id: str, client, ai: bool, ask: Callable = ask_claude,
         if not picks:
             save({"job_status": "failed", "job_error": "None of Claude's picks checked out. Try again."})
             return "failed"
+        if cut["mode"] in STORY_ORDER_MODES:
+            picks.sort(key=lambda p: (p["cand"]["episode"], p["cand"]["start"]))
     made = fit(picks, cut["mode"], song)
     if not made["items"]:
         save({"job_status": "failed", "job_error": "The safe shots are too short to cut to this song."})

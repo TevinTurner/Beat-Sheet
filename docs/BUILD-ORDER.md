@@ -50,6 +50,16 @@ Left out on purpose: sticker and effect libraries, templates, green screen, reto
 
 PRs 2 to 5 above (reading the episode, the ending marker, taking the script out, Make a teaser) fit in alongside, the ending marker as part of the timeline; then the series kit. Milestone 3's script parts below are history: they describe what was built, then taken out on January 1, 2027.
 
+## Extended formats and Dailies (January 2, 2027)
+
+Built on a branch, beside the plan above:
+
+- **Four more formats** in Set up a cut: cold-open teaser (12 to 28 s), character spot (28 to 50 s), full trailer (55 to 95 s, several episodes) and scene cut (60 to 130 s, one stretch in story order). One list, `web/src/lib/cuts.ts`; the worker and the database must match it, and a test checks that they do. The ending stays out of all of them, the scene cut included.
+- **The ending is checked again on every save**, against its marker as it stands now, so moving the marker also covers cuts made before.
+- **Dailies**, a new section with two tabs. The **Lightbox** shows a series' stills, writes the Soul Cinema prompt to copy into Higgsfield, and takes the finished still back. Beat Sheet still makes no images. The **Screening Room** plays up to three cuts under A, B and C.
+- **To go live, in this order:** apply `20270102010000_cut_formats.sql`, redeploy the worker, then merge.
+- **Not built yet:** anything that makes the A/B/C variants in `web/src/schemas/beatSheetExtensions.ts`. When it is, each one goes through `stampVariant` (`web/src/lib/locked-ending.ts`).
+
 ## At a glance
 
 | # | Milestone | You can… | Size | Adds to the monthly bill |

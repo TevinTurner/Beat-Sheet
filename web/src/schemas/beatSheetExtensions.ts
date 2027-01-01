@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MODE_INFO, MODES } from "../lib/cuts";
+import { MAX_CARD_SECONDS, MAX_TEXT, MODE_INFO, MODES, type Mode } from "../lib/cuts";
 
 // ============================================================================
 // 1. TROPE CLASSIFICATION & STYLE PRESETS ("Zero-Thinking" Creative Direction)
@@ -90,19 +90,15 @@ export const AudioTrackSchema = z.object({
 // 4. MULTI-CLIP TIMELINE & A/B VIDEO CUT VARIANTS (15s–120s Formats)
 // ============================================================================
 
-export const CutFormatSchema = z.enum([
-  ...MODES, // The app's own formats: teaser, trailer, promo, montage (src/lib/cuts.ts)
-  "teaser_15s",      // 15–25s cold-open hook + cliffhanger
-  "promo_30s",       // 30–45s character/vibe spot
-  "trailer_90s",     // 60–90s 3-Act structure + post-title button
-  "scene_cut_120s",  // 60–120s extended emotional scene cut
-]);
+/** Every format the app can make, with its accepted runtime: src/lib/cuts.ts is the one list. */
+export const CutFormatSchema = z.enum(MODES);
 
 export const TimelineClipSchema = z.object({
+  type: z.literal("shot"),
   clipId: z.string(),
   sourceVideoId: z.string(),
   sourceShotId: z.string(), // Its shot in the episode's shot notes, e.g. "sh3"
-  isLockedEnding: z.boolean(), // True if the shot is at or past where the ending starts
+  isLockedEnding: z.boolean(), // Set by the server from the ending marker (src/lib/locked-ending.ts), never by the AI
   inPointSec: z.number().nonnegative(),
   outPointSec: z.number().positive(),
   shotScale: z.enum(["wide", "medium", "close_up", "extreme_eye_closeup", "detail_insert"]),
@@ -129,38 +125,38 @@ export const TimelineClipSchema = z.object({
   }
 });
 
+/** Words on a black card, such as the title at the end. The same limits as the app's own cards. */
+export const TitleCardClipSchema = z.object({
+  type: z.literal("title_card"),
+  clipId: z.string(),
+  durationSec: z.number().positive().max(MAX_CARD_SECONDS),
+  text: z.string().max(MAX_TEXT),
+  stylePreset: z.string(), // A TropeStylePreset's presetId
+});
+
+export const CutClipSchema = z.discriminatedUnion("type", [TimelineClipSchema, TitleCardClipSchema]);
+
+/** How long a clip runs in the cut, in seconds. */
+export const clipSeconds = (clip: z.infer<typeof CutClipSchema>): number =>
+  clip.type === "title_card" ? clip.durationSec : clip.outPointSec - clip.inPointSec;
+
 export const MAX_OVERLAYS_PER_CUT = 2;
 
 /** How far the clips' total length may be from totalDurationSec, in seconds. */
 export const DURATION_TOLERANCE_SEC = 1.5;
 
 /** The only formats that may use the locked ending; every other format keeps it out. */
-export const ENDING_ALLOWED_FORMATS: readonly z.infer<typeof CutFormatSchema>[] = ["scene_cut_120s"];
-
-/**
- * Accepted runtime for each format, in seconds (inclusive). The app's own formats keep the app's
- * lengths; the new ones are a little wider than the targets above.
- */
-export const CUT_FORMAT_SECONDS: Record<z.infer<typeof CutFormatSchema>, { min: number; max: number }> = {
-  teaser: MODE_INFO.teaser,
-  trailer: MODE_INFO.trailer,
-  promo: MODE_INFO.promo,
-  montage: MODE_INFO.montage,
-  teaser_15s: { min: 12, max: 28 },
-  promo_30s: { min: 28, max: 50 },
-  trailer_90s: { min: 55, max: 95 },
-  scene_cut_120s: { min: 60, max: 130 },
-};
+export const ENDING_ALLOWED_FORMATS: readonly Mode[] = ["scene_cut_120s"];
 
 export const VideoCutVariantSchema = z.object({
   variantId: z.enum(["A_cold_open_hook", "B_emotional_overlay_cut", "C_cliffhanger_teaser"]),
   label: z.string(),
   format: CutFormatSchema,
   totalDurationSec: z.number().positive(),
-  clips: z.array(TimelineClipSchema),
+  clips: z.array(CutClipSchema),
   audioTracks: z.array(AudioTrackSchema),
 }).superRefine((variant, ctx) => {
-  const overlays = variant.clips.filter((c) => c.overlay !== null).length;
+  const overlays = variant.clips.filter((c) => c.type === "shot" && c.overlay !== null).length;
   if (overlays > MAX_OVERLAYS_PER_CUT) {
     ctx.addIssue({
       code: "custom",
@@ -168,7 +164,7 @@ export const VideoCutVariantSchema = z.object({
       message: `A cut can have at most ${MAX_OVERLAYS_PER_CUT} overlays, not ${overlays}.`,
     });
   }
-  const { min, max } = CUT_FORMAT_SECONDS[variant.format];
+  const { min, max } = MODE_INFO[variant.format];
   if (variant.totalDurationSec < min || variant.totalDurationSec > max) {
     ctx.addIssue({
       code: "custom",
@@ -176,18 +172,18 @@ export const VideoCutVariantSchema = z.object({
       message: `${variant.format} must run ${min}–${max} seconds, not ${variant.totalDurationSec}.`,
     });
   }
-  const clipSeconds = variant.clips.reduce((sum, c) => sum + c.outPointSec - c.inPointSec, 0);
+  const total = variant.clips.reduce((sum, c) => sum + clipSeconds(c), 0);
   // The tiny allowance keeps floating-point rounding from failing a cut exactly at the limit.
-  if (Math.abs(clipSeconds - variant.totalDurationSec) > DURATION_TOLERANCE_SEC + 1e-6) {
+  if (Math.abs(total - variant.totalDurationSec) > DURATION_TOLERANCE_SEC + 1e-6) {
     ctx.addIssue({
       code: "custom",
       path: ["totalDurationSec"],
-      message: `The clips add up to ${clipSeconds.toFixed(1)} seconds, not ${variant.totalDurationSec}.`,
+      message: `The clips add up to ${total.toFixed(1)} seconds, not ${variant.totalDurationSec}.`,
     });
   }
   if (!ENDING_ALLOWED_FORMATS.includes(variant.format)) {
     variant.clips.forEach((c, i) => {
-      if (!c.isLockedEnding) return;
+      if (c.type !== "shot" || !c.isLockedEnding) return;
       ctx.addIssue({
         code: "custom",
         path: ["clips", i, "isLockedEnding"],
