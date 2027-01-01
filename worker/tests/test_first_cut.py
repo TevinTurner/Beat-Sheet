@@ -303,6 +303,53 @@ def test_a_plain_take_shakes_up_the_choice():
     assert first != other and len(set(other)) == len(other)
 
 
+def long_episode(seconds=3.0, count=80):
+    """Safe shots all the same length, the most charged ones in the second half."""
+    shots = [{"start": i * seconds, "end": (i + 1) * seconds} for i in range(count)]
+    notes = {
+        "shots": [
+            {**note(1, charge=5 if 35 <= i < 70 else 2), "shot": f"sh{i + 1}", **s}
+            for i, s in enumerate(shots)
+        ],
+        "beats": [],
+        "ending_at": shots[75]["start"],
+    }
+    c = ctx(notes=notes, mode="scene_cut_120s")
+    c["parts"][0]["shots"] = {"duration": shots[-1]["end"], "shots": shots}
+    return c
+
+
+def test_a_scene_cut_is_one_stretch_in_story_order():
+    pool = fc.build_pool(long_episode())
+    for variant in (0, 1, 2):
+        sids = [int(p["cand"]["sid"][2:]) for p in fc.plain_picks(pool, "scene_cut_120s", variant)]
+        assert sids == list(range(sids[0], sids[0] + len(sids)))
+    assert int(fc.plain_picks(pool, "scene_cut_120s")[0]["cand"]["sid"][2:]) >= 35  # the charged part
+
+
+def test_claudes_picks_for_a_scene_cut_go_back_into_story_order():
+    db = FakeDB(long_episode())
+
+    def ask(client, req):
+        return {"shots": [{"id": f"1.sh{n}", "sound": "song", "why": ""} for n in (9, 3, 6)]}, Usage(10, 10)
+
+    assert fc.run_first_cut(db, "c1", FakeClient, ai=True, ask=ask) == "done"
+    assert [i["shot"] for i in db.versions[-1][1]["items"]] == ["sh3", "sh6", "sh9"]
+
+
+def test_every_format_cuts_within_its_length_and_never_shows_the_ending():
+    assert set(fc.MODES) == set(fc.MODE_LABEL) == set(fc.MODE_SHAPE)
+    c = long_episode()
+    ending = c["parts"][0]["notes"]["ending_at"]
+    for mode, m in fc.MODES.items():
+        for reveal in ("episode", "setup"):
+            c["cut"].update(mode=mode, reveal=reveal)
+            for song in (None, {"bpm": 120, "beats": [round(0.5 * i, 3) for i in range(400)]}):
+                made = fc.fit(fc.plain_picks(fc.build_pool(c), mode), mode, song)
+                assert m["min"] <= fc.cut_length(made) <= m["max"], (mode, fc.cut_length(made))
+                assert all(i["out"] <= ending for i in made["items"])
+
+
 def part_with(notes=NOTES, marks=None):
     return {"episode": {"number": 1}, "file_id": "v1", "shots": SHOTS, "notes": notes, "marks": marks}
 

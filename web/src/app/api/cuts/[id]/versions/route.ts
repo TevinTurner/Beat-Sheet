@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { unsafeItems, videoLengths, type PoolShot } from "@/lib/cut-edit";
-import { checkCut, jobState, type CutJob } from "@/lib/cuts";
+import { checkCut, jobState, type CutFile, type CutJob } from "@/lib/cuts";
+import { loadEndingMarkers } from "@/lib/ending-data";
+import { endingProblems } from "@/lib/locked-ending";
 import { createClient } from "@/lib/supabase/server";
 
 /**
  * Saves a change made on the beat sheet as a new version (`madeBy` edit, or restore for Back to the
  * first cut). The cut file is checked first: its shape, every shot inside its video, and every shot
- * one the pool marks safe, so a held-back shot can't be saved whatever the browser sends.
+ * one the pool marks safe, so a held-back shot can't be saved whatever the browser sends. The pool was
+ * made with the cut, so the ending is checked again against its marker as it stands now.
  */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/cuts/[id]/versions">) {
   const owner = await guard(request);
@@ -30,6 +33,17 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/cuts/[i
   if (!pool.length) return fail(409, "Make the first cut again to edit it on the beat sheet.");
   const problems = [...checkCut(body?.cut, videoLengths(pool)), ...unsafeItems(body?.cut as never, pool)];
   if (problems.length) return fail(400, problems[0]);
+  const { items } = body!.cut as CutFile;
+  try {
+    const markers = await loadEndingMarkers(
+      supabase,
+      items.flatMap((it) => (it.type === "shot" ? [it.file] : [])),
+    );
+    const late = endingProblems(items, markers);
+    if (late.length) return fail(409, late[0]);
+  } catch {
+    return fail(500, "Couldn't check the cut against the ending. Try again.");
+  }
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data: newest } = await supabase

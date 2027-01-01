@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { SetupChoices } from "@/lib/cut-data";
 import {
   defaultReveal,
+  isTrailer,
   MODE_INFO,
   MODES,
   PLATFORM_LABEL,
@@ -47,7 +48,7 @@ export function SetupForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const several = mode === "trailer";
+  const several = isTrailer(mode);
   const chosen = choices.episodes.filter((e) => episodeIds.includes(e.id));
   const missingNotes = chosen.filter((e) => !e.notes);
   const multiSeason = new Set(choices.episodes.map((e) => e.season)).size > 1;
@@ -55,8 +56,8 @@ export function SetupForm({
   function pickMode(next: Mode) {
     setMode(next);
     if (!revealTouched) setReveal(defaultReveal(next));
-    // Leaving Trailer keeps the first chosen episode.
-    if (next !== "trailer" && episodeIds.length > 1) setEpisodeIds(episodeIds.slice(0, 1));
+    // Leaving a trailer keeps the first chosen episode.
+    if (!isTrailer(next) && episodeIds.length > 1) setEpisodeIds(episodeIds.slice(0, 1));
   }
 
   function toggleEpisode(id: string) {

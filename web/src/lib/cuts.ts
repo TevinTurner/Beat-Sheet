@@ -6,14 +6,26 @@
  * what you preview is what you export. Every change saves a new version.
  */
 
-export const MODES = ["teaser", "trailer", "promo", "montage"] as const;
+export const MODES = [
+  "teaser",
+  "trailer",
+  "promo",
+  "montage",
+  "teaser_15s",
+  "promo_30s",
+  "trailer_90s",
+  "scene_cut_120s",
+] as const;
 export type Mode = (typeof MODES)[number];
 export const PLATFORMS = ["tiktok", "reels", "story"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const REVEALS = ["episode", "setup"] as const;
 export type Reveal = (typeof REVEALS)[number];
 
-/** Seconds each mode aims for, from the brief. */
+/**
+ * Seconds each mode may run: the first four from the brief, the rest from the extended formats.
+ * The worker's MODES and the cuts table's mode check list the same ones (cuts.test.ts compares them).
+ */
 export const MODE_INFO: Record<Mode, { label: string; min: number; max: number; what: string }> = {
   teaser: { label: "Teaser", min: 10, max: 30, what: "Charged moments building to one held shot, then the title." },
   trailer: {
@@ -28,6 +40,30 @@ export const MODE_INFO: Record<Mode, { label: string; min: number; max: number; 
     min: 10,
     max: 25,
     what: "Cut hard to the song, slowing into beats and snapping back, quick push-ins on faces.",
+  },
+  teaser_15s: {
+    label: "Cold-open teaser (15 s)",
+    min: 12,
+    max: 28,
+    what: "Opens mid-moment on the strongest hook and stops on a question.",
+  },
+  promo_30s: {
+    label: "Character spot (30 s)",
+    min: 28,
+    max: 50,
+    what: "Who they are and how it feels: one character or pairing, a few longer shots.",
+  },
+  trailer_90s: {
+    label: "Full trailer (90 s)",
+    min: 55,
+    max: 95,
+    what: "Three acts: the world, the trouble, the rush, then the title. Can use several episodes.",
+  },
+  scene_cut_120s: {
+    label: "Scene cut (120 s)",
+    min: 60,
+    max: 130,
+    what: "One stretch of the episode, in story order, with room to breathe.",
   },
 };
 
@@ -53,9 +89,12 @@ export type CutSummary = {
   updated_at: string;
 };
 
-/** A trailer can use several episodes and reveals the series set-up; the rest take one episode. */
+/** Trailers can use several episodes; the rest take one. */
+export const isTrailer = (mode: Mode): boolean => mode === "trailer" || mode === "trailer_90s";
+
+/** A trailer reveals the series set-up; the rest stay inside their episode. */
 export function defaultReveal(mode: Mode): Reveal {
-  return mode === "trailer" ? "setup" : "episode";
+  return isTrailer(mode) ? "setup" : "episode";
 }
 
 type EpisodeRef = { id: string; number: number; season: number };
@@ -94,7 +133,7 @@ export function readSettings(body: unknown): { ok: CutSettings } | { error: stri
   if (!MODES.includes(mode)) return { error: "Choose what you're making." };
   const ids = Array.isArray(b.episodeIds) ? [...new Set(b.episodeIds.filter((x) => typeof x === "string"))] : [];
   if (ids.length === 0) return { error: "Choose an episode." };
-  if (mode !== "trailer" && ids.length > 1) return { error: "Only a trailer can use more than one episode." };
+  if (!isTrailer(mode) && ids.length > 1) return { error: "Only a trailer can use more than one episode." };
   if (ids.length > MAX_EPISODES) return { error: `A trailer can use up to ${MAX_EPISODES} episodes.` };
   const songId = b.songId === null || b.songId === undefined || b.songId === "" ? null : b.songId;
   if (songId !== null && typeof songId !== "string") return { error: "Choose a song, or none." };

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ANGLES_MAX_TOKENS,
@@ -10,6 +11,8 @@ import {
   emptyCut,
   jobState,
   MAX_EPISODES,
+  MODE_INFO,
+  MODES,
   PICKS_MAX_TOKENS,
   readSettings,
   totalShots,
@@ -51,9 +54,39 @@ describe("Set up a cut's form", () => {
     expect(readSettings({ ...good, reveal: "everything" })).toHaveProperty("error");
   });
 
+  it("lets the full trailer use several episodes too, but not the other formats", () => {
+    expect(readSettings({ mode: "trailer_90s", episodeIds: ["a", "b"] })).toMatchObject({ ok: { reveal: "setup" } });
+    for (const mode of ["teaser_15s", "promo_30s", "scene_cut_120s"]) {
+      expect(readSettings({ mode, episodeIds: ["a"] })).toMatchObject({ ok: { mode, reveal: "episode" } });
+      expect(readSettings({ mode, episodeIds: ["a", "b"] })).toHaveProperty("error");
+    }
+  });
+
   it("drops repeated episodes", () => {
     const r = readSettings({ mode: "trailer", episodeIds: ["a", "a", "b"] });
     expect("ok" in r && r.ok.episodeIds).toEqual(["a", "b"]);
+  });
+});
+
+describe("the formats, wherever they're listed", () => {
+  const root = new URL("../../../", import.meta.url);
+
+  it("have the same lengths in the worker", () => {
+    const py = readFileSync(new URL("worker/beat_sheet_worker/first_cut.py", root), "utf8");
+    const rows = [...py.matchAll(/^ {4}"(\w+)": \{"min": (\d+), "max": (\d+)/gm)];
+    expect(Object.fromEntries(rows.map((r) => [r[1], [Number(r[2]), Number(r[3])]]))).toEqual(
+      Object.fromEntries(MODES.map((m) => [m, [MODE_INFO[m].min, MODE_INFO[m].max]])),
+    );
+  });
+
+  it("are all allowed by the database", () => {
+    const dir = new URL("supabase/migrations/", root);
+    const checks = readdirSync(dir)
+      .sort()
+      .map((f) => /cuts_mode_check check \(([^;]+);/.exec(readFileSync(new URL(f, dir), "utf8"))?.[1])
+      .filter(Boolean);
+    const allowed = [...checks.at(-1)!.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    expect(allowed.sort()).toEqual([...MODES].sort());
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
-import { MODE_INFO, MODES } from "../lib/cuts";
+import { MODE_INFO } from "../lib/cuts";
 import {
   AudioTrackSchema,
   BeatSheetStudioBundleSchema,
@@ -9,6 +9,7 @@ import {
   PosterVariationSchema,
   SoulCinemaMergeSchema,
   TimelineClipSchema,
+  TitleCardClipSchema,
   VideoCutVariantSchema,
 } from "./beatSheetExtensions";
 
@@ -22,6 +23,7 @@ const overlay = {
   audioCue: "heartbeat_pulse",
 };
 const clip = (over: object = {}) => ({
+  type: "shot",
   clipId: "c",
   sourceVideoId: "v",
   sourceShotId: "sh1",
@@ -34,6 +36,14 @@ const clip = (over: object = {}) => ({
   hasSpokenDialogue: false,
   posterSafe: false,
   overlay: null,
+  ...over,
+});
+const card = (over: object = {}) => ({
+  type: "title_card",
+  clipId: "t",
+  durationSec: 3,
+  text: "The Spare Key",
+  stylePreset: "golden",
   ...over,
 });
 const track = (over: object = {}) => ({
@@ -138,7 +148,10 @@ describe("beat sheet extension rules", () => {
   });
 
   it.each([
-    ...MODES.map((m): [string, number, number] => [m, MODE_INFO[m].min, MODE_INFO[m].max]),
+    ["teaser", MODE_INFO.teaser.min, MODE_INFO.teaser.max],
+    ["trailer", MODE_INFO.trailer.min, MODE_INFO.trailer.max],
+    ["promo", MODE_INFO.promo.min, MODE_INFO.promo.max],
+    ["montage", MODE_INFO.montage.min, MODE_INFO.montage.max],
     ["teaser_15s", 12, 28],
     ["promo_30s", 28, 50],
     ["trailer_90s", 55, 95],
@@ -165,6 +178,24 @@ describe("beat sheet extension rules", () => {
     expect(at(21.5)).toEqual([]);
     expect(at(18.4)).toEqual(["totalDurationSec"]);
     expect(at(21.6)).toEqual(["totalDurationSec"]);
+  });
+
+  it("counts title cards in the cut's length, and never as an overlay", () => {
+    const shot = clip({ inPointSec: 0, outPointSec: 17 });
+    const at = (...clips: object[]) => problems(VideoCutVariantSchema, variant({ clips }));
+    expect(at(shot, card())).toEqual([]);
+    expect(at(shot)).toEqual(["totalDurationSec"]);
+    expect(at(shot, card({ durationSec: 4.6 }))).toEqual(["totalDurationSec"]);
+  });
+
+  it("keeps title cards to the app's own limits", () => {
+    expect(problems(TitleCardClipSchema, card())).toEqual([]);
+    expect(problems(TitleCardClipSchema, card({ durationSec: 0 }))).toEqual(["durationSec"]);
+    expect(problems(TitleCardClipSchema, card({ durationSec: 11 }))).toEqual(["durationSec"]);
+    expect(problems(TitleCardClipSchema, card({ text: "x".repeat(121) }))).toEqual(["text"]);
+    expect(problems(VideoCutVariantSchema, variant({ clips: [{ ...card(), type: "sticker" }] }))).toContain(
+      "clips.0.type",
+    );
   });
 
   it.each(CutFormatSchema.options)("keeps the locked ending out of %s, unless it's the scene cut", (format) => {
