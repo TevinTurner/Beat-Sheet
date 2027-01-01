@@ -7,6 +7,7 @@
 
 import {
   MAX_CARD_SECONDS,
+  MAX_ITEMS,
   MAX_TEXT,
   MIN_ITEM_SECONDS,
   type CutFile,
@@ -63,11 +64,14 @@ function nearest(grid: number[], t: number): number {
  * Puts every cut point back on a beat: each item keeps about the same number of beats it had,
  * no more than its shot holds, centred where it was. Without a song, items just stay inside their shots.
  */
-export function snap(cut: CutFile, pool: PoolShot[], grid: number[]): CutFile {
+/** Which end of an item stays put when snapping changes its length (a trimmed edge moves, the other holds). */
+export type Anchor = "in" | "out";
+
+export function snap(cut: CutFile, pool: PoolShot[], grid: number[], anchors: Record<number, Anchor> = {}): CutFile {
   const index = poolIndex(pool);
   const items: CutItem[] = [];
   let t = 0;
-  for (const item of cut.items) {
+  for (const [i, item] of cut.items.entries()) {
     const want = item.type === "card" ? item.length : item.out - item.in;
     const src = sourceOf(item, index);
     const span = item.type === "card" ? Infinity : src ? src.end - src.start : item.out - item.in;
@@ -93,7 +97,8 @@ export function snap(cut: CutFile, pool: PoolShot[], grid: number[]): CutFile {
       const lo = src ? src.start : item.in;
       const hi = src ? src.end : item.out;
       const mid = (item.in + item.out) / 2;
-      const cutIn = r3(Math.min(Math.max(lo, mid - length / 2), hi - length));
+      const from = anchors[i] === "in" ? item.in : anchors[i] === "out" ? item.out - length : mid - length / 2;
+      const cutIn = r3(Math.min(Math.max(lo, from), hi - length));
       const out = r3(Math.min(hi, cutIn + length));
       items.push(fitText({ ...item, in: cutIn, out }));
     }
@@ -108,6 +113,111 @@ export function move(cut: CutFile, from: number, to: number): CutFile {
   const [it] = items.splice(from, 1);
   items.splice(to, 0, it);
   return { ...cut, items };
+}
+
+/**
+ * Drags one edge of an item: a shot's start ("in") or end ("out") to `to` seconds of its episode,
+ * kept inside the part of its shot a promo may show and at least MIN_ITEM_SECONDS long; a card's end
+ * sets its length. Snap with the other edge as the anchor afterwards.
+ */
+export function trim(cut: CutFile, at: number, edge: Anchor, to: number, pool: PoolShot[]): CutFile {
+  const item = cut.items[at];
+  if (!item) return cut;
+  const items = [...cut.items];
+  if (item.type === "card") {
+    if (edge === "in") return cut;
+    items[at] = { ...item, length: r3(Math.min(MAX_CARD_SECONDS, Math.max(MIN_ITEM_SECONDS, to))) };
+    return { ...cut, items };
+  }
+  const src = sourceOf(item, poolIndex(pool));
+  const lo = src ? src.start : item.in;
+  const hi = src ? src.end : item.out;
+  const next =
+    edge === "in"
+      ? { ...item, in: r3(Math.min(Math.max(lo, to), item.out - MIN_ITEM_SECONDS)) }
+      : { ...item, out: r3(Math.max(Math.min(hi, to), item.in + MIN_ITEM_SECONDS)) };
+  items[at] = fitText(next);
+  return { ...cut, items };
+}
+
+/**
+ * Splits an item `offset` seconds in, into two that play one after the other. Words stay with the
+ * part they start in. Null when either part would be too short to see.
+ */
+export function split(cut: CutFile, at: number, offset: number): CutFile | null {
+  const item = cut.items[at];
+  if (!item) return null;
+  const length = item.type === "card" ? item.length : item.out - item.in;
+  if (offset < MIN_ITEM_SECONDS - 1e-6 || length - offset < MIN_ITEM_SECONDS - 1e-6) return null;
+  let a: CutItem, b: CutItem;
+  if (item.type === "card") {
+    a = { ...item, length: r3(offset) };
+    b = { ...item, length: r3(length - offset), text: "" };
+  } else {
+    const cutAt = r3(item.in + offset);
+    const textFirst = !item.text || item.text.from < offset;
+    const first: ShotItem = { ...item, out: cutAt, text: textFirst ? item.text : undefined };
+    const second: ShotItem = {
+      ...item,
+      in: cutAt,
+      text:
+        !textFirst && item.text
+          ? {
+              ...item.text,
+              from: r3(item.text.from - offset),
+              to: item.text.to === null ? null : r3(item.text.to - offset),
+            }
+          : undefined,
+    };
+    if (!first.text) delete first.text;
+    if (!second.text) delete second.text;
+    a = fitText(first);
+    b = fitText(second);
+  }
+  const items = [...cut.items];
+  items.splice(at, 1, a, b);
+  return items.length > MAX_ITEMS ? null : { ...cut, items };
+}
+
+/** A copy of an item, right after it. */
+export function duplicate(cut: CutFile, at: number): CutFile | null {
+  const item = cut.items[at];
+  if (!item || cut.items.length >= MAX_ITEMS) return null;
+  const items = [...cut.items];
+  items.splice(at + 1, 0, structuredClone(item));
+  return { ...cut, items };
+}
+
+/**
+ * Where an item dragged along the timeline lands: the index it takes, from where the pointer is in
+ * the cut (`t` seconds) against the middle of every other item.
+ */
+export function dropIndex(cut: CutFile, from: number, t: number): number {
+  let start = 0;
+  let to = 0;
+  cut.items.forEach((it, i) => {
+    const length = it.type === "card" ? it.length : it.out - it.in;
+    if (i !== from && t > start + length / 2) to = i > from ? i : i + 1;
+    start += length;
+  });
+  return Math.min(Math.max(0, to), cut.items.length - 1);
+}
+
+/**
+ * A cut made before it had a song has every shot on its own sound, so the song would never be heard.
+ * When a song is added, shots on "clip" go to the song (or song and clip where a line is spoken).
+ * Null when nothing needs to change.
+ */
+export function soundsForSong(cut: CutFile, pool: PoolShot[]): CutFile | null {
+  const shots = cut.items.filter((it): it is ShotItem => it.type === "shot");
+  if (!shots.length || shots.some((it) => it.sound !== "clip")) return null;
+  const index = poolIndex(pool);
+  return {
+    ...cut,
+    items: cut.items.map((it) =>
+      it.type === "shot" ? { ...it, sound: sourceOf(it, index)?.line ? ("both" as const) : ("song" as const) } : it,
+    ),
+  };
 }
 
 export function remove(cut: CutFile, at: number): CutFile {

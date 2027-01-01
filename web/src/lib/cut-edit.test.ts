@@ -3,6 +3,8 @@ import {
   addCard,
   beatGrid,
   captionText,
+  dropIndex,
+  duplicate,
   move,
   nearestDownbeat,
   remove,
@@ -13,8 +15,11 @@ import {
   setText,
   shiftStart,
   snap,
+  soundsForSong,
+  split,
   swap,
   swapChoices,
+  trim,
   unsafeItems,
   videoLengths,
   type PoolShot,
@@ -219,5 +224,61 @@ describe("text", () => {
         videoLengths(pool),
       ),
     ).toEqual(["Item 1: its words show outside the shot."]);
+  });
+});
+
+describe("editing on the timeline", () => {
+  it("trims a shot's start and keeps its end when it snaps back to the beats", () => {
+    // sh1 runs 2.138–4.238; drag its start later to 3.0 and snap holding the end.
+    const trimmed = snap(trim(cut, 0, "in", 3.0, pool), pool, grid, { 0: "out" });
+    const first = trimmed.items[0] as { in: number; out: number };
+    expect(first.out).toBe(4.238);
+    expect(first.in).toBeGreaterThan(2.138);
+    expect(onBeats(trimmed)).toBe(true);
+  });
+
+  it("never trims past the part of the shot a promo may show", () => {
+    const pushed = trim(cut, 3, "out", 99, pool).items[3] as { out: number };
+    expect(pushed.out).toBe(11.375);
+    const squeezed = trim(cut, 3, "in", 11.3, pool).items[3] as { in: number; out: number };
+    expect(squeezed.out - squeezed.in).toBeCloseTo(0.2, 3);
+  });
+
+  it("splits a shot in two that play back to back, words staying where they start", () => {
+    const worded = setText(cut, 0, { text: "EPISODE 1", place: "top", caption: false, from: 1.2, to: null });
+    const parts = split(worded, 0, 1)!;
+    expect(parts.items).toHaveLength(5);
+    const [a, b] = parts.items as { in: number; out: number; text?: { from: number } }[];
+    expect([a.in, a.out, b.in, b.out]).toEqual([2.138, 3.138, 3.138, 4.238]);
+    expect(a.text).toBeUndefined();
+    expect(b.text?.from).toBeCloseTo(0.2, 3);
+    expect(unsafeItems(parts, pool)).toEqual([]);
+    expect(split(cut, 0, 0.1)).toBeNull();
+  });
+
+  it("duplicates an item right after itself", () => {
+    const twice = duplicate(cut, 1)!;
+    expect(twice.items.map((it) => (it.type === "shot" ? it.shot : "card"))).toEqual([
+      "sh1",
+      "sh2",
+      "sh2",
+      "sh3",
+      "sh4",
+    ]);
+  });
+
+  it("works out where a dragged item lands from the pointer", () => {
+    // Items are 2.1, 1.4, 1.4, 1.38 s long; dragging the first past the middle of the third puts it third.
+    expect(dropIndex(cut, 0, 4.5)).toBe(2);
+    expect(dropIndex(cut, 3, 0.2)).toBe(0);
+    expect(dropIndex(cut, 1, 2.5)).toBe(1);
+  });
+
+  it("puts a cut made without a song onto the song once one is added", () => {
+    const silent: CutFile = { ...cut, items: cut.items.map((it) => ({ ...it, sound: "clip" as const })) };
+    const lined = pool.map((p) => (p.shot === "sh2" ? { ...p, line: "Who keeps a key like this?" } : p));
+    const heard = soundsForSong(silent, lined)!;
+    expect(heard.items.map((it) => (it.type === "shot" ? it.sound : ""))).toEqual(["song", "both", "song", "song"]);
+    expect(soundsForSong(cut, pool)).toBeNull();
   });
 });

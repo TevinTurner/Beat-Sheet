@@ -472,7 +472,7 @@ function FirstCut({
             <b>Angle:</b> {cut.angle}
           </>
         ) : (
-          "Cut without AI help: the most charged safe shots, in story order."
+          "Cut without AI help: the most charged safe shots, in story order, ending on the strongest."
         )}
       </p>
       <p className={s.paperHint}>
