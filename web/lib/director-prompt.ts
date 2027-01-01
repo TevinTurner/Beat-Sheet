@@ -60,7 +60,6 @@ Energy peaks (s): ${req.score.energyPeaksSec.join(", ") || "none"}`
   text(`Series: ${plainText(req.seriesTitle, 60) || "Untitled"}
 Frame: ${req.aspectRatio}
 Series default grade: see colorLut choices; pick what suits this cut.
-${req.rerollSeed ? `Variation ${req.rerollSeed}: this is a re-roll. Make a clearly different cut from the most obvious one: another cold open, other moments, another key frame.\n` : ""}
 PLAYBOOK
 ${playbookText(req.cutFormat, req.genreTrope, req.directorNote)}
 
@@ -93,5 +92,11 @@ ${lines || "(no dialogue)"}
   }
   // Cache breakpoint: a retry appends feedback after this and re-reads everything above at a tenth of the price.
   blocks.push({ type: "text", text: "Plan the cut now.", cache_control: { type: "ephemeral" } });
+  // A re-roll's instruction comes after the breakpoint, so the footage above is re-read from the cache.
+  if (req.rerollSeed)
+    blocks.push({
+      type: "text",
+      text: `Variation ${req.rerollSeed}: this is a re-roll. Make a clearly different cut from the most obvious one: another cold open, other moments, another key frame.`,
+    });
   return blocks;
 }

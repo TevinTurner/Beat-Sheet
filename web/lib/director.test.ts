@@ -169,6 +169,17 @@ describe("the prompt", () => {
   });
 });
 
+describe("re-rolls", () => {
+  it("put the variation after the cache breakpoint, so the footage is reused", () => {
+    const plain = buildUserContent(request(), "");
+    const reroll = buildUserContent(request({ rerollSeed: 42 }), "");
+    expect(reroll.slice(0, plain.length)).toEqual(plain);
+    const last = reroll[reroll.length - 1];
+    expect(last?.type === "text" && last.text).toMatch(/^Variation 42: this is a re-roll/);
+    expect(plain[plain.length - 1]).toHaveProperty("cache_control");
+  });
+});
+
 describe("cost", () => {
   it("prices Sonnet 5.6 and an unknown model", () => {
     expect(costUsd("claude-sonnet-5-6", { input_tokens: 10_000, output_tokens: 5_000 })).toBeCloseTo(0.07, 6);
