@@ -10,7 +10,9 @@ import { BeatSheet } from "./beat-sheet";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
 import type { PreviewMedia } from "./player";
 import { SetupForm } from "./setup-form";
+import { CutShell } from "./shell";
 import s from "./cuts.module.css";
+import e from "./editor.module.css";
 
 export type ShotInfo = { action: string; characters: string[] };
 type Version = { number: number; madeBy: string; cut: CutFile };
@@ -34,7 +36,11 @@ export function CutView({
   downbeats,
   media,
   previews,
+  crumbs,
+  title,
 }: {
+  crumbs: { href: string; label: string }[];
+  title: string;
   cut: CutRow;
   version: Version | null;
   firstCut: Version | null;
@@ -68,62 +74,93 @@ export function CutView({
     return () => clearInterval(t);
   }, [state, router]);
 
+  const editor = Boolean(made && cut.pool?.length && !(again && state !== "working"));
+  const back = crumbs.at(-1) ?? { href: "/library", label: "Library" };
+
   if (editing)
     return (
-      <SetupForm
-        choices={choices}
-        cutId={cut.id}
-        start={{
-          mode: cut.mode,
-          episodeIds: cut.episode_ids,
-          songId: cut.song_file_id,
-          reveal: cut.reveal,
-          platform: cut.platform,
-        }}
-        onDone={() => setEditing(false)}
-      />
+      <CutShell crumbs={crumbs} title={title}>
+        <SetupForm
+          choices={choices}
+          cutId={cut.id}
+          start={{
+            mode: cut.mode,
+            episodeIds: cut.episode_ids,
+            songId: cut.song_file_id,
+            reveal: cut.reveal,
+            platform: cut.platform,
+          }}
+          onDone={() => setEditing(false)}
+        />
+      </CutShell>
     );
 
-  return (
-    <div className={s.view}>
-      <dl className={s.facts}>
-        <div>
-          <dt>Making</dt>
-          <dd>
-            {mode.label}, {cut.mode === "promo" ? `under ${mode.max} s` : `${mode.min} to ${mode.max} s`}
-          </dd>
-        </div>
-        <div>
-          <dt>{episodes.length === 1 ? "Episode" : "Episodes"}</dt>
-          <dd>{episodes.map((e) => `Episode ${e.number}`).join(", ") || "None found"}</dd>
-        </div>
-        <div>
-          <dt>Song</dt>
-          <dd>
-            {song ? song.name : cut.song_file_id ? "Song not found: choose another" : "No song (added in the app)"}
-          </dd>
-        </div>
-        <div>
-          <dt>May reveal</dt>
-          <dd>{REVEAL_LABEL[cut.reveal]}</dd>
-        </div>
-        <div>
-          <dt>Going to</dt>
-          <dd>{PLATFORM_LABEL[cut.platform]}</dd>
-        </div>
-      </dl>
-      <div className={s.buttons}>
-        <button className={s.ghost} onClick={() => setEditing(true)} disabled={state === "working"}>
-          Change settings
-        </button>
-        <button className={s.ghost} onClick={() => setDeleting(true)} disabled={state === "working"}>
-          Delete cut
-        </button>
+  const facts = (
+    <dl className={editor ? e.facts : s.facts}>
+      <div>
+        <dt>Making</dt>
+        <dd>
+          {mode.label}, {cut.mode === "promo" ? `under ${mode.max} s` : `${mode.min} to ${mode.max} s`}
+        </dd>
       </div>
+      <div>
+        <dt>{episodes.length === 1 ? "Episode" : "Episodes"}</dt>
+        <dd>{episodes.map((e) => `Episode ${e.number}`).join(", ") || "None found"}</dd>
+      </div>
+      <div>
+        <dt>Song</dt>
+        <dd>{song ? song.name : cut.song_file_id ? "Song not found: choose another" : "No song (added in the app)"}</dd>
+      </div>
+      <div>
+        <dt>May reveal</dt>
+        <dd>{REVEAL_LABEL[cut.reveal]}</dd>
+      </div>
+      <div>
+        <dt>Going to</dt>
+        <dd>{PLATFORM_LABEL[cut.platform]}</dd>
+      </div>
+    </dl>
+  );
+  const settingsButtons = (
+    <div className={editor ? e.stack : s.buttons}>
+      <button className={editor ? e.wide : s.ghost} onClick={() => setEditing(true)} disabled={state === "working"}>
+        Change settings
+      </button>
+      <button className={editor ? e.wide : s.ghost} onClick={() => setDeleting(true)} disabled={state === "working"}>
+        Delete cut
+      </button>
+    </div>
+  );
+  const deleteDialog = deleting && (
+    <ConfirmDialog
+      title="Delete this cut?"
+      body="The cut and its versions go for good. The episodes, song and files stay as they are."
+      action="Delete cut"
+      onCancel={() => setDeleting(false)}
+      onConfirm={async () => {
+        const res = await fetch(`/api/cuts/${cut.id}`, { method: "DELETE" });
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          throw new Error(json.error ?? "Couldn't delete the cut. Try again.");
+        }
+        router.push(firstEpisode ? `/library?episode=${firstEpisode.id}` : "/library");
+      }}
+    />
+  );
 
-      {made && cut.pool?.length && !(again && state !== "working") ? (
+  if (editor && made && cut.pool?.length)
+    return (
+      <>
         <BeatSheet
           key={`${made.number}:${cut.song_file_id}`}
+          title={title}
+          back={back}
+          cutPanel={
+            <>
+              {facts}
+              {settingsButtons}
+            </>
+          }
           cutId={cut.id}
           mode={cut.mode}
           platform={cut.platform}
@@ -162,48 +199,44 @@ export function CutView({
           previews={previews}
           onAgain={() => setAgain(true)}
         />
-      ) : made && !(again && state !== "working") ? (
-        <FirstCut
-          cut={cut}
-          version={made}
-          episodeOfFile={episodeOfFile}
-          info={info}
-          working={state === "working"}
-          onAgain={() => setAgain(true)}
-        />
-      ) : (
-        <AnglePicker
-          cut={cut}
-          state={state}
-          aiProblem={aiProblem}
-          plainProblem={plainProblem}
-          anglesCeiling={anglesCeiling}
-          picksCeiling={picksCeiling}
-          onCancel={made ? () => setAgain(false) : undefined}
-          onStarted={() => {
-            setAgain(false);
-            router.refresh();
-          }}
-        />
-      )}
+        {deleteDialog}
+      </>
+    );
 
-      {deleting && (
-        <ConfirmDialog
-          title="Delete this cut?"
-          body="The cut and its versions go for good. The episodes, song and files stay as they are."
-          action="Delete cut"
-          onCancel={() => setDeleting(false)}
-          onConfirm={async () => {
-            const res = await fetch(`/api/cuts/${cut.id}`, { method: "DELETE" });
-            if (!res.ok) {
-              const json = await res.json().catch(() => ({}));
-              throw new Error(json.error ?? "Couldn't delete the cut. Try again.");
-            }
-            router.push(firstEpisode ? `/library?episode=${firstEpisode.id}` : "/library");
-          }}
-        />
-      )}
-    </div>
+  return (
+    <CutShell crumbs={crumbs} title={title}>
+      <div className={s.view}>
+        {facts}
+        {settingsButtons}
+
+        {made && !(again && state !== "working") ? (
+          <FirstCut
+            cut={cut}
+            version={made}
+            episodeOfFile={episodeOfFile}
+            info={info}
+            working={state === "working"}
+            onAgain={() => setAgain(true)}
+          />
+        ) : (
+          <AnglePicker
+            cut={cut}
+            state={state}
+            aiProblem={aiProblem}
+            plainProblem={plainProblem}
+            anglesCeiling={anglesCeiling}
+            picksCeiling={picksCeiling}
+            onCancel={made ? () => setAgain(false) : undefined}
+            onStarted={() => {
+              setAgain(false);
+              router.refresh();
+            }}
+          />
+        )}
+
+        {deleteDialog}
+      </div>
+    </CutShell>
   );
 }
 

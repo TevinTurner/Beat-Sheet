@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { formatUsd } from "@/lib/ai-usage";
@@ -31,7 +32,9 @@ import {
   itemSeconds,
   MAX_TEXT,
   MODE_INFO,
+  PLATFORM_LABEL,
   songMix,
+  textWindow,
   TEXT_PLACES,
   type CardItem,
   type CutFile,
@@ -45,17 +48,20 @@ import {
 import { itemAt } from "@/lib/cut-play";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
 import { useCutPlayer, type PreviewMedia } from "./player";
+import { Timeline, type Pick } from "./timeline";
+import { useWaveform } from "./use-waveform";
 import s from "./cuts.module.css";
+import e from "./editor.module.css";
 
 type Version = { number: number; madeBy: string; cut: CutFile };
-/** How wide one second of the cut is on the strip, at least. */
-const PX_PER_SECOND = 64;
 const SOUND_ORDER = ["song", "both", "clip"] as const;
 
 /**
- * The beat sheet: the cut on the song's beat ruler, one block per shot. Pick a block to see what it
- * shows, set its sound, move it, take it out or swap it for another safe shot. Every change snaps the
- * cut back onto the beats. Changes stay here, with Undo, until they're saved as a new version.
+ * The editor, laid out like a desktop video editor: tools and media on the left, the preview in the
+ * middle, settings for what's picked on the right, and the timeline along the bottom (text, video and
+ * the song with its waveform and beats). Pick a block to see what it shows, set its sound, move it,
+ * take it out or swap it for another safe shot. Every change snaps the cut back onto the beats.
+ * Changes stay here, with Undo, until they're saved as a new version.
  */
 export function BeatSheet({
   cutId,
@@ -78,7 +84,15 @@ export function BeatSheet({
   media,
   previews,
   onAgain,
+  title,
+  back,
+  cutPanel,
 }: {
+  title: string;
+  /** Where the back arrow goes, and its name. */
+  back: { href: string; label: string };
+  /** The cut's settings and its delete button, shown in the Cut panel. */
+  cutPanel: React.ReactNode;
   cutId: string;
   mode: Mode;
   platform: Platform;
@@ -118,9 +132,13 @@ export function BeatSheet({
   const [busy, setBusy] = useState<string | null>(null);
   const [lastMerge, setLastMerge] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [pick, setPick] = useState<"song" | null>(null);
+  const [tab, setTab] = useState<Tab>("media");
+  const [zoom, setZoom] = useState(1);
+  const peaks = useWaveform(media.song);
 
   const cut = history[at];
-  const player = useCutPlayer(cut, media, selected, platform);
+  const player = useCutPlayer(cut, media, platform);
   const onNow = player.playing ? itemAt(cut, player.t)?.index : undefined;
   const dirty = at > 0;
   const grid = useMemo(() => (hasSong ? beatGrid(beats, cut.songStart) : []), [hasSong, beats, cut.songStart]);
@@ -133,7 +151,6 @@ export function BeatSheet({
   const src = item ? sourceOf(item, index) : undefined;
   const starts = cut.items.map((_, i) => cut.items.slice(0, i).reduce((sum, it) => sum + itemSeconds(it), 0));
   const span = Math.max(length, info.min);
-  const ticks = grid.filter((g) => g <= span + 0.001);
   const isFirstCut = firstCut && JSON.stringify(firstCut.cut) === JSON.stringify(version.cut);
   const locked = working || busy !== null;
 
@@ -170,8 +187,21 @@ export function BeatSheet({
       setAt(at + 1);
     }
     setSelected(Math.max(0, Math.min(select, snapped.items.length - 1)));
+    if (select !== selected) setPick(null);
     setSwapping(false);
     setError(null);
+  }
+
+  async function swapSong(id: string | null) {
+    setBusy("song");
+    setError(null);
+    try {
+      await onSwapSong(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change the song. Try again.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function run(label: string, url: string, body: unknown) {
@@ -187,271 +217,152 @@ export function BeatSheet({
     }
   }
 
-  return (
-    <section className={s.next} aria-labelledby="sheet-h">
-      <h2 id="sheet-h" className={s.h2}>
-        Beat sheet
-      </h2>
-      <p>
-        {angle ? (
-          <>
-            <b>Angle:</b> {angle}
-          </>
-        ) : (
-          "Cut without AI help: the most charged safe shots, in story order."
-        )}
-      </p>
-      <p className={s.paperHint}>
-        Version {version.number}
-        {dirty ? " with unsaved changes" : ""} · {cut.items.length} shots · {length.toFixed(1)} s
-        {length < info.min &&
-          ` · shorter than a ${info.label.toLowerCase()} usually runs (${info.min} s): only so much is safe to show`}
-        {hasSong ? " · every cut lands on a beat" : " · no song, so the shots keep their own sound"}
-      </p>
+  const picked: Pick = pick === "song" ? "song" : selected;
+  const labels = cut.items.map((it) =>
+    it.type === "card" ? it.text?.trim() || "Black card" : sourceOf(it, index)?.action || "A shot",
+  );
+  const songName = songs.find((x) => x.id === songId)?.name;
+  const bars = [...downbeats].sort((x, y) => x - y);
+  const bar = Math.max(0, bars.indexOf(nearestDownbeat(bars, cut.songStart)));
+  const songLabel = !songId
+    ? "No song: each shot plays with its own sound"
+    : !hasSong
+      ? `${songName ?? "The song"}: beats not found yet`
+      : `${songName ?? "Song"} · from bar ${bar + 1}`;
+  const inCut = new Set(cut.items.flatMap((it) => (it.type === "shot" ? [`${it.file}:${it.shot}`] : [])));
+  const swappable =
+    item?.type === "shot" && pick !== "song" ? new Set(swapChoices(cut, selected, pool).map((p) => p.id)) : null;
 
+  /** Picks an item on the timeline and puts the playhead where its words start (or at its start). */
+  function pickItem(p: Pick) {
+    setSwapping(false);
+    if (p === "song") {
+      setPick("song");
+      return;
+    }
+    setPick(null);
+    setSelected(p);
+    const it = cut.items[p];
+    const from = it?.type === "shot" ? (textWindow(it)?.from ?? 0) : 0;
+    player.seek(starts[p] + from + 0.001);
+  }
+
+  // Space plays and pauses, unless typing.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (ev.key !== " " || ev.repeat || !el) return;
+      if (el.closest("input, textarea, select, button, [role=slider], [contenteditable]")) return;
+      ev.preventDefault();
+      if (player.playing) player.pause();
+      else if (player.ready) player.playFrom(player.t);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const notes = (
+    <>
       {working && (
-        <p className={s.working} role="status">
-          <span className={s.dot} aria-hidden="true" />
-          Making another take. Usually under a minute.
+        <p className={e.note} role="status">
+          <span className={s.dot} aria-hidden="true" /> Making another take. Usually under a minute.
         </p>
       )}
       {error && (
-        <p className={s.paperError} role="alert">
+        <p className={e.noteError} role="alert">
           {error}
         </p>
       )}
-
-      {player.view}
       {moved && at === 1 && (
-        <p className={s.paperHint} role="status">
+        <p className={e.note} role="status">
           The song changed, so the cut now starts on its first downbeat and every cut is back on a beat. Save to keep
           it.
         </p>
       )}
       {previews === "failed" && (
-        <p className={s.paperError} role="alert">
+        <p className={e.noteError} role="alert">
           The preview copy couldn&apos;t be made.{" "}
-          <button className={s.paperLink} onClick={() => run("preview", `/api/cuts/${cutId}/preview`, { again: true })}>
+          <button className={e.link} onClick={() => run("preview", `/api/cuts/${cutId}/preview`, { again: true })}>
             Try again
           </button>
         </p>
       )}
+    </>
+  );
 
-      <div className={s.track}>
-        <div className={s.trackInner} style={{ minWidth: `${Math.ceil(span * PX_PER_SECOND)}px` }}>
-          {ticks.length > 0 && (
-            <div className={s.ruler} aria-hidden="true">
-              {ticks.map((g, i) => (
-                <span key={i} className={i % 4 === 0 ? s.downbeat : s.beat} style={{ left: `${(g / span) * 100}%` }} />
-              ))}
-            </div>
-          )}
-          <ol className={s.strip} aria-label="Shots in the cut">
-            {cut.items.map((it, i) => {
-              const p = sourceOf(it, index);
-              const secs = itemSeconds(it);
-              return (
-                <li key={i} style={{ width: `${(secs / span) * 100}%` }}>
-                  <button
-                    className={`${s.block} ${i === onNow ? s.blockOn : ""}`}
-                    aria-pressed={i === selected}
-                    disabled={locked}
-                    onClick={() => {
-                      setSelected(i);
-                      setSwapping(false);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowLeft" && e.altKey && i > 0) change(move(cut, i, i - 1), i - 1);
-                      else if (e.key === "ArrowRight" && e.altKey && i < cut.items.length - 1)
-                        change(move(cut, i, i + 1), i + 1);
-                    }}
-                  >
-                    <span className={s.blockNum}>{i + 1}</span>
-                    <span className={s.blockWhat}>
-                      {it.type === "card" ? it.text || "Black card" : p?.action || "A shot"}
-                    </span>
-                    {it.type === "shot" && it.text && (
-                      <span className={s.blockText} title={it.text.text}>
-                        T
-                      </span>
-                    )}
-                    <span className={s.blockLen}>{secs.toFixed(1)} s</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {(player.playing || player.t > 0) && (
-            <span
-              className={s.playhead}
-              aria-hidden="true"
-              style={{ left: `calc(10px + ${Math.min(1, player.t / span)} * (100% - 20px))` }}
-            />
-          )}
-          <div className={s.timeline} aria-hidden="true">
-            <span>0:00</span>
-            <span>{clock(span)}</span>
-          </div>
+  return (
+    <div className={e.editor}>
+      <header className={e.header}>
+        <Link href={back.href} className={e.back} aria-label={`Back to ${back.label}`}>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </Link>
+        <div className={e.titleBlock}>
+          <h1 className={e.title}>{title}</h1>
+          <span className={e.status}>
+            {back.label} · Version {version.number}
+            {dirty ? " · Unsaved changes" : " · Saved"}
+          </span>
         </div>
-      </div>
-      <p className={s.paperHint}>
-        Pick a shot to change it. On a keyboard, Alt with the arrow keys moves the picked shot.
-      </p>
-
-      {item && (
-        <div className={s.sheetPage}>
-          <div className={s.sheetHead}>
-            <span className={s.cutTime}>
-              {selected + 1} · {clock(starts[selected])}
-            </span>
-            {item.type === "shot" && (
-              <span className={s.paperHint}>
-                {several && `Episode ${episodeOfFile[item.file]}, `}
-                {clock(item.in)} to {clock(item.out)} of the episode · {(item.out - item.in).toFixed(1)} s
-              </span>
-            )}
-          </div>
-          {item.type === "card" ? (
-            <CardEditor
-              key={`${selected}:${at}`}
-              item={item}
-              beat={beatLength(grid)}
-              locked={locked}
-              onText={(text) => change(setCardText(cut, selected, text))}
-              onLength={(length) => change(setCardLength(cut, selected, length))}
-            />
-          ) : (
-            <>
-              <p className={s.cutWhat}>{src?.action || "The AI hasn't read this shot yet."}</p>
-              {src?.characters.length ? <p className={s.paperHint}>{src.characters.join(", ")}</p> : null}
-              {src?.line && <blockquote className={s.line}>{src.line}</blockquote>}
-              {hasSong && (
-                <fieldset className={s.soundSet} disabled={locked}>
-                  <legend>Sound</legend>
-                  {SOUND_ORDER.map((sound) => (
-                    <label key={sound}>
-                      <input
-                        type="radio"
-                        name="sound"
-                        checked={item.sound === sound}
-                        onChange={() => change(setSound(cut, selected, sound))}
-                      />{" "}
-                      {SOUND_LABEL[sound]}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              <TextEditor
-                key={`${selected}:${at}`}
-                item={item}
-                line={src?.line ?? null}
-                locked={locked}
-                onCommit={(text) => change(setText(cut, selected, text))}
-              />
-            </>
-          )}
-          <div className={s.sheetButtons}>
-            <button className={s.ghostInk} disabled={!player.ready} onClick={() => player.playFrom(starts[selected])}>
-              Play from here
-            </button>
-            <button
-              className={s.ghostInk}
-              disabled={locked || selected === 0}
-              onClick={() => change(move(cut, selected, selected - 1), selected - 1)}
-            >
-              Move earlier
-            </button>
-            <button
-              className={s.ghostInk}
-              disabled={locked || selected === cut.items.length - 1}
-              onClick={() => change(move(cut, selected, selected + 1), selected + 1)}
-            >
-              Move later
-            </button>
-            {item.type === "shot" && (
-              <button className={s.ghostInk} disabled={locked} onClick={() => setSwapping(!swapping)}>
-                {swapping ? "Keep this shot" : "Swap for another shot"}
-              </button>
-            )}
-            <button
-              className={s.ghostInk}
-              disabled={locked || cut.items.length === 1}
-              onClick={() => change(remove(cut, selected), selected)}
-            >
-              Take it out
-            </button>
-            <button
-              className={s.ghostInk}
-              disabled={locked}
-              onClick={() => change(addCard(cut, selected, beatLength(grid) * 2 || 1.4), selected + 1)}
-            >
-              Add a black card after
-            </button>
-          </div>
-          {swapping && (
-            <SwapList
-              choices={swapChoices(cut, selected, pool)}
-              held={held}
-              several={several}
-              onPick={(p) => change(swap(cut, selected, p))}
-            />
-          )}
-        </div>
-      )}
-
-      <SongPanel
-        cut={cut}
-        songs={songs}
-        songId={songId}
-        hasSong={hasSong}
-        downbeats={downbeats}
-        locked={locked}
-        dirty={dirty}
-        onChange={change}
-        onSwap={async (id) => {
-          setBusy("song");
-          setError(null);
-          try {
-            await onSwapSong(id);
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Couldn't change the song. Try again.");
-          } finally {
-            setBusy(null);
-          }
-        }}
-      />
-
-      <div className={s.buttons}>
+        <span className={e.spacer} />
         <button
-          className={s.primary}
-          disabled={!dirty || locked}
-          onClick={() => run("save", `/api/cuts/${cutId}/versions`, { cut, madeBy: "edit" })}
-        >
-          {busy === "save" ? "Saving…" : `Save as version ${version.number + 1}`}
-        </button>
-        <button
-          className={s.ghostInk}
+          className={e.iconButton}
+          aria-label="Undo"
+          title="Undo"
           disabled={at === 0 || locked}
           onClick={() => {
             setAt(at - 1);
             setLastMerge(undefined);
           }}
         >
-          Undo
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h11a5 5 0 010 10h-3" />
+          </svg>
         </button>
         <button
-          className={s.ghostInk}
+          className={e.iconButton}
+          aria-label="Redo"
+          title="Redo"
           disabled={at === history.length - 1 || locked}
           onClick={() => {
             setAt(at + 1);
             setLastMerge(undefined);
           }}
         >
-          Redo
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H9a5 5 0 000 10h3" />
+          </svg>
         </button>
         {dirty && (
           <button
-            className={s.paperLink}
+            className={e.textButton}
             disabled={locked}
             onClick={() => {
               setHistory([version.cut]);
@@ -459,48 +370,366 @@ export function BeatSheet({
               setSelected(0);
             }}
           >
-            Discard changes
+            Discard
           </button>
         )}
+        <span className={e.chip}>{PLATFORM_LABEL[platform]}</span>
+        <button
+          className={e.save}
+          disabled={!dirty || locked}
+          onClick={() => run("save", `/api/cuts/${cutId}/versions`, { cut, madeBy: "edit" })}
+        >
+          {busy === "save" ? "Saving…" : dirty ? `Save as version ${version.number + 1}` : "Saved"}
+        </button>
+      </header>
+
+      <div className={e.body}>
+        <nav className={e.rail} aria-label="Tools">
+          {TABS.map(([id, label]) => (
+            <button key={id} className={e.railButton} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              <TabIcon id={id} />
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <aside className={e.panel} aria-label={TABS.find(([id]) => id === tab)?.[1]}>
+          {tab === "media" && (
+            <>
+              <h2 className={e.panelTitle}>
+                {several ? "The episodes" : `Episode ${Object.values(episodeOfFile)[0] ?? ""}`} · {pool.length} shots
+              </h2>
+              <p className={e.hint}>
+                {swappable
+                  ? "Pick a shot to put it in place of the one picked on the timeline."
+                  : "Pick a shot on the timeline first, then one here to swap it in."}{" "}
+                Shots that give something away are locked.
+              </p>
+              <ul className={e.media}>
+                {pool.map((p) => {
+                  const used = inCut.has(`${p.file}:${p.shot}`);
+                  const can = Boolean(swappable?.has(p.id)) && !locked;
+                  return (
+                    <li key={p.id}>
+                      <button
+                        className={`${e.mediaItem} ${p.safe ? "" : e.mediaLocked}`}
+                        disabled={!can}
+                        onClick={() => item && change(swap(cut, selected, p))}
+                        title={p.safe ? p.action : (p.why ?? "Held back")}
+                      >
+                        <span className={e.mediaFace}>
+                          <span className={e.mediaLen}>{(p.end - p.start).toFixed(1)} s</span>
+                          {used && <span className={e.mediaUsed}>In the cut</span>}
+                          {!p.safe && (
+                            <span className={e.mediaLock}>
+                              <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                aria-hidden="true"
+                              >
+                                <rect x="5" y="11" width="14" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 018 0v4" />
+                              </svg>
+                              Held back
+                            </span>
+                          )}
+                        </span>
+                        <span className={e.mediaName}>
+                          {several && `Ep ${p.episode} · `}
+                          {clock(p.start)} · {p.action || "A shot"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {tab === "audio" && (
+            <>
+              <h2 className={e.panelTitle}>Song</h2>
+              <SongPanel
+                part="choice"
+                cut={cut}
+                songs={songs}
+                songId={songId}
+                hasSong={hasSong}
+                downbeats={downbeats}
+                locked={locked}
+                dirty={dirty}
+                onChange={change}
+                onSwap={swapSong}
+              />
+              {hasSong && (
+                <button className={e.wide} onClick={() => pickItem("song")}>
+                  Set where it starts, its volume and fades
+                </button>
+              )}
+            </>
+          )}
+          {tab === "text" && (
+            <>
+              <h2 className={e.panelTitle}>Text</h2>
+              <button
+                className={e.wide}
+                disabled={locked || pick === "song" || item?.type !== "shot"}
+                onClick={() => {
+                  setTab("text");
+                  document.getElementById("words-on-screen")?.focus();
+                }}
+              >
+                Words on the picked shot
+              </button>
+              <button
+                className={`${e.wide} ${e.black}`}
+                disabled={locked}
+                onClick={() => change(addCard(cut, selected, beatLength(grid) * 2 || 1.4), selected + 1)}
+              >
+                Black card after the picked item
+              </button>
+              <p className={e.hint}>
+                Captions come from the episode&apos;s dialogue: pick a shot with a line, then Caption from the dialogue.
+                Words use the series&apos; title and companion fonts.
+              </p>
+            </>
+          )}
+          {tab === "cut" && (
+            <>
+              <h2 className={e.panelTitle}>This cut</h2>
+              <p className={e.hint}>
+                {angle ? (
+                  <>
+                    <b>Angle:</b> {angle}
+                  </>
+                ) : (
+                  "Cut without AI help: the most charged safe shots, in story order."
+                )}
+              </p>
+              <p className={e.hint}>
+                {cut.items.length} items · {length.toFixed(1)} s
+                {length < info.min &&
+                  ` · shorter than a ${info.label.toLowerCase()} usually runs (${info.min} s): only so much is safe to show`}
+              </p>
+              {cutPanel}
+              <div className={e.stack}>
+                {takeProblem ? (
+                  <p className={e.hint}>{takeProblem}</p>
+                ) : (
+                  <button
+                    className={e.wide}
+                    disabled={dirty || locked}
+                    onClick={() =>
+                      run("take", `/api/cuts/${cutId}/first-cut`, angle ? { take: true } : { take: true, ai: false })
+                    }
+                  >
+                    Another take{" "}
+                    <span className={e.hintInline}>{angle ? `up to ${formatUsd(picksCeiling)}` : "free"}</span>
+                  </button>
+                )}
+                {firstCut && !isFirstCut && (
+                  <button
+                    className={e.wide}
+                    disabled={dirty || locked}
+                    onClick={() =>
+                      run("restore", `/api/cuts/${cutId}/versions`, { cut: firstCut.cut, madeBy: "restore" })
+                    }
+                  >
+                    Back to the {firstCut.madeBy === "take" ? "last take" : "first cut"} (version {firstCut.number})
+                  </button>
+                )}
+                <button className={e.wide} onClick={onAgain} disabled={dirty || locked}>
+                  Try another angle
+                </button>
+                {dirty && <p className={e.hint}>Save or discard your changes first.</p>}
+              </div>
+            </>
+          )}
+        </aside>
+
+        <main className={e.center}>
+          <div className={e.notes}>{notes}</div>
+          {player.screen}
+          {player.transport}
+        </main>
+
+        <aside className={e.inspector} aria-label="Settings for what's picked">
+          {pick === "song" ? (
+            <>
+              <h2 className={e.panelTitle}>Song</h2>
+              <SongPanel
+                part="mix"
+                cut={cut}
+                songs={songs}
+                songId={songId}
+                hasSong={hasSong}
+                downbeats={downbeats}
+                locked={locked}
+                dirty={dirty}
+                onChange={change}
+                onSwap={swapSong}
+              />
+            </>
+          ) : item ? (
+            <>
+              <h2 className={e.panelTitle}>
+                {item.type === "card" ? "Black card" : `Shot ${selected + 1}`}
+                <span className={e.panelSub}>
+                  {clock(starts[selected])}
+                  {item.type === "shot" &&
+                    ` · ${several ? `Episode ${episodeOfFile[item.file]}, ` : ""}${clock(item.in)}–${clock(item.out)} of the episode`}
+                </span>
+              </h2>
+              {item.type === "card" ? (
+                <CardEditor
+                  key={`${selected}:${at}`}
+                  item={item}
+                  beat={beatLength(grid)}
+                  locked={locked}
+                  onText={(text) => change(setCardText(cut, selected, text))}
+                  onLength={(length) => change(setCardLength(cut, selected, length))}
+                />
+              ) : (
+                <>
+                  <p className={e.what}>{src?.action || "The AI hasn't read this shot yet."}</p>
+                  {src?.characters.length ? <p className={e.hint}>{src.characters.join(", ")}</p> : null}
+                  {src?.line && <blockquote className={s.line}>{src.line}</blockquote>}
+                  {hasSong && (
+                    <fieldset className={e.field} disabled={locked}>
+                      <legend>Sound</legend>
+                      <div className={e.segmented}>
+                        {SOUND_ORDER.map((sound) => (
+                          <label key={sound} className={item.sound === sound ? e.segOn : undefined}>
+                            <input
+                              type="radio"
+                              name="sound"
+                              checked={item.sound === sound}
+                              onChange={() => change(setSound(cut, selected, sound))}
+                            />
+                            {SOUND_LABEL[sound]}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                  <TextEditor
+                    key={`${selected}:${at}`}
+                    item={item}
+                    line={src?.line ?? null}
+                    locked={locked}
+                    onCommit={(text) => change(setText(cut, selected, text))}
+                  />
+                </>
+              )}
+              <div className={e.actions}>
+                <button
+                  className={e.action}
+                  disabled={locked || selected === 0}
+                  onClick={() => change(move(cut, selected, selected - 1), selected - 1)}
+                >
+                  Move earlier
+                </button>
+                <button
+                  className={e.action}
+                  disabled={locked || selected === cut.items.length - 1}
+                  onClick={() => change(move(cut, selected, selected + 1), selected + 1)}
+                >
+                  Move later
+                </button>
+                {item.type === "shot" && (
+                  <button className={e.action} disabled={locked} onClick={() => setSwapping(!swapping)}>
+                    {swapping ? "Keep this shot" : "Swap for another shot"}
+                  </button>
+                )}
+                <button
+                  className={e.action}
+                  disabled={locked || cut.items.length === 1}
+                  onClick={() => change(remove(cut, selected), selected)}
+                >
+                  Take it out
+                </button>
+              </div>
+              {swapping && (
+                <SwapList
+                  choices={swapChoices(cut, selected, pool)}
+                  held={held}
+                  several={several}
+                  onPick={(p) => change(swap(cut, selected, p))}
+                />
+              )}
+            </>
+          ) : null}
+        </aside>
       </div>
 
-      <p className={s.paperHint}>
-        {takeProblem ? (
-          takeProblem
-        ) : (
-          <>
-            <button
-              className={s.paperLink}
-              disabled={dirty || locked}
-              onClick={() =>
-                run("take", `/api/cuts/${cutId}/first-cut`, angle ? { take: true } : { take: true, ai: false })
-              }
-            >
-              Another take
-            </button>{" "}
-            {angle
-              ? `(up to ${formatUsd(picksCeiling)}): Claude cuts the same angle differently.`
-              : "(free): a different mix of the safe shots."}
-            {dirty && " Save or discard your changes first."}
-          </>
-        )}
-      </p>
-      {firstCut && !isFirstCut && (
-        <p className={s.paperHint}>
-          <button
-            className={s.paperLink}
-            disabled={dirty || locked}
-            onClick={() => run("restore", `/api/cuts/${cutId}/versions`, { cut: firstCut.cut, madeBy: "restore" })}
-          >
-            Back to the {firstCut.madeBy === "take" ? "last take" : "first cut"}
-          </button>{" "}
-          (version {firstCut.number}), saved as a new version so nothing is lost.
-        </p>
-      )}
-      <button className={s.paperLink} onClick={onAgain} disabled={dirty || locked}>
-        Try another angle
-      </button>
-    </section>
+      <Timeline
+        cut={cut}
+        span={span}
+        labels={labels}
+        picked={picked}
+        onPick={pickItem}
+        t={player.t}
+        playing={player.playing}
+        onSeek={player.seek}
+        grid={grid}
+        peaks={peaks}
+        songLabel={songLabel}
+        hasSong={hasSong}
+        zoom={zoom}
+        onZoom={setZoom}
+        locked={locked}
+        onNow={onNow}
+      />
+    </div>
+  );
+}
+
+const TABS = [
+  ["media", "Media"],
+  ["audio", "Audio"],
+  ["text", "Text"],
+  ["cut", "Cut"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** Plain line icons for the tool rail (drawn here, not taken from another app). */
+function TabIcon({ id }: { id: Tab }) {
+  const paths: Record<Tab, React.ReactNode> = {
+    media: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M10 9.5v5l4-2.5z" />
+      </>
+    ),
+    audio: (
+      <>
+        <path d="M9 18V6l10-2v12" />
+        <circle cx="7" cy="18" r="2" />
+        <circle cx="17" cy="16" r="2" />
+      </>
+    ),
+    text: <path d="M5 6h14M12 6v13M9 19h6" />,
+    cut: (
+      <>
+        <path d="M4 7h16M4 12h16M4 17h10" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      {paths[id]}
+    </svg>
   );
 }
 
@@ -546,6 +775,7 @@ function SwapList({
 
 /** The song under the cut: which song, where in it the cut starts, its volume and fades. */
 function SongPanel({
+  part,
   cut,
   songs,
   songId,
@@ -556,6 +786,8 @@ function SongPanel({
   onChange,
   onSwap,
 }: {
+  /** "choice": which song; "mix": where it starts, its volume and fades. */
+  part: "choice" | "mix";
   cut: CutFile;
   songs: SetupSong[];
   songId: string | null;
@@ -587,34 +819,38 @@ function SongPanel({
   const fadeLabel = (f: number) => (f === 0 ? "None" : `${f} s`);
 
   return (
-    <fieldset className={s.songPanel} disabled={locked}>
-      <legend>Song</legend>
-      <div className={s.songRow}>
-        <select aria-label="Song" value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">No song</option>
-          {songs.map((o) => (
-            <option key={o.id} value={o.id} disabled={!o.found}>
-              {o.name}
-              {o.found ? ` · ${o.found}` : " · beats not found yet"}
-            </option>
-          ))}
-        </select>
-        {pick !== (songId ?? "") && (
-          <button className={s.ghostInk} disabled={dirty} onClick={() => onSwap(pick || null)}>
-            Use this song
-          </button>
-        )}
-        {pick !== (songId ?? "") && dirty && <span className={s.paperHint}>Save or discard your changes first.</span>}
-      </div>
-      {!songId && <p className={s.paperHint}>No song: each shot plays with its own sound.</p>}
-      {songId && !hasSong && <p className={s.paperHint}>{name ?? "This song"}&apos;s beats aren&apos;t found yet.</p>}
-      {hasSong && (
+    <fieldset className={e.songFields} disabled={locked}>
+      <legend className={e.hidden}>{part === "choice" ? "Which song" : "Where it starts, volume and fades"}</legend>
+      {part === "choice" && (
+        <div className={e.songRow}>
+          <select aria-label="Song" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">No song</option>
+            {songs.map((o) => (
+              <option key={o.id} value={o.id} disabled={!o.found}>
+                {o.name}
+                {o.found ? ` · ${o.found}` : " · beats not found yet"}
+              </option>
+            ))}
+          </select>
+          {pick !== (songId ?? "") && (
+            <button className={e.textButton} disabled={dirty} onClick={() => onSwap(pick || null)}>
+              Use this song
+            </button>
+          )}
+          {pick !== (songId ?? "") && dirty && <span className={e.hint}>Save or discard your changes first.</span>}
+        </div>
+      )}
+      {part === "choice" && !songId && <p className={e.hint}>No song: each shot plays with its own sound.</p>}
+      {part === "choice" && songId && !hasSong && (
+        <p className={e.hint}>{name ?? "This song"}&apos;s beats aren&apos;t found yet.</p>
+      )}
+      {part === "mix" && hasSong && (
         <>
           {bars.length > 1 && (
-            <div className={s.songRow}>
-              <span className={s.songLabel}>Starts at</span>
+            <div className={e.songRow}>
+              <span className={e.songName}>Starts at</span>
               <button
-                className={s.ghostInk}
+                className={e.textButton}
                 disabled={bar === 0}
                 onClick={() => onChange(shiftStart(cut, bars, -1))}
                 aria-label="A bar earlier"
@@ -634,20 +870,20 @@ function SongPanel({
                 onBlur={commitBar}
               />
               <button
-                className={s.ghostInk}
+                className={e.textButton}
                 disabled={bar === bars.length - 1}
                 onClick={() => onChange(shiftStart(cut, bars, 1))}
                 aria-label="A bar later"
               >
                 Bar ▶
               </button>
-              <span className={s.cutTime}>
+              <span className={e.songValue}>
                 Bar {bar + 1} · {clock(bars[bar])}
               </span>
             </div>
           )}
-          <div className={s.songRow}>
-            <label className={s.songLabel} htmlFor="song-volume">
+          <div className={e.songRow}>
+            <label className={e.songName} htmlFor="song-volume">
               Volume
             </label>
             <input
@@ -663,10 +899,10 @@ function SongPanel({
               onKeyUp={commitVolume}
               onBlur={commitVolume}
             />
-            <span className={s.cutTime}>{volume}%</span>
+            <span className={e.songValue}>{volume}%</span>
           </div>
-          <div className={s.songRow}>
-            <label className={s.songLabel}>
+          <div className={e.songRow}>
+            <label className={e.songName}>
               Fade in{" "}
               <select value={mix.fadeIn} onChange={(e) => setMix({ fadeIn: Number(e.target.value) })}>
                 {FADES.map((f) => (
@@ -676,7 +912,7 @@ function SongPanel({
                 ))}
               </select>
             </label>
-            <label className={s.songLabel}>
+            <label className={e.songName}>
               Fade out{" "}
               <select value={mix.fadeOut} onChange={(e) => setMix({ fadeOut: Number(e.target.value) })}>
                 {FADES.map((f) => (
@@ -687,7 +923,7 @@ function SongPanel({
               </select>
             </label>
           </div>
-          <p className={s.paperHint}>
+          <p className={e.hint}>
             Moving the start re-snaps every cut to the beats from there. Each shot&apos;s sound setting still applies on
             top of the volume.
           </p>
@@ -749,6 +985,7 @@ function TextEditor({
         value={draft}
         placeholder="A line, a caption or “Episode 3”"
         aria-label="Words on screen"
+        id="words-on-screen"
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => draft !== current.text && commit({})}
         onKeyDown={(e) => {
@@ -858,8 +1095,8 @@ function TextEditor({
         )}
       </div>
       <p className={s.paperHint}>
-        Set inside the safe area, clear of the app&apos;s buttons (the dashed box on the preview). Plain font until the
-        series fonts arrive.
+        Set inside the safe area, clear of the app&apos;s buttons (the dashed box on the preview), in the series&apos;
+        fonts.
       </p>
     </fieldset>
   );
