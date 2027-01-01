@@ -427,22 +427,7 @@
 }
 
 /* The beat sheet */
-.track {
-  margin: 8px 0 6px;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #17171a;
-}
-.trackInner {
-  position: relative;
-  padding: 18px 10px 4px;
-}
-.ruler {
-  position: absolute;
-  inset: 4px 10px auto;
-  height: 12px;
-}
+
 .beat,
 .downbeat {
   position: absolute;
@@ -452,11 +437,6 @@
 }
 .beat {
   height: 6px;
-}
-.downbeat {
-  height: 12px;
-  width: 2px;
-  background: var(--paper);
 }
 .strip {
   display: flex;
@@ -468,107 +448,12 @@
   min-width: 0;
   padding-right: 2px;
 }
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  height: 92px;
-  padding: 6px;
-  overflow: hidden;
-  border: 1px solid #3a3a40;
-  border-radius: 4px;
-  background: #17171a;
-  color: var(--paper);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.block[aria-pressed="true"] {
-  border-color: var(--safelight);
-  box-shadow: inset 0 0 0 1px var(--safelight);
-  background: var(--accent-tint);
-}
-.block:focus-visible {
-  outline: 2px solid var(--safelight);
-  outline-offset: 1px;
-}
-.block:disabled {
-  cursor: progress;
-}
-.blockNum {
-  font-family: var(--font-type), monospace;
-  font-size: 12px;
-  font-weight: 700;
-}
-.blockWhat {
-  flex: 1;
-  overflow: hidden;
-  font-family: var(--font-hand), cursive;
-  font-size: 15px;
-  line-height: 1.15;
-  color: #2c4fa3;
-}
-.blockLen {
-  font-family: var(--font-type), monospace;
-  font-size: 11px;
-  color: #a1a1a8;
-}
-.timeline {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
-  font-family: var(--font-type), monospace;
-  font-size: 11px;
-  color: #a1a1a8;
-}
-.sheetPage {
-  margin: 10px 0 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #17171a;
-}
-.sheetHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  margin-bottom: 6px;
-}
-.sheetHead .paperHint {
-  margin: 0;
-}
 .line {
   margin: 4px 0 10px;
   padding-left: 12px;
   border-left: 2px solid #c9c9cf;
   font-family: var(--font-type), monospace;
   font-size: 14px;
-}
-.speaker {
-  display: block;
-  font-weight: 700;
-}
-.soundSet {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 6px 0 10px;
-  padding: 0;
-  border: 0;
-}
-.soundSet legend {
-  margin-bottom: 4px;
-  font-weight: 700;
-}
-.soundSet input {
-  accent-color: var(--safelight);
-}
-.sheetButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .swap {
   margin-top: 10px;
@@ -603,28 +488,7 @@
 }
 
 /* Preview */
-.player {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin: 8px 0 10px;
-}
-.screen {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 220px);
-  aspect-ratio: 9 / 16;
-  overflow: hidden;
-  border-radius: 6px;
-  background: #111;
-}
-.screen video {
-  grid-area: 1 / 1;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
+
 .on {
   visibility: visible;
 }
@@ -641,69 +505,11 @@
   font-size: 14px;
   text-align: center;
 }
-.playerBar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.playhead {
-  position: absolute;
-  top: 2px;
-  bottom: 18px;
-  width: 2px;
-  background: var(--safelight);
-  pointer-events: none;
-}
-.blockOn {
-  border-color: var(--safelight);
-  box-shadow: inset 0 0 0 1px var(--safelight);
-}
 
 /* The song under the cut */
-.songPanel {
-  margin: 4px 0 12px;
-  padding: 10px 12px 4px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #17171a;
-}
-.songPanel legend {
-  padding: 0 4px;
-  font-family: var(--font-type), monospace;
-  font-weight: 700;
-}
-.songRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.songRow select {
-  max-width: 100%;
-  padding: 5px 8px;
-  border: 1px solid #3a3a40;
-  border-radius: 4px;
-  background: #17171a;
-  color: var(--paper);
-  font: inherit;
-}
-.songRow input[type="range"] {
-  flex: 1 1 140px;
-  accent-color: var(--safelight);
-}
-.songLabel {
-  font-weight: 700;
-}
-.songLabel select {
-  margin-left: 4px;
-  font-weight: 400;
-}
 
 /* Words over the preview, inside the platform's safe area */
-.screen {
-  container-type: inline-size;
-}
+
 .safe {
   position: absolute;
   z-index: 1;
@@ -746,16 +552,6 @@
   background: rgb(0 0 0 / 0.55);
   font-size: 5.2cqw;
   line-height: 1.25;
-}
-.blockText {
-  align-self: flex-start;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: #3a3a40;
-  color: var(--paper);
-  font-family: var(--font-type), monospace;
-  font-size: 11px;
-  font-weight: 700;
 }
 .textSet {
   margin: 6px 0 10px;

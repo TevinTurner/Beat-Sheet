@@ -14,7 +14,6 @@ import {
 } from "@/lib/cuts";
 import { createClient } from "@/lib/supabase/server";
 import { loadSeriesFonts } from "@/lib/font-data";
-import { CutShell } from "../shell";
 import { CutView, type ShotInfo } from "../cut-view";
 
 export const metadata: Metadata = { title: "Cut · Beat Sheet" };
@@ -99,7 +98,7 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
   const shots = totalShots(ready);
 
   return (
-    <CutShell
+    <CutView
       crumbs={[
         { href: `/library?series=${choices.series.id}`, label: choices.series.title },
         ...(first && cut.episode_ids.length === 1
@@ -107,26 +106,21 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
           : []),
       ]}
       title={cut.title}
-    >
-      <CutView
-        cut={cut}
-        version={
-          newest ? { number: newest.number, madeBy: newest.made_by, cut: newest.cut as unknown as CutFile } : null
-        }
-        choices={choices}
-        state={jobState(cut)}
-        aiProblem={cutProblem(ready, true)}
-        plainProblem={cutProblem(ready, false)}
-        anglesCeiling={creativeCeilingUsd(ANGLES_MAX_TOKENS, shots)}
-        picksCeiling={creativeCeilingUsd(PICKS_MAX_TOKENS, shots)}
-        episodeOfFile={episodeOfFile}
-        info={info}
-        firstCut={made ? { number: made.number, madeBy: made.made_by, cut: made.cut as unknown as CutFile } : null}
-        beats={ready.beats}
-        downbeats={ready.downbeats}
-        media={media}
-        previews={previews}
-      />
-    </CutShell>
+      cut={cut}
+      version={newest ? { number: newest.number, madeBy: newest.made_by, cut: newest.cut as unknown as CutFile } : null}
+      choices={choices}
+      state={jobState(cut)}
+      aiProblem={cutProblem(ready, true)}
+      plainProblem={cutProblem(ready, false)}
+      anglesCeiling={creativeCeilingUsd(ANGLES_MAX_TOKENS, shots)}
+      picksCeiling={creativeCeilingUsd(PICKS_MAX_TOKENS, shots)}
+      episodeOfFile={episodeOfFile}
+      info={info}
+      firstCut={made ? { number: made.number, madeBy: made.made_by, cut: made.cut as unknown as CutFile } : null}
+      beats={ready.beats}
+      downbeats={ready.downbeats}
+      media={media}
+      previews={previews}
+    />
   );
 }
