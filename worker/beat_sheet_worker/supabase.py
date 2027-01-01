@@ -393,11 +393,21 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def set_preview(self, file_id: str, fields: dict) -> None:
+        """Records a preview's progress: preview_status, and preview_path once it's made."""
+        res = self.http.patch(
+            f"{self.url}/rest/v1/files",
+            params={"id": f"eq.{file_id}"},
+            json=fields,
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
     def expired_deleted(self, before: str, limit: int) -> list[dict]:
         res = self.http.get(
             f"{self.url}/rest/v1/files",
             params={
-                "select": "id,storage_path,thumb_path",
+                "select": "id,storage_path,thumb_path,preview_path",
                 "deleted_at": f"lt.{before}",
                 "order": "deleted_at",
                 "limit": str(limit),

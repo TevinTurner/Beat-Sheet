@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard } from "@/lib/api";
 import { checkSettings } from "@/lib/cut-data";
 import { emptyCut, readSettings } from "@/lib/cuts";
+import { requestCutPreviews } from "@/lib/cut-preview";
 import { createClient } from "@/lib/supabase/server";
 
 /** Set up a cut: saves its settings and its first version (empty until the first cut is made). */
@@ -35,5 +36,11 @@ export async function POST(request: NextRequest) {
     await supabase.from("cuts").delete().eq("id", cut.id);
     return fail(500, "Couldn't save the cut. Try again.");
   }
+  // The first time an episode goes into a cut, its preview copy is made for the beat sheet.
+  await requestCutPreviews(supabase, {
+    series_id: checked.seriesId,
+    episode_ids: read.ok.episodeIds,
+    song_file_id: read.ok.songId,
+  });
   return NextResponse.json({ id: cut.id });
 }

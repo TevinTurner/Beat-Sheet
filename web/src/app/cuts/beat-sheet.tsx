@@ -16,7 +16,9 @@ import {
   type PoolShot,
 } from "@/lib/cut-edit";
 import { cutSeconds, itemSeconds, MODE_INFO, type CutFile, type Mode } from "@/lib/cuts";
+import { itemAt } from "@/lib/cut-play";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
+import { useCutPlayer, type PreviewMedia } from "./player";
 import s from "./cuts.module.css";
 
 type Version = { number: number; madeBy: string; cut: CutFile };
@@ -42,6 +44,8 @@ export function BeatSheet({
   takeProblem,
   picksCeiling,
   episodeOfFile,
+  media,
+  previews,
   onAgain,
 }: {
   cutId: string;
@@ -56,6 +60,9 @@ export function BeatSheet({
   takeProblem: string | null;
   picksCeiling: number;
   episodeOfFile: Record<string, number>;
+  media: PreviewMedia;
+  /** How the preview copies stand: none asked for yet, being made, all made, or one failed. */
+  previews: "none" | "working" | "done" | "failed";
   onAgain: () => void;
 }) {
   const router = useRouter();
@@ -67,6 +74,8 @@ export function BeatSheet({
   const [error, setError] = useState<string | null>(null);
 
   const cut = history[at];
+  const player = useCutPlayer(cut, media);
+  const onNow = player.playing ? itemAt(cut, player.t)?.index : undefined;
   const dirty = at > 0;
   const grid = useMemo(() => (hasSong ? beatGrid(beats, cut.songStart) : []), [hasSong, beats, cut.songStart]);
   const index = useMemo(() => poolIndex(pool), [pool]);
@@ -90,7 +99,20 @@ export function BeatSheet({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // Episodes set up before Preview get their copies asked for once; while they're made, look again.
+  useEffect(() => {
+    if (previews === "none")
+      post(`/api/cuts/${cutId}/preview`, {}).then(
+        () => router.refresh(),
+        () => {},
+      );
+    if (previews !== "working") return;
+    const id = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(id);
+  }, [previews, cutId, router]);
+
   function change(next: CutFile, select = selected) {
+    player.pause();
     const snapped = snap(next, pool, grid);
     setHistory([...history.slice(0, at + 1), snapped]);
     setAt(at + 1);
@@ -146,6 +168,16 @@ export function BeatSheet({
         </p>
       )}
 
+      {player.view}
+      {previews === "failed" && (
+        <p className={s.paperError} role="alert">
+          The preview copy couldn&apos;t be made.{" "}
+          <button className={s.paperLink} onClick={() => run("preview", `/api/cuts/${cutId}/preview`, { again: true })}>
+            Try again
+          </button>
+        </p>
+      )}
+
       <div className={s.track}>
         <div className={s.trackInner} style={{ minWidth: `${Math.ceil(span * PX_PER_SECOND)}px` }}>
           {ticks.length > 0 && (
@@ -162,7 +194,7 @@ export function BeatSheet({
               return (
                 <li key={i} style={{ width: `${(secs / span) * 100}%` }}>
                   <button
-                    className={s.block}
+                    className={`${s.block} ${i === onNow ? s.blockOn : ""}`}
                     aria-pressed={i === selected}
                     disabled={locked}
                     onClick={() => {
@@ -183,6 +215,13 @@ export function BeatSheet({
               );
             })}
           </ol>
+          {(player.playing || player.t > 0) && (
+            <span
+              className={s.playhead}
+              aria-hidden="true"
+              style={{ left: `calc(10px + ${Math.min(1, player.t / span)} * (100% - 20px))` }}
+            />
+          )}
           <div className={s.timeline} aria-hidden="true">
             <span>0:00</span>
             <span>{clock(span)}</span>
@@ -237,6 +276,9 @@ export function BeatSheet({
             </>
           )}
           <div className={s.sheetButtons}>
+            <button className={s.ghostInk} disabled={!player.ready} onClick={() => player.playFrom(starts[selected])}>
+              Play from here
+            </button>
             <button
               className={s.ghostInk}
               disabled={locked || selected === 0}

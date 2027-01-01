@@ -8,6 +8,7 @@ import type { CutRow, SetupChoices } from "@/lib/cut-data";
 import { cutSeconds, itemSeconds, MODE_INFO, PLATFORM_LABEL, REVEAL_LABEL, type CutFile } from "@/lib/cuts";
 import { BeatSheet } from "./beat-sheet";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
+import type { PreviewMedia } from "./player";
 import { SetupForm } from "./setup-form";
 import s from "./cuts.module.css";
 
@@ -30,11 +31,15 @@ export function CutView({
   info,
   firstCut,
   beats,
+  media,
+  previews,
 }: {
   cut: CutRow;
   version: Version | null;
   firstCut: Version | null;
   beats: number[];
+  media: PreviewMedia;
+  previews: "none" | "working" | "done" | "failed";
   choices: SetupChoices;
   state: "idle" | "working" | "done" | "failed";
   aiProblem: string | null;
@@ -129,6 +134,8 @@ export function CutView({
           takeProblem={cut.angle ? aiProblem : plainProblem}
           picksCeiling={picksCeiling}
           episodeOfFile={episodeOfFile}
+          media={media}
+          previews={previews}
           onAgain={() => setAgain(true)}
         />
       ) : made && !(again && state !== "working") ? (

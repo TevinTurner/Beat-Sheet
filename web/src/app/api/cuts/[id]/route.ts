@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { checkSettings } from "@/lib/cut-data";
 import { readSettings } from "@/lib/cuts";
+import { requestCutPreviews } from "@/lib/cut-preview";
 import { createClient } from "@/lib/supabase/server";
 
 /** Changes a cut's settings (the same form as Set up a cut). Its versions stay as they are. */
@@ -32,6 +33,12 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/cuts/[
     })
     .eq("id", id);
   if (error) return fail(500, "Couldn't save the change. Try again.");
+  // An episode just added to the cut gets its preview copy made for the beat sheet.
+  await requestCutPreviews(supabase, {
+    series_id: current.series_id,
+    episode_ids: read.ok.episodeIds,
+    song_file_id: read.ok.songId,
+  });
   return NextResponse.json({ ok: true });
 }
 

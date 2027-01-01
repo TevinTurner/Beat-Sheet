@@ -1,6 +1,6 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
 then shots and beats, and story notes and shot notes read by Claude (milestone 3), then angles and
-the first cut (milestone 4).
+the first cut, and episode previews for the beat sheet (milestone 4).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -87,6 +87,34 @@ def thumbnail(file_id: str) -> str:
         made = make_thumbnail(file["kind"], src, Path(tmp) / "thumb.jpg")
         db.upload(dest, made)
     db.set_thumb(file_id, dest)
+    return "made"
+
+
+@app.function(secrets=secrets, timeout=1800, retries=0, cpu=2.0, memory=2048)
+def preview(file_id: str) -> str:
+    """Makes an episode's small preview copy for the beat sheet, then records where it is."""
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from beat_sheet_worker.preview import make_preview, preview_path
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    file = db.file(file_id)
+    if not file or file["status"] != "ready" or file["kind"] != "episode":
+        return "skipped"
+    dest = preview_path(file["storage_path"], file_id)
+    db.set_preview(file_id, {"preview_status": "working"})
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = db.download(file["storage_path"], Path(tmp) / "source")
+            made = make_preview(src, Path(tmp) / "preview.mp4")
+            db.upload(dest, made, content_type="video/mp4")
+    except Exception:
+        db.set_preview(file_id, {"preview_status": "failed"})
+        raise
+    db.set_preview(file_id, {"preview_status": "done", "preview_path": dest})
     return "made"
 
 
@@ -214,8 +242,8 @@ def first_cut(cut_id: str, ai: bool, take: bool = False) -> str:
 def web():
     """Entry point for the web app, with the x-worker-secret header:
     POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
-    POST /shot-notes {"fileId"}, POST /angles {"cutId"}, POST /first-cut {"cutId", "ai", "take"},
-    POST /faces {"jobId"} and POST /watermark {"jobId"}.
+    POST /shot-notes {"fileId"}, POST /preview {"fileId"}, POST /angles {"cutId"},
+    POST /first-cut {"cutId", "ai", "take"}, POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
     """
@@ -255,6 +283,10 @@ def web():
     @api.post("/beats")
     def request_beats(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(beats, body, x_worker_secret)
+
+    @api.post("/preview")
+    def request_preview(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(preview, body, x_worker_secret)
 
     @api.post("/story-notes")
     def request_story_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008

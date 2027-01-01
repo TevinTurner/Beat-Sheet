@@ -111,3 +111,7 @@ Frames of unreleased episodes are sent to Anthropic and held under its standard 
 - With every cut, the worker saves the pool on the cut's row (`cuts.pool`): every shot, safe or held back and why, and what it shows. The beat sheet offers only the safe ones to swap in, and the web app checks every saved version against it, so the spoiler rules live here alone.
 
 No new secrets. Redeploy the worker after merging.
+
+## Previews (milestone 4, part 4)
+
+`preview.py`, run by the `preview` function (`POST /preview {"fileId"}`), which the web app calls the first time an episode goes into a cut, and from the beat sheet for cuts set up before this. It makes a small copy of the episode for the beat sheet's player: the long side 640 pixels (360 by 640 for a vertical episode), H.264 with a keyframe every half second so the player can jump from shot to shot quickly, AAC sound, and the index at the front so it starts playing at once. It's saved to `<owner>/previews/<file>.mp4` beside the thumbnails, so the same owner-only storage rules cover it, and `files.preview_status` and `files.preview_path` record its progress. It's removed with the file, by the web app and by the daily tidy-up. Free: the worker's own ffmpeg, no AI. Redeploy the worker after merging.
