@@ -2,6 +2,8 @@
 
 Approved December 23, 2026. This is the agreed plan; the research that settles its open questions is in `RESEARCH.md`.
 
+> **Change of direction, January 1, 2027: the episode is the one source.** Each episode is made from the script in Higgsfield, so the finished episode already holds the story. Beat Sheet no longer asks for a script: it works from the episode and a song, transcribes the dialogue itself (in its own worker), and has Claude read the episode for shot notes and spoilers, with an ending marker you can check. Where this brief mentions the script below, that part is retired and will be rewritten as the change is built (plan and order in `BUILD-ORDER.md`).
+
 ## The idea
 
 A private web app that cuts teasers, trailers, promos and fan montages from Small Hours Pictures' own episodes, using each episode's own script, with control over sound and text clip by clip, and a watermark on everything.
