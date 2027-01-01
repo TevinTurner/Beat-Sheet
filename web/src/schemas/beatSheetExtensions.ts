@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MODE_INFO, MODES } from "../lib/cuts";
 
 // ============================================================================
 // 1. TROPE CLASSIFICATION & STYLE PRESETS ("Zero-Thinking" Creative Direction)
@@ -53,7 +54,7 @@ export const OverlayTriggerSchema = z
 export const AudioTrackSchema = z.object({
   trackId: z.string(),
   source: z.enum(["user_upload", "pixabay_royalty_free", "freesound_sfx"]),
-  url: z.string().url(),
+  fileId: z.string(), // The song or sound in the Library; its short-lived link is made when it's played
   role: z.enum(["act1_setup_bed", "act2_climax_drop", "sfx_riser", "ambient_room_tone"]),
   cueStartOffsetSec: z.number().nonnegative(), // Skips slow intros to start right on hook/drop
   timelineStartSec: z.number().nonnegative(),
@@ -65,6 +66,14 @@ export const AudioTrackSchema = z.object({
     z.object({
       startSec: z.number(),
       endSec: z.number(), // Cuts music completely for dramatic cliffhanger lines
+    }).superRefine((mute, ctx) => {
+      if (mute.endSec <= mute.startSec) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["endSec"],
+          message: "endSec must be after startSec.",
+        });
+      }
     })
   ),
 }).superRefine((track, ctx) => {
@@ -82,6 +91,7 @@ export const AudioTrackSchema = z.object({
 // ============================================================================
 
 export const CutFormatSchema = z.enum([
+  ...MODES, // The app's own formats: teaser, trailer, promo, montage (src/lib/cuts.ts)
   "teaser_15s",      // 15–25s cold-open hook + cliffhanger
   "promo_30s",       // 30–45s character/vibe spot
   "trailer_90s",     // 60–90s 3-Act structure + post-title button
@@ -91,6 +101,8 @@ export const CutFormatSchema = z.enum([
 export const TimelineClipSchema = z.object({
   clipId: z.string(),
   sourceVideoId: z.string(),
+  sourceShotId: z.string(), // Its shot in the episode's shot notes, e.g. "sh3"
+  isLockedEnding: z.boolean(), // True if the shot is at or past where the ending starts
   inPointSec: z.number().nonnegative(),
   outPointSec: z.number().positive(),
   shotScale: z.enum(["wide", "medium", "close_up", "extreme_eye_closeup", "detail_insert"]),
@@ -119,8 +131,21 @@ export const TimelineClipSchema = z.object({
 
 export const MAX_OVERLAYS_PER_CUT = 2;
 
-/** Accepted runtime for each format, in seconds (inclusive): a little wider than the targets above. */
+/** How far the clips' total length may be from totalDurationSec, in seconds. */
+export const DURATION_TOLERANCE_SEC = 1.5;
+
+/** The only formats that may use the locked ending; every other format keeps it out. */
+export const ENDING_ALLOWED_FORMATS: readonly z.infer<typeof CutFormatSchema>[] = ["scene_cut_120s"];
+
+/**
+ * Accepted runtime for each format, in seconds (inclusive). The app's own formats keep the app's
+ * lengths; the new ones are a little wider than the targets above.
+ */
 export const CUT_FORMAT_SECONDS: Record<z.infer<typeof CutFormatSchema>, { min: number; max: number }> = {
+  teaser: MODE_INFO.teaser,
+  trailer: MODE_INFO.trailer,
+  promo: MODE_INFO.promo,
+  montage: MODE_INFO.montage,
   teaser_15s: { min: 12, max: 28 },
   promo_30s: { min: 28, max: 50 },
   trailer_90s: { min: 55, max: 95 },
@@ -151,6 +176,25 @@ export const VideoCutVariantSchema = z.object({
       message: `${variant.format} must run ${min}–${max} seconds, not ${variant.totalDurationSec}.`,
     });
   }
+  const clipSeconds = variant.clips.reduce((sum, c) => sum + c.outPointSec - c.inPointSec, 0);
+  // The tiny allowance keeps floating-point rounding from failing a cut exactly at the limit.
+  if (Math.abs(clipSeconds - variant.totalDurationSec) > DURATION_TOLERANCE_SEC + 1e-6) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["totalDurationSec"],
+      message: `The clips add up to ${clipSeconds.toFixed(1)} seconds, not ${variant.totalDurationSec}.`,
+    });
+  }
+  if (!ENDING_ALLOWED_FORMATS.includes(variant.format)) {
+    variant.clips.forEach((c, i) => {
+      if (!c.isLockedEnding) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["clips", i, "isLockedEnding"],
+        message: `${variant.format} can't use the locked ending.`,
+      });
+    });
+  }
 });
 
 // ============================================================================
@@ -167,8 +211,8 @@ export const SoulCinemaMergeSchema = z.object({
   wardrobeMode: z.enum(["keep_original_outfits", "custom_coordinated_swap"]),
   customWardrobeDescription: z.string().optional(),
   facialExpressionAndBlocking: z.string(), // e.g., "Forehead-to-forehead silhouette, soft vulnerable smile"
-  compiledSoulCinemaPrompt: z.string(),
-  generatedStillUrl: z.string().url().optional(),
+  compiledSoulCinemaPrompt: z.string(), // Copied into Higgsfield; the app never generates the image itself
+  uploadedStillFileId: z.string().optional(), // The finished still, once it's uploaded from Higgsfield
 });
 
 // ============================================================================
