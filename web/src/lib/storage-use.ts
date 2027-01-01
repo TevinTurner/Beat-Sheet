@@ -5,11 +5,15 @@ import { STORAGE_LIMIT_BYTES } from "@/lib/versions";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-/** Bytes the owner's files take up (uploads in progress and Recently deleted count; refused ones don't). */
+/** Bytes the owner's files and series fonts take up (uploads in progress and Recently deleted count; refused ones don't). */
 export async function storageUsed(supabase: Client): Promise<number | null> {
-  const { data, error } = await supabase.from("files").select("size_bytes").neq("status", "rejected").range(0, 49999);
+  const [{ data, error }, fonts] = await Promise.all([
+    supabase.from("files").select("size_bytes").neq("status", "rejected").range(0, 49999),
+    supabase.from("series_fonts").select("size_bytes"),
+  ]);
   if (error) return null;
-  return (data ?? []).reduce((sum, r) => sum + Number(r.size_bytes), 0);
+  const files = (data ?? []).reduce((sum, r) => sum + Number(r.size_bytes), 0);
+  return files + (fonts.data ?? []).reduce((sum, r) => sum + Number(r.size_bytes ?? 0), 0);
 }
 
 /** Null when there's room for these bytes, otherwise a plain message saying why not. */

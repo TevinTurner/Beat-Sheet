@@ -431,18 +431,22 @@ class Supabase:
         res.raise_for_status()
 
     def delete_empty_series(self, before: str) -> int:
-        """Removes series deleted before `before` that hold no files. Returns how many."""
+        """Removes series deleted before `before` that hold no files, and their fonts' stored files.
+        Returns how many."""
         res = self.http.get(
             f"{self.url}/rest/v1/series",
             params={
-                "select": "id,files(id)",
+                "select": "id,files(id),series_fonts(storage_path)",
                 "deleted_at": f"lt.{before}",
                 "files": "is.null",
                 "limit": "100",
             },
         )
         res.raise_for_status()
-        ids = [row["id"] for row in res.json()]
+        rows = res.json()
+        ids = [row["id"] for row in rows]
+        # Fonts' stored files first; their rows go with the series.
+        self.remove_objects([f["storage_path"] for row in rows for f in row.get("series_fonts") or []])
         if ids:
             gone = self.http.delete(
                 f"{self.url}/rest/v1/series",

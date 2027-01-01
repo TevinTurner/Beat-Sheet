@@ -19,12 +19,19 @@ export async function removeForGood(supabase: Client, ids: string[]): Promise<st
   return error ? null : (rows ?? []).map((r) => r.id);
 }
 
-/** Removes deleted series that no longer hold any files (their seasons and episodes go with them). */
+/** Removes deleted series that no longer hold any files (their seasons, episodes and fonts go with them). */
 export async function removeEmptyDeletedSeries(supabase: Client): Promise<void> {
   const { data: gone } = await supabase.from("series").select("id").not("deleted_at", "is", null);
   if (!gone?.length) return;
   const ids = gone.map((g) => g.id);
   const { data: held } = await supabase.from("files").select("series_id").in("series_id", ids);
   const empty = ids.filter((id) => !(held ?? []).some((h) => h.series_id === id));
-  if (empty.length) await supabase.from("series").delete().in("id", empty);
+  if (!empty.length) return;
+  // Their fonts' stored files go first; the rows go with the series.
+  const { data: fonts } = await supabase.from("series_fonts").select("storage_path").in("series_id", empty);
+  if (fonts?.length) {
+    const removed = await supabase.storage.from("vault").remove(fonts.map((f) => f.storage_path));
+    if (removed.error) return;
+  }
+  await supabase.from("series").delete().in("id", empty);
 }

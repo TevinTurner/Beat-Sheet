@@ -13,6 +13,7 @@ import {
   type CutFile,
 } from "@/lib/cuts";
 import { createClient } from "@/lib/supabase/server";
+import { loadSeriesFonts } from "@/lib/font-data";
 import { CutShell } from "../shell";
 import { CutView, type ShotInfo } from "../cut-view";
 
@@ -77,7 +78,9 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
     ? await supabase.storage.from("vault").createSignedUrls(paths, MEDIA_SECONDS)
     : { data: [] };
   const urlOf = new Map((signed ?? []).flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])));
+  const fonts = (await loadSeriesFonts(supabase, [cut.series_id]))[cut.series_id];
   const media = {
+    fonts,
     videos: Object.fromEntries(
       Object.entries(ready.previews).map(([fileId, p]) => [fileId, p.path ? (urlOf.get(p.path) ?? null) : null]),
     ),

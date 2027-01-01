@@ -52,3 +52,38 @@ def test_then_removes_empty_deleted_series_with_the_same_cutoff():
     db = FakeDb([{"id": "a", "storage_path": "p", "thumb_path": None}])
     purge_expired(db, datetime(2027, 2, 1, tzinfo=UTC))
     assert db.series_before == db.before
+
+
+def test_empty_series_take_their_fonts_stored_files_with_them():
+    import json
+
+    import httpx
+
+    from beat_sheet_worker.supabase import Supabase
+
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path, request.url.params, request.content))
+        if request.method == "GET":
+            assert "series_fonts(storage_path)" in request.url.params["select"]
+            return httpx.Response(
+                200,
+                json=[
+                    {"id": "s1", "files": [], "series_fonts": [{"storage_path": "o/fonts/a.ttf"}]},
+                    {"id": "s2", "files": [], "series_fonts": []},
+                ],
+            )
+        return httpx.Response(200, json=[])
+
+    db = Supabase("https://example.test", "secret")
+    db.http = httpx.Client(transport=httpx.MockTransport(handler))
+    assert db.delete_empty_series("2026-12-01T00:00:00+00:00") == 2
+    methods = [(m, p) for m, p, _, _ in calls]
+    assert methods == [
+        ("GET", "/rest/v1/series"),
+        ("DELETE", "/storage/v1/object/vault"),
+        ("DELETE", "/rest/v1/series"),
+    ]
+    assert json.loads(calls[1][3]) == {"prefixes": ["o/fonts/a.ttf"]}
+    assert calls[2][2]["id"] == "in.(s1,s2)"

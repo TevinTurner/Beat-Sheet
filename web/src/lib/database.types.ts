@@ -42,6 +42,12 @@ export type Database = {
         Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; preview_path?: string | null; preview_status?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
         Relationships: [];
       };
+      series_fonts: {
+        Row: { id: string; owner_id: string; series_id: string; role: "title" | "companion"; source: "google" | "file"; family: string; storage_path: string; size_bytes: number | null; ready: boolean; created_at: string };
+        Insert: { id?: string; owner_id?: string; series_id: string; role: "title" | "companion"; source: "google" | "file"; family: string; storage_path: string; size_bytes?: number | null; ready?: boolean; created_at?: string };
+        Update: { id?: string; owner_id?: string; series_id?: string; role?: "title" | "companion"; source?: "google" | "file"; family?: string; storage_path?: string; size_bytes?: number | null; ready?: boolean; created_at?: string };
+        Relationships: [];
+      };
       watermarks: {
         Row: { id: string; owner_id: string; name: string; storage_path: string | null; width_px: number | null; height_px: number | null; size_pct: number; opacity_pct: number; placement: string; is_default: boolean; created_at: string };
         Insert: { id?: string; owner_id?: string; name: string; storage_path?: string | null; width_px?: number | null; height_px?: number | null; size_pct?: number; opacity_pct?: number; placement?: string; is_default?: boolean; created_at?: string };
