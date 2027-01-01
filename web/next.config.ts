@@ -12,14 +12,15 @@ const supabaseOrigins = supabaseUrl
   : "";
 
 // Content Security Policy without nonces (see node_modules/next/dist/docs/app/guides/content-security-policy.md).
-// Fonts are self-hosted by next/font, so nothing loads from Google at run time.
+// Fonts are self-hosted by next/font, so nothing loads from Google at run time. Series fonts are the
+// app's own copies in private storage, read from short-lived signed links.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data:${supabaseMedia}`,
   `media-src 'self' blob:${supabaseMedia}`,
-  "font-src 'self'",
+  `font-src 'self'${supabaseMedia}`,
   `connect-src 'self'${supabaseOrigins}`,
   "object-src 'none'",
   "base-uri 'self'",

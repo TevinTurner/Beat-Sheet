@@ -26,7 +26,9 @@ import { sendFile } from "../library/upload";
 import { Frame } from "../watermark/frame";
 import lib from "../library/library.module.css";
 import s from "./settings.module.css";
+import { FontsPanel, type FontSeries } from "./fonts";
 import { UsagePanel } from "./usage";
+import type { SeriesFonts } from "@/lib/fonts";
 
 type Draft = { name: string; size_pct: number; opacity_pct: number; placement: Placement };
 
@@ -44,12 +46,16 @@ export function SettingsScreen({
   storageEndpoint,
   publishableKey,
   usage,
+  fontSeries,
+  fonts,
 }: {
   watermarks: WatermarkView[];
   previewUrl: string | null;
   storageEndpoint: string;
   publishableKey: string;
   usage: { rows: AiUsageRow[]; capUsd: number };
+  fontSeries: FontSeries[];
+  fonts: Record<string, SeriesFonts>;
 }) {
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
@@ -133,6 +139,7 @@ export function SettingsScreen({
           <h1 className={s.h1}>Settings</h1>
           <nav className={s.jump} aria-label="On this page">
             <a href="#watermarks">Watermarks</a>
+            <a href="#fonts">Series fonts</a>
             <a href="#usage">Usage</a>
           </nav>
           <h2 id="watermarks" className={s.section}>
@@ -294,6 +301,12 @@ export function SettingsScreen({
             </div>
           )}
 
+          <FontsPanel
+            series={fontSeries}
+            fonts={fonts}
+            storageEndpoint={storageEndpoint}
+            publishableKey={publishableKey}
+          />
           <UsagePanel rows={usage.rows} capUsd={usage.capUsd} />
         </main>
       </div>

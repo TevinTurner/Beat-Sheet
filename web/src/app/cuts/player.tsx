@@ -14,6 +14,8 @@ import {
   type Platform,
   type TextPlace,
 } from "@/lib/cuts";
+import { NO_FONTS, type SeriesFonts } from "@/lib/fonts";
+import { useSeriesFonts } from "../use-fonts";
 import { clock } from "./cut-ui";
 import s from "./cuts.module.css";
 
@@ -22,6 +24,8 @@ export type PreviewMedia = {
   videos: Record<string, string | null>;
   /** The song's signed address, if the cut has one. */
   song: string | null;
+  /** The series' fonts for the words on screen; the plain default where none is set. */
+  fonts?: SeriesFonts;
 };
 
 /** While paused, the picked shot shows its frame where its words start (or just after its start). */
@@ -47,6 +51,7 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, selected: number
   const [active, setActive] = useState<string | null>(null);
   const [shape, setShape] = useState<{ w: number; h: number } | null>(null);
   const hasSong = Boolean(media.song);
+  const families = useSeriesFonts(media.fonts ?? NO_FONTS);
   const length = cutSeconds(cut);
   const ready = cut.items.every((it) => it.type === "card" || Boolean(media.videos[it.file]));
 
@@ -183,7 +188,14 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, selected: number
           }}
           aria-hidden="true"
         >
-          {words && <p className={words.caption ? s.captionWords : s.titleWords}>{words.text}</p>}
+          {words && (
+            <p
+              className={words.caption ? s.captionWords : s.titleWords}
+              style={{ fontFamily: words.caption ? families.companion : families.title }}
+            >
+              {words.text}
+            </p>
+          )}
         </div>
         {!ready && <p className={s.screenNote}>The preview copy is being made. Usually a minute or two.</p>}
       </div>

@@ -4,6 +4,7 @@ import { requireOwnerPage } from "@/lib/auth";
 import { signedUploadEndpoint, THUMB_SECONDS } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
 import { loadWatermarks } from "@/lib/watermark-data";
+import { loadSeriesFonts } from "@/lib/font-data";
 import { SettingsScreen } from "./settings";
 
 export const metadata: Metadata = { title: "Settings · Beat Sheet" };
@@ -29,7 +30,13 @@ export default async function SettingsPage() {
     : null;
 
   // Usage: this month's AI calls, newest first, and the cap.
-  const [{ data: calls }, { data: saved }] = await Promise.all([
+  const { data: seriesRows } = await supabase
+    .from("series")
+    .select("id, title")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true });
+  const fontSeries = seriesRows ?? [];
+  const [{ data: calls }, { data: saved }, fonts] = await Promise.all([
     supabase
       .from("ai_usage")
       .select("id, created_at, purpose, label, batch, status, estimate_usd, cost_usd")
@@ -37,12 +44,18 @@ export default async function SettingsPage() {
       .order("created_at", { ascending: false })
       .limit(500),
     supabase.from("settings").select("data").maybeSingle(),
+    loadSeriesFonts(
+      supabase,
+      fontSeries.map((x) => x.id),
+    ),
   ]);
 
   return (
     <SettingsScreen
       usage={{ rows: (calls ?? []) as AiUsageRow[], capUsd: capFrom(saved?.data) }}
       watermarks={watermarks}
+      fontSeries={fontSeries}
+      fonts={fonts}
       previewUrl={preview ?? null}
       storageEndpoint={signedUploadEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)}
       publishableKey={process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}
