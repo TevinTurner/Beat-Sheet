@@ -67,6 +67,14 @@ export const AudioTrackSchema = z.object({
       endSec: z.number(), // Cuts music completely for dramatic cliffhanger lines
     })
   ),
+}).superRefine((track, ctx) => {
+  if (track.timelineEndSec <= track.timelineStartSec) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["timelineEndSec"],
+      message: "timelineEndSec must be after timelineStartSec.",
+    });
+  }
 });
 
 // ============================================================================
@@ -92,7 +100,32 @@ export const TimelineClipSchema = z.object({
   hasSpokenDialogue: z.boolean(),
   posterSafe: z.boolean(), // True only if sharp, unblurred, and overlay-free
   overlay: OverlayTriggerSchema, // Strictly null unless earned peak + max 2 per timeline
+}).superRefine((clip, ctx) => {
+  if (clip.outPointSec <= clip.inPointSec) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["outPointSec"],
+      message: "outPointSec must be after inPointSec.",
+    });
+  }
+  if (clip.posterSafe && clip.overlay !== null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["posterSafe"],
+      message: "A clip with an overlay can't be posterSafe.",
+    });
+  }
 });
+
+export const MAX_OVERLAYS_PER_CUT = 2;
+
+/** Accepted runtime for each format, in seconds (inclusive): a little wider than the targets above. */
+export const CUT_FORMAT_SECONDS: Record<z.infer<typeof CutFormatSchema>, { min: number; max: number }> = {
+  teaser_15s: { min: 12, max: 28 },
+  promo_30s: { min: 28, max: 50 },
+  trailer_90s: { min: 55, max: 95 },
+  scene_cut_120s: { min: 60, max: 130 },
+};
 
 export const VideoCutVariantSchema = z.object({
   variantId: z.enum(["A_cold_open_hook", "B_emotional_overlay_cut", "C_cliffhanger_teaser"]),
@@ -101,6 +134,23 @@ export const VideoCutVariantSchema = z.object({
   totalDurationSec: z.number().positive(),
   clips: z.array(TimelineClipSchema),
   audioTracks: z.array(AudioTrackSchema),
+}).superRefine((variant, ctx) => {
+  const overlays = variant.clips.filter((c) => c.overlay !== null).length;
+  if (overlays > MAX_OVERLAYS_PER_CUT) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["clips"],
+      message: `A cut can have at most ${MAX_OVERLAYS_PER_CUT} overlays, not ${overlays}.`,
+    });
+  }
+  const { min, max } = CUT_FORMAT_SECONDS[variant.format];
+  if (variant.totalDurationSec < min || variant.totalDurationSec > max) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["totalDurationSec"],
+      message: `${variant.format} must run ${min}–${max} seconds, not ${variant.totalDurationSec}.`,
+    });
+  }
 });
 
 // ============================================================================
@@ -151,6 +201,14 @@ export const PosterVariationSchema = z.object({
   scrimGradientCss: z.string(),
   safeTextZone: z.enum(["bottom_center", "top_left", "bottom_left", "center"]),
   expandedSizes: z.array(PosterExportSizeSchema).length(5),
+}).superRefine((poster, ctx) => {
+  if (new Set(poster.expandedSizes).size !== 5) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["expandedSizes"],
+      message: "expandedSizes must list each of the 5 export sizes once.",
+    });
+  }
 });
 
 // ============================================================================
@@ -210,4 +268,12 @@ export const BeatSheetStudioBundleSchema = z.object({
   collageVariations: z.array(ZeroGapCollageVariationSchema).length(4),
   seoCaptionVariants: z.array(SeoCaptionVariantSchema).length(3),
   antiRepeatHistory: AntiRepeatHistorySchema,
+}).superRefine((bundle, ctx) => {
+  if (new Set(bundle.videoVariants.map((v) => v.variantId)).size !== 3) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["videoVariants"],
+      message: "videoVariants must be one each of A, B and C.",
+    });
+  }
 });
