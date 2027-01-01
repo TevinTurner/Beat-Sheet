@@ -47,7 +47,13 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
   useEffect(() => {
     if (!reopen) return;
     const next = relink(reopen, items);
-    if (next !== items) setItems(next);
+    if (next === items) return;
+    // A stored clip that just linked to an old cut takes what was heard in it then, so it's never heard again.
+    for (const n of next) {
+      const before = items.find((i) => i.footageId && i.footageId === n.footageId);
+      if (n.footageId && n.hearing && !before?.hearing) void rememberFootage(n.footageId, { hearing: n.hearing });
+    }
+    setItems(next);
   }, [reopen, items]);
 
   const [vaultKey, setVaultKey] = useState(0);
