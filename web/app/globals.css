@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@config "../tailwind.config.ts";
+
+:root {
+  --obsidian: #0d0d0f;
+  --slate-matte: #16161a;
+  --console-elevated: #1e1e24;
+  --lightbox-warm: #1a1815;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --amber-tungsten: #e5a93c;
+  --tally-red: #e04f44;
+  --ink-primary: #f4f4f5;
+  --ink-muted: #8e8e98;
+  color-scheme: dark;
+}
+
+html {
+  background: var(--obsidian);
+}
+
+::selection {
+  background: rgba(229, 169, 60, 0.35);
+  color: var(--ink-primary);
+}
+
+:focus-visible {
+  outline: 1px solid var(--amber-tungsten);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* The tactile amber shutter: a pressed-in key, not a glowing pill. */
+  .shutter {
+    @apply inline-flex items-center justify-center gap-2 rounded-[3px] border font-mono text-[12px] font-semibold uppercase tracking-[0.14em] transition-[transform,background-color,box-shadow] duration-100;
+    background: var(--amber-tungsten);
+    border-color: rgba(0, 0, 0, 0.35);
+    color: #1a1204;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+      0 1px 0 rgba(0, 0, 0, 0.6);
+  }
+  .shutter:hover:not(:disabled) {
+    background: #eab34d;
+  }
+  .shutter:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow:
+      inset 0 2px 3px rgba(0, 0, 0, 0.3),
+      0 0 0 rgba(0, 0, 0, 0);
+  }
+  .shutter:disabled {
+    background: var(--console-elevated);
+    color: var(--ink-muted);
+    border-color: var(--hairline);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  /* A labelled hardware key: flat, hairline, lights amber when on. */
+  .key {
+    @apply inline-flex items-center justify-center rounded-[3px] border border-hairline bg-console-elevated px-3 py-2 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted transition-colors duration-100;
+  }
+  .key:hover {
+    @apply text-ink-primary;
+  }
+  .key[aria-pressed="true"],
+  .key[aria-checked="true"] {
+    @apply border-amber-tungsten/60 text-amber-tungsten;
+    background: rgba(229, 169, 60, 0.08);
+  }
+
+  .label {
+    @apply font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted;
+  }
+
+  .field {
+    @apply w-full rounded-[3px] border border-hairline bg-console-elevated px-3 py-2 text-[14px] text-ink-primary placeholder:text-ink-muted/60 outline-none transition-colors focus:border-amber-tungsten/60;
+  }
+
+  /* 35mm perforations: a row of rounded holes punched in the strip. */
+  .sprockets {
+    height: 18px;
+    background-color: #0a0a0b;
+    background-image: radial-gradient(
+      ellipse 5px 4px at center,
+      rgba(26, 24, 21, 1) 0 3.5px,
+      rgba(255, 240, 210, 0.12) 4px,
+      transparent 4.5px
+    );
+    background-size: 22px 18px;
+    background-position: 6px center;
+  }
+
+  .tally {
+    @apply inline-block h-[7px] w-[7px] rounded-full;
+    background: var(--tally-red);
+    box-shadow: 0 0 0 2px rgba(224, 79, 68, 0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,52 +1,43 @@
 import type { NextConfig } from "next";
 
-const isDev = process.env.NODE_ENV === "development";
+const dev = process.env.NODE_ENV !== "production";
 
-// Supabase is the only outside service the browser talks to directly (from milestone 1).
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-// Uploads go straight to Supabase Storage's direct host (<ref>.storage.supabase.co).
-// The viewer shows stills, episodes and songs from short-lived signed links on the project URL.
-const supabaseMedia = supabaseUrl ? ` ${supabaseUrl}` : "";
-const supabaseOrigins = supabaseUrl
-  ? ` ${supabaseUrl} ${supabaseUrl.replace(/^https:/, "wss:")} ${supabaseUrl.replace(".supabase.co", ".storage.supabase.co")}`
-  : "";
-
-// Content Security Policy without nonces (see node_modules/next/dist/docs/app/guides/content-security-policy.md).
-// Fonts are self-hosted by next/font, so nothing loads from Google at run time. Series fonts are the
-// app's own copies in private storage, read from short-lived signed links.
+/**
+ * Content Security Policy. Everything comes from this app, except Supabase (data, auth, storage and
+ * realtime), blob: URLs for the local previews of dropped clips, and data: URLs for the thumbnails the
+ * lightbox draws on a canvas. Google avatars are allowed as images. Next.js adds small inline scripts,
+ * so script-src needs 'unsafe-inline' (and 'unsafe-eval' in development only, for fast refresh).
+ */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' blob: data:${supabaseMedia}`,
-  `media-src 'self' blob:${supabaseMedia}`,
-  `font-src 'self'${supabaseMedia}`,
-  `connect-src 'self'${supabaseOrigins}`,
+  "img-src 'self' blob: data: https://*.supabase.co https://lh3.googleusercontent.com",
+  "media-src 'self' blob:",
+  "font-src 'self'",
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
+  "worker-src 'self' blob:",
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
-  "upgrade-insecure-requests",
+  ...(dev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
 const nextConfig: NextConfig = {
-  // Off for now: every Beat Sheet page is private and per-request, so prerendering buys nothing.
   poweredByHeader: false,
   async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "Content-Security-Policy", value: csp },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-          // A private tool: keep it out of search engines.
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
-    ];
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 
