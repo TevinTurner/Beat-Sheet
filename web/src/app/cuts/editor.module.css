@@ -889,3 +889,80 @@
     display: none;
   }
 }
+
+/* --- Editing on the timeline --- */
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.snapOff {
+  color: var(--muted);
+}
+.songEmpty {
+  background: transparent;
+  border: 1px dashed #3a3a40;
+  color: var(--muted);
+}
+.songEmpty .songLabel {
+  background: transparent;
+  color: var(--muted);
+}
+.videoTrack li.dragging {
+  z-index: 2;
+  opacity: 0.9;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--safelight);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 35%;
+  bottom: 35%;
+  left: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.handleIn {
+  left: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.handleOut {
+  right: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.clip {
+  touch-action: none;
+  user-select: none;
+}
+.dropLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--paper);
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .divider {
+    display: none;
+  }
+  .timelineBar {
+    overflow-x: auto;
+  }
+}

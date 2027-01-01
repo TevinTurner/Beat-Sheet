@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { dropIndex } from "@/lib/cut-edit";
 import { itemSeconds, textWindow, type CutFile } from "@/lib/cuts";
 import { clock } from "./cut-ui";
 import { waveSlice } from "./use-waveform";
@@ -38,7 +39,22 @@ export function Timeline({
   onZoom,
   locked,
   onNow,
+  onMove,
+  onTrim,
+  onSplit,
+  onDelete,
+  onDuplicate,
+  canSplit,
 }: {
+  /** Drops item `from` at index `to`. */
+  onMove: (from: number, to: number) => void;
+  /** Sets item `at` to `length` seconds by dragging one edge; the other edge stays where it is. */
+  onTrim: (at: number, edge: "in" | "out", length: number) => void;
+  onSplit: () => void;
+  onDelete: () => void;
+  onDuplicate: () => void;
+  /** Whether the playhead is far enough inside an item to split it there. */
+  canSplit: boolean;
   cut: CutFile;
   /** Seconds the timeline shows: the cut's length, or the usual least length for its kind. */
   span: number;
@@ -62,6 +78,14 @@ export function Timeline({
   const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const dragging = useRef(false);
+  /** An item being dragged: moved (kind "move") or trimmed by one edge, `dx` pixels so far. */
+  const [drag, setDrag] = useState<{
+    kind: "move" | "in" | "out";
+    i: number;
+    x0: number;
+    dx: number;
+    live: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const el = scroller.current;
@@ -97,6 +121,41 @@ export function Timeline({
     const box = el.getBoundingClientRect();
     return Math.min(span, Math.max(0, (clientX - box.left + el.scrollLeft - pad) / px));
   }
+  /** A trimmed item's length, with its moving edge pulled onto a beat when it's within 8 px of one. */
+  const trimmedLength = (i: number, kind: "in" | "out", dx: number): number => {
+    const length = itemSeconds(cut.items[i]);
+    const raw = Math.max(0.2, kind === "out" ? length + dx / px : length - dx / px);
+    const end = starts[i] + raw;
+    const near = grid.reduce((best, g) => (Math.abs(g - end) < Math.abs(best - end) ? g : best), Infinity);
+    return Number.isFinite(near) && Math.abs(near - end) * px < 8 && near - starts[i] >= 0.2 ? near - starts[i] : raw;
+  };
+  const itemDown = (ev: React.PointerEvent, i: number, kind: "move" | "in" | "out") => {
+    if (locked || ev.button !== 0) return;
+    ev.stopPropagation();
+    (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
+    setDrag({ kind, i, x0: ev.clientX, dx: 0, live: kind !== "move" });
+  };
+  const itemMove = (ev: React.PointerEvent) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x0;
+    setDrag({ ...drag, dx, live: drag.live || Math.abs(dx) > 4 });
+  };
+  const itemUp = () => {
+    if (!drag) return;
+    const { kind, i, dx, live } = drag;
+    setDrag(null);
+    if (!live) return onPick(i);
+    if (kind === "move") {
+      const to = dropIndex(cut, i, starts[i] + itemSeconds(cut.items[i]) / 2 + dx / px);
+      if (to !== i) onMove(i, to);
+      else onPick(i);
+    } else onTrim(i, kind, trimmedLength(i, kind, dx));
+  };
+  const dropAt =
+    drag?.kind === "move" && drag.live
+      ? dropIndex(cut, drag.i, starts[drag.i] + itemSeconds(cut.items[drag.i]) / 2 + drag.dx / px)
+      : null;
+
   const startDrag = (ev: React.PointerEvent) => {
     dragging.current = true;
     (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
@@ -112,9 +171,38 @@ export function Timeline({
   return (
     <section className={e.timeline} aria-label="Timeline">
       <div className={e.timelineBar}>
-        <span className={e.snapOn} title="Every cut lands on a beat of the song">
-          {hasSong ? "Snap to beat: on" : "No song: no beats to snap to"}
-        </span>
+        <button
+          className={e.textButton}
+          disabled={locked || !canSplit}
+          onClick={onSplit}
+          title="Split at the playhead (S)"
+        >
+          Split
+        </button>
+        <button
+          className={e.textButton}
+          disabled={locked || picked === "song" || cut.items.length < 2}
+          onClick={onDelete}
+          title="Delete the picked item (Delete)"
+        >
+          Delete
+        </button>
+        <button
+          className={e.textButton}
+          disabled={locked || picked === "song"}
+          onClick={onDuplicate}
+          title="Duplicate the picked item (⌘D or Ctrl+D)"
+        >
+          Duplicate
+        </button>
+        <span className={e.divider} aria-hidden="true" />
+        {hasSong ? (
+          <span className={e.snapOn} title="Every cut and every trim lands on a beat of the song">
+            Snap to beat: on
+          </span>
+        ) : (
+          <span className={e.snapOff}>No song, so no beats to snap to</span>
+        )}
         <span className={e.spacer} />
         <label className={e.zoom}>
           Zoom
@@ -218,27 +306,74 @@ export function Timeline({
             </div>
 
             <ol className={e.videoTrack} aria-label="Shots in the cut">
-              {cut.items.map((it, i) => (
-                <li key={i} style={{ left: `${x(starts[i])}px`, width: `${Math.max(6, itemSeconds(it) * px - 2)}px` }}>
-                  <button
-                    className={`${e.clip} ${it.type === "card" ? e.card : ""} ${picked === i ? e.picked : ""} ${
-                      i === onNow ? e.clipOn : ""
-                    }`}
-                    aria-pressed={picked === i}
-                    disabled={locked}
-                    onClick={() => onPick(i)}
-                    title={labels[i]}
+              {cut.items.map((it, i) => {
+                const dragged = drag && drag.i === i && drag.live ? drag : null;
+                const secs =
+                  dragged && dragged.kind !== "move" ? trimmedLength(i, dragged.kind, dragged.dx) : itemSeconds(it);
+                const left = x(starts[i]) + (dragged?.kind === "move" ? dragged.dx : 0);
+                return (
+                  <li
+                    key={i}
+                    className={dragged ? e.dragging : undefined}
+                    style={{ left: `${left}px`, width: `${Math.max(6, secs * px - 2)}px` }}
                   >
-                    <span className={e.clipNum}>{i + 1}</span>
-                    <span className={e.clipLabel}>{labels[i]}</span>
-                    <span className={e.clipLen}>{itemSeconds(it).toFixed(1)} s</span>
-                  </button>
-                </li>
-              ))}
+                    <button
+                      className={`${e.clip} ${it.type === "card" ? e.card : ""} ${picked === i ? e.picked : ""} ${
+                        i === onNow ? e.clipOn : ""
+                      }`}
+                      aria-pressed={picked === i}
+                      disabled={locked}
+                      onPointerDown={(ev) => itemDown(ev, i, "move")}
+                      onPointerMove={itemMove}
+                      onPointerUp={itemUp}
+                      onPointerCancel={() => setDrag(null)}
+                      onClick={(ev) => {
+                        if (ev.detail === 0) onPick(i); // the keyboard's Enter or Space
+                      }}
+                      title={labels[i]}
+                    >
+                      <span className={e.clipNum}>{i + 1}</span>
+                      <span className={e.clipLabel}>{labels[i]}</span>
+                      <span className={e.clipLen}>{secs.toFixed(1)} s</span>
+                    </button>
+                    {picked === i && !locked && (
+                      <>
+                        {it.type === "shot" && (
+                          <span
+                            className={`${e.handle} ${e.handleIn}`}
+                            aria-hidden="true"
+                            onPointerDown={(ev) => itemDown(ev, i, "in")}
+                            onPointerMove={itemMove}
+                            onPointerUp={itemUp}
+                            onPointerCancel={() => setDrag(null)}
+                          />
+                        )}
+                        <span
+                          className={`${e.handle} ${e.handleOut}`}
+                          aria-hidden="true"
+                          onPointerDown={(ev) => itemDown(ev, i, "out")}
+                          onPointerMove={itemMove}
+                          onPointerUp={itemUp}
+                          onPointerCancel={() => setDrag(null)}
+                        />
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+              {dropAt !== null && drag && (
+                <span
+                  className={e.dropLine}
+                  aria-hidden="true"
+                  style={{
+                    left: `${x(dropAt > drag.i ? starts[dropAt] + itemSeconds(cut.items[dropAt]) : starts[dropAt])}px`,
+                  }}
+                />
+              )}
             </ol>
 
             <button
-              className={`${e.songTrack} ${picked === "song" ? e.picked : ""}`}
+              className={`${e.songTrack} ${hasSong ? "" : e.songEmpty} ${picked === "song" ? e.picked : ""}`}
               style={{ left: `${pad}px`, width: `${span * px}px` }}
               onClick={() => onPick("song")}
               disabled={locked}

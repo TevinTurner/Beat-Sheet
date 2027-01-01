@@ -7,6 +7,11 @@ import { formatUsd } from "@/lib/ai-usage";
 import {
   addCard,
   beatGrid,
+  duplicate,
+  soundsForSong,
+  split,
+  trim,
+  type Anchor,
   captionText,
   move,
   nearestDownbeat,
@@ -118,14 +123,20 @@ export function BeatSheet({
   const router = useRouter();
   // After the song changes, the saved cut's start may not be one of the new song's downbeats: move it
   // to the first downbeat and snap, as a change to save.
+  // After the song changes, the saved cut's start may not be on one of the new song's downbeats, and
+  // a cut made with no song has every shot on its own sound: fix both, as one change to save.
   const [moved] = useState(() => {
     const off =
       hasSong &&
       downbeats.length > 0 &&
       Math.abs(nearestDownbeat(downbeats, version.cut.songStart) - version.cut.songStart) > 0.02;
-    return off ? snap(setSongStart(version.cut, downbeats[0]), pool, beatGrid(beats, downbeats[0])) : null;
+    const heard = hasSong ? soundsForSong(version.cut, pool) : null;
+    if (!off && !heard) return null;
+    const base = heard ?? version.cut;
+    const next = off ? snap(setSongStart(base, downbeats[0]), pool, beatGrid(beats, downbeats[0])) : base;
+    return { cut: next, off, heard: Boolean(heard) };
   });
-  const [history, setHistory] = useState<CutFile[]>(moved ? [version.cut, moved] : [version.cut]);
+  const [history, setHistory] = useState<CutFile[]>(moved ? [version.cut, moved.cut] : [version.cut]);
   const [at, setAt] = useState(moved ? 1 : 0);
   const [selected, setSelected] = useState(0);
   const [swapping, setSwapping] = useState(false);
@@ -175,9 +186,9 @@ export function BeatSheet({
   }, [previews, cutId, router]);
 
   /** Applies an edit. Repeated nudges of one slider (`merge`) fold into a single Undo step. */
-  function change(next: CutFile, select = selected, merge?: string) {
+  function change(next: CutFile, select = selected, merge?: string, anchors?: Record<number, Anchor>) {
     player.pause();
-    const snapped = snap(next, pool, hasSong ? beatGrid(beats, next.songStart) : []);
+    const snapped = snap(next, pool, hasSong ? beatGrid(beats, next.songStart) : [], anchors);
     const fold = merge !== undefined && merge === lastMerge && at > 0 && at === history.length - 1;
     setLastMerge(merge);
     if (fold) {
@@ -247,15 +258,56 @@ export function BeatSheet({
     player.seek(starts[p] + from + 0.001);
   }
 
-  // Space plays and pauses, unless typing.
+  const under = itemAt(cut, player.t);
+  const splitAt = under ? split(cut, under.index, under.offset) : null;
+  const canPickItem = pick !== "song" && Boolean(item);
+
+  function doSplit() {
+    if (!under || !splitAt) return;
+    change(splitAt, under.index + 1, undefined, { [under.index]: "in", [under.index + 1]: "out" });
+  }
+  function doDelete() {
+    if (canPickItem && cut.items.length > 1) change(remove(cut, selected), selected);
+  }
+  function doDuplicate() {
+    const next = canPickItem ? duplicate(cut, selected) : null;
+    if (next) change(next, selected + 1);
+  }
+  function undo() {
+    if (at > 0 && !locked) {
+      setAt(at - 1);
+      setLastMerge(undefined);
+    }
+  }
+  function redo() {
+    if (at < history.length - 1 && !locked) {
+      setAt(at + 1);
+      setLastMerge(undefined);
+    }
+  }
+
+  // Shortcuts, unless typing: Space plays, arrows step a frame, S splits, Delete deletes, ⌘Z / Ctrl+Z undo.
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const el = ev.target as HTMLElement | null;
-      if (ev.key !== " " || ev.repeat || !el) return;
-      if (el.closest("input, textarea, select, button, [role=slider], [contenteditable]")) return;
+      if (!el || el.closest("input, textarea, select, [contenteditable]")) return;
+      const mod = ev.metaKey || ev.ctrlKey;
+      const k = ev.key.toLowerCase();
+      if (mod && k === "z") (ev.shiftKey ? redo : undo)();
+      else if (mod && k === "y") redo();
+      else if (mod && k === "d") doDuplicate();
+      else if (mod || ev.altKey) return;
+      else if (ev.key === " ") {
+        if (ev.repeat || el.closest("button, [role=slider]")) return;
+        if (player.playing) player.pause();
+        else if (player.ready) player.playFrom(player.t);
+      } else if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        if (el.closest("[role=slider]")) return; // the playhead's own keys move it
+        player.step((ev.key === "ArrowLeft" ? -1 : 1) * (ev.shiftKey ? 10 : 1));
+      } else if (k === "s" && !locked) doSplit();
+      else if ((ev.key === "Delete" || ev.key === "Backspace") && !locked) doDelete();
+      else return;
       ev.preventDefault();
-      if (player.playing) player.pause();
-      else if (player.ready) player.playFrom(player.t);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -275,8 +327,11 @@ export function BeatSheet({
       )}
       {moved && at === 1 && (
         <p className={e.note} role="status">
-          The song changed, so the cut now starts on its first downbeat and every cut is back on a beat. Save to keep
-          it.
+          {moved.off &&
+            "The song changed, so the cut now starts on its first downbeat and every cut is back on a beat. "}
+          {moved.heard &&
+            "The cut was made without a song, so every shot was on its own sound: they're on the song now (song and clip where a line is spoken). "}
+          Save to keep it.
         </p>
       )}
       {previews === "failed" && (
@@ -314,16 +369,7 @@ export function BeatSheet({
           </span>
         </div>
         <span className={e.spacer} />
-        <button
-          className={e.iconButton}
-          aria-label="Undo"
-          title="Undo"
-          disabled={at === 0 || locked}
-          onClick={() => {
-            setAt(at - 1);
-            setLastMerge(undefined);
-          }}
-        >
+        <button className={e.iconButton} aria-label="Undo" title="Undo" disabled={at === 0 || locked} onClick={undo}>
           <svg
             width="16"
             height="16"
@@ -342,10 +388,7 @@ export function BeatSheet({
           aria-label="Redo"
           title="Redo"
           disabled={at === history.length - 1 || locked}
-          onClick={() => {
-            setAt(at + 1);
-            setLastMerge(undefined);
-          }}
+          onClick={redo}
         >
           <svg
             width="16"
@@ -506,7 +549,7 @@ export function BeatSheet({
                     <b>Angle:</b> {angle}
                   </>
                 ) : (
-                  "Cut without AI help: the most charged safe shots, in story order."
+                  "Cut without AI help: the most charged safe shots, in story order, ending on the strongest."
                 )}
               </p>
               <p className={e.hint}>
@@ -682,6 +725,16 @@ export function BeatSheet({
         onZoom={setZoom}
         locked={locked}
         onNow={onNow}
+        onMove={(from, to) => change(move(cut, from, to), to)}
+        onTrim={(i, edge, length) => {
+          const it = cut.items[i];
+          const to = it.type === "card" ? length : edge === "out" ? it.in + length : it.out - length;
+          change(trim(cut, i, edge, to, pool), i, undefined, { [i]: edge === "in" ? "out" : "in" });
+        }}
+        onSplit={doSplit}
+        onDelete={doDelete}
+        onDuplicate={doDuplicate}
+        canSplit={Boolean(splitAt)}
       />
     </div>
   );
