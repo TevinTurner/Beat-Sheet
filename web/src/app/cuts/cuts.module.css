@@ -699,3 +699,101 @@
   margin-left: 4px;
   font-weight: 400;
 }
+
+/* Words over the preview, inside the platform's safe area */
+.screen {
+  container-type: inline-size;
+}
+.safe {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+.safeGuide {
+  outline: 1px dashed rgb(255 255 255 / 0.35);
+}
+.at_top {
+  justify-content: flex-start;
+}
+.at_middle {
+  justify-content: center;
+}
+.at_bottom {
+  justify-content: flex-end;
+}
+.titleWords,
+.captionWords {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-ui), system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.titleWords {
+  font-size: 8cqw;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+.captionWords {
+  align-self: center;
+  padding: 0.6cqw 2cqw;
+  border-radius: 1cqw;
+  background: rgb(0 0 0 / 0.55);
+  font-size: 5.2cqw;
+  line-height: 1.25;
+}
+.blockText {
+  align-self: flex-start;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-type), monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.textSet {
+  margin: 6px 0 10px;
+  padding: 0;
+  border: 0;
+}
+.textSet legend {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.textSet .ownAngle {
+  margin: 0 0 6px;
+}
+.textRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.textRow input[type="radio"],
+.textRow input[type="checkbox"] {
+  accent-color: var(--ink);
+}
+.textRow select {
+  padding: 4px 6px;
+  border: 1px solid #cfc5ae;
+  border-radius: 4px;
+  background: #fbf8f0;
+  color: var(--ink);
+  font: inherit;
+}
+.seconds {
+  width: 5em;
+  padding: 3px 6px;
+  border: 1px solid #cfc5ae;
+  border-radius: 4px;
+  background: #fbf8f0;
+  color: var(--ink);
+  font: inherit;
+}

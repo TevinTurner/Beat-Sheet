@@ -4,11 +4,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { formatUsd } from "@/lib/ai-usage";
 import {
+  addCard,
   beatGrid,
+  captionText,
   move,
   nearestDownbeat,
+  setCardLength,
+  setCardText,
   setSongMix,
   setSongStart,
+  setText,
   shiftStart,
   poolIndex,
   remove,
@@ -20,7 +25,23 @@ import {
   type PoolShot,
 } from "@/lib/cut-edit";
 import type { SetupSong } from "@/lib/cut-data";
-import { cutSeconds, FADES, itemSeconds, MODE_INFO, songMix, type CutFile, type Mode, type SongMix } from "@/lib/cuts";
+import {
+  cutSeconds,
+  FADES,
+  itemSeconds,
+  MAX_TEXT,
+  MODE_INFO,
+  songMix,
+  TEXT_PLACES,
+  type CardItem,
+  type CutFile,
+  type Mode,
+  type Platform,
+  type ShotItem,
+  type ShotText,
+  type SongMix,
+  type TextPlace,
+} from "@/lib/cuts";
 import { itemAt } from "@/lib/cut-play";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
 import { useCutPlayer, type PreviewMedia } from "./player";
@@ -39,6 +60,7 @@ const SOUND_ORDER = ["song", "both", "clip"] as const;
 export function BeatSheet({
   cutId,
   mode,
+  platform,
   angle,
   version,
   firstCut,
@@ -59,6 +81,7 @@ export function BeatSheet({
 }: {
   cutId: string;
   mode: Mode;
+  platform: Platform;
   angle: string | null;
   version: Version;
   firstCut: Version | null;
@@ -97,7 +120,7 @@ export function BeatSheet({
   const [error, setError] = useState<string | null>(null);
 
   const cut = history[at];
-  const player = useCutPlayer(cut, media);
+  const player = useCutPlayer(cut, media, selected, platform);
   const onNow = player.playing ? itemAt(cut, player.t)?.index : undefined;
   const dirty = at > 0;
   const grid = useMemo(() => (hasSong ? beatGrid(beats, cut.songStart) : []), [hasSong, beats, cut.songStart]);
@@ -244,7 +267,14 @@ export function BeatSheet({
                     }}
                   >
                     <span className={s.blockNum}>{i + 1}</span>
-                    <span className={s.blockWhat}>{it.type === "card" ? "Black card" : p?.action || "A shot"}</span>
+                    <span className={s.blockWhat}>
+                      {it.type === "card" ? it.text || "Black card" : p?.action || "A shot"}
+                    </span>
+                    {it.type === "shot" && it.text && (
+                      <span className={s.blockText} title={it.text.text}>
+                        T
+                      </span>
+                    )}
                     <span className={s.blockLen}>{secs.toFixed(1)} s</span>
                   </button>
                 </li>
@@ -282,7 +312,14 @@ export function BeatSheet({
             )}
           </div>
           {item.type === "card" ? (
-            <p>A black card, {item.length.toFixed(1)} s.</p>
+            <CardEditor
+              key={`${selected}:${at}`}
+              item={item}
+              beat={beatLength(grid)}
+              locked={locked}
+              onText={(text) => change(setCardText(cut, selected, text))}
+              onLength={(length) => change(setCardLength(cut, selected, length))}
+            />
           ) : (
             <>
               <p className={s.cutWhat}>{src?.action || "No shot notes for this shot yet."}</p>
@@ -309,6 +346,13 @@ export function BeatSheet({
                   ))}
                 </fieldset>
               )}
+              <TextEditor
+                key={`${selected}:${at}`}
+                item={item}
+                line={src?.line ?? null}
+                locked={locked}
+                onCommit={(text) => change(setText(cut, selected, text))}
+              />
             </>
           )}
           <div className={s.sheetButtons}>
@@ -340,6 +384,13 @@ export function BeatSheet({
               onClick={() => change(remove(cut, selected), selected)}
             >
               Take it out
+            </button>
+            <button
+              className={s.ghostInk}
+              disabled={locked}
+              onClick={() => change(addCard(cut, selected, beatLength(grid) * 2 || 1.4), selected + 1)}
+            >
+              Add a black card after
             </button>
           </div>
           {swapping && (
@@ -647,6 +698,231 @@ function SongPanel({
           </p>
         </>
       )}
+    </fieldset>
+  );
+}
+
+/** The usual gap between beats, or 0 without a song. */
+function beatLength(grid: number[]): number {
+  if (grid.length < 2) return 0;
+  const gaps = grid
+    .slice(1)
+    .map((g, i) => g - grid[i])
+    .sort((a, b) => a - b);
+  return Math.round(gaps[Math.floor(gaps.length / 2)] * 1000) / 1000;
+}
+
+const PLACE_LABEL: Record<TextPlace, string> = { top: "Top", middle: "Middle", bottom: "Bottom" };
+
+/** Words over a shot: type them, or take the shot's line from the script as a caption. */
+function TextEditor({
+  item,
+  line,
+  locked,
+  onCommit,
+}: {
+  item: ShotItem;
+  line: string | null;
+  locked: boolean;
+  onCommit: (text: ShotText | null) => void;
+}) {
+  const length = Math.round((item.out - item.in) * 10) / 10;
+  const current: ShotText = item.text ?? { text: "", place: "top", caption: false, from: 0, to: null };
+  const [draft, setDraft] = useState(current.text);
+  const [from, setFrom] = useState(String(current.from));
+  const [to, setTo] = useState(current.to === null ? "" : String(current.to));
+  const commit = (next: Partial<ShotText>) => {
+    const text = { ...current, text: draft, ...next };
+    if (
+      text.text !== current.text ||
+      next.place !== undefined ||
+      next.from !== undefined ||
+      "to" in next ||
+      next.caption !== undefined
+    )
+      onCommit(text.text.trim() ? text : null);
+  };
+  const part = current.to !== null || current.from > 0;
+
+  return (
+    <fieldset className={s.textSet} disabled={locked}>
+      <legend>Words on screen</legend>
+      <textarea
+        className={s.ownAngle}
+        rows={2}
+        maxLength={MAX_TEXT}
+        value={draft}
+        placeholder="A line, a caption or “Episode 3”"
+        aria-label="Words on screen"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => draft !== current.text && commit({})}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            if (draft !== current.text) commit({});
+          }
+        }}
+      />
+      <div className={s.textRow}>
+        {TEXT_PLACES.map((place) => (
+          <label key={place}>
+            <input
+              type="radio"
+              name="text-place"
+              checked={current.place === place}
+              disabled={!draft.trim()}
+              onChange={() => commit({ place })}
+            />{" "}
+            {PLACE_LABEL[place]}
+          </label>
+        ))}
+        <label>
+          <input
+            type="checkbox"
+            checked={current.caption}
+            disabled={!draft.trim()}
+            onChange={(e) => commit({ caption: e.target.checked })}
+          />{" "}
+          Caption style
+        </label>
+      </div>
+      {item.text && (
+        <div className={s.textRow}>
+          <label>
+            <input
+              type="checkbox"
+              checked={part}
+              onChange={(e) => {
+                setFrom("0");
+                setTo(e.target.checked ? String(length) : "");
+                commit(e.target.checked ? { from: 0, to: length } : { from: 0, to: null });
+              }}
+            />{" "}
+            Only part of the shot
+          </label>
+          {part && (
+            <>
+              <label>
+                from{" "}
+                <input
+                  className={s.seconds}
+                  type="number"
+                  min={0}
+                  max={length}
+                  step={0.1}
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  onBlur={() => {
+                    const f = Math.min(Math.max(0, Number(from) || 0), length);
+                    commit({ from: f, to: current.to === null ? null : Math.max(f, current.to) });
+                  }}
+                />{" "}
+                s
+              </label>
+              <label>
+                to{" "}
+                <input
+                  className={s.seconds}
+                  type="number"
+                  min={0}
+                  max={length}
+                  step={0.1}
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  onBlur={() => commit({ to: Math.min(Math.max(current.from, Number(to) || length), length) })}
+                />{" "}
+                s of {length.toFixed(1)} s
+              </label>
+            </>
+          )}
+        </div>
+      )}
+      <div className={s.textRow}>
+        {line && (
+          <button
+            className={s.paperLink}
+            onClick={() => {
+              const c = captionText(line);
+              setDraft(c.text);
+              onCommit(c);
+            }}
+          >
+            Caption from the script
+          </button>
+        )}
+        {item.text && (
+          <button
+            className={s.paperLink}
+            onClick={() => {
+              setDraft("");
+              onCommit(null);
+            }}
+          >
+            Take the words off
+          </button>
+        )}
+      </div>
+      <p className={s.paperHint}>
+        Set inside the safe area, clear of the app&apos;s buttons (the dashed box on the preview). Plain font until the
+        series fonts arrive.
+      </p>
+    </fieldset>
+  );
+}
+
+/** A black card: its words and how long it holds. */
+function CardEditor({
+  item,
+  beat,
+  locked,
+  onText,
+  onLength,
+}: {
+  item: CardItem;
+  beat: number;
+  locked: boolean;
+  onText: (text: string) => void;
+  onLength: (length: number) => void;
+}) {
+  const [draft, setDraft] = useState(item.text ?? "");
+  const lengths = beat > 0 ? [1, 2, 4, 8].map((n) => ({ n, secs: n * beat })) : [1, 2, 3].map((n) => ({ n, secs: n }));
+  return (
+    <fieldset className={s.textSet} disabled={locked}>
+      <legend>Black card</legend>
+      <textarea
+        className={s.ownAngle}
+        rows={2}
+        maxLength={MAX_TEXT}
+        value={draft}
+        placeholder="THIS FRIDAY"
+        aria-label="Words on the card"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => draft !== (item.text ?? "") && onText(draft)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            if (draft !== (item.text ?? "")) onText(draft);
+          }
+        }}
+      />
+      <div className={s.textRow}>
+        <label>
+          Holds for{" "}
+          <select
+            value={lengths.find((l) => Math.abs(l.secs - item.length) < 0.01)?.secs ?? item.length}
+            onChange={(e) => onLength(Number(e.target.value))}
+          >
+            {!lengths.some((l) => Math.abs(l.secs - item.length) < 0.01) && (
+              <option value={item.length}>{item.length.toFixed(1)} s</option>
+            )}
+            {lengths.map((l) => (
+              <option key={l.n} value={l.secs}>
+                {beat > 0 ? `${l.n} ${l.n === 1 ? "beat" : "beats"} (${l.secs.toFixed(1)} s)` : `${l.secs} s`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
     </fieldset>
   );
 }

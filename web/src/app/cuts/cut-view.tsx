@@ -126,6 +126,7 @@ export function CutView({
           key={`${made.number}:${cut.song_file_id}`}
           cutId={cut.id}
           mode={cut.mode}
+          platform={cut.platform}
           angle={cut.angle}
           version={made}
           firstCut={firstCut}
