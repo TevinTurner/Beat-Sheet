@@ -171,6 +171,9 @@ export async function seriesOfEpisode(supabase: Supabase, episodeId: string): Pr
   return season?.series_id ?? null;
 }
 
+/** An episode video's preview copy for the beat sheet: not asked for yet (null), being made, made, or failed. */
+export type Preview = { status: "working" | "done" | "failed" | null; path: string | null };
+
 /**
  * What a cut has to work with: for each episode its newest episode video, how many shots were found
  * and whether its shot notes are done; the series' story notes; the song's beats.
@@ -178,12 +181,12 @@ export async function seriesOfEpisode(supabase: Supabase, episodeId: string): Pr
 export async function cutReadiness(
   supabase: Supabase,
   cut: Pick<CutRow, "series_id" | "episode_ids" | "song_file_id">,
-): Promise<Readiness & { videos: Record<string, string>; beats: number[] }> {
+): Promise<Readiness & { videos: Record<string, string>; previews: Record<string, Preview>; beats: number[] }> {
   const [{ data: eps }, { data: videos }, { data: script }] = await Promise.all([
     supabase.from("episodes").select("id, number").in("id", cut.episode_ids),
     supabase
       .from("files")
-      .select("id, episode_id, created_at")
+      .select("id, episode_id, created_at, preview_path, preview_status")
       .in("episode_id", cut.episode_ids)
       .eq("kind", "episode")
       .eq("status", "ready")
@@ -203,7 +206,15 @@ export async function cutReadiness(
       .maybeSingle(),
   ]);
   const newest = new Map<string, string>();
-  for (const v of videos ?? []) if (v.episode_id && !newest.has(v.episode_id)) newest.set(v.episode_id, v.id);
+  const previews: Record<string, Preview> = {};
+  for (const v of videos ?? [])
+    if (v.episode_id && !newest.has(v.episode_id)) {
+      newest.set(v.episode_id, v.id);
+      previews[v.id] = {
+        status: (v.preview_status as Preview["status"]) ?? null,
+        path: v.preview_status === "done" ? v.preview_path : null,
+      };
+    }
   const fileIds = [...newest.values()];
   const [{ data: media }, { data: notes }, { data: story }, { data: song }] = await Promise.all([
     fileIds.length
@@ -242,6 +253,7 @@ export async function cutReadiness(
     storyNotes: story?.status === "done",
     songBeats: cut.song_file_id ? song?.status === "done" && Array.isArray(beats) && beats.length >= 8 : null,
     videos: Object.fromEntries(newest),
+    previews,
     beats:
       song?.status === "done" && Array.isArray(beats) ? beats.filter((b): b is number => typeof b === "number") : [],
   };

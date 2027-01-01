@@ -3,10 +3,13 @@ import type { createClient } from "./supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-/** Removes files' stored copies and thumbnails, then their rows. Returns the ids removed, or null. */
+/** Removes files' stored copies, thumbnails and previews, then their rows. Returns the ids removed, or null. */
 export async function removeForGood(supabase: Client, ids: string[]): Promise<string[] | null> {
-  const { data: rows } = await supabase.from("files").select("id, storage_path, thumb_path").in("id", ids);
-  const paths = (rows ?? []).flatMap((r) => (r.thumb_path ? [r.storage_path, r.thumb_path] : [r.storage_path]));
+  const { data: rows } = await supabase
+    .from("files")
+    .select("id, storage_path, thumb_path, preview_path")
+    .in("id", ids);
+  const paths = (rows ?? []).flatMap((r) => [r.storage_path, r.thumb_path, r.preview_path].filter((p) => p !== null));
   if (paths.length) {
     const removed = await supabase.storage.from("vault").remove(paths);
     if (removed.error) return null;

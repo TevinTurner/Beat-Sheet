@@ -18,6 +18,9 @@ import { CutView, type ShotInfo } from "../cut-view";
 
 export const metadata: Metadata = { title: "Cut · Beat Sheet" };
 
+/** How long the player's signed addresses last: longer than a working session on one cut. */
+const MEDIA_SECONDS = 4 * 60 * 60;
+
 export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
   await requireOwnerPage();
   const { id } = await params;
@@ -64,6 +67,31 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
     for (const sh of shots ?? [])
       info[`${row.file_id}:${sh.shot}`] = { action: sh.action ?? "", characters: sh.characters ?? [] };
   }
+  // The preview copies and the song, as short-lived signed addresses for the beat sheet's player.
+  const previewPaths = Object.values(ready.previews).flatMap((p) => (p.path ? [p.path] : []));
+  const { data: songRow } = cut.song_file_id
+    ? await supabase.from("files").select("storage_path").eq("id", cut.song_file_id).maybeSingle()
+    : { data: null };
+  const paths = [...previewPaths, ...(songRow ? [songRow.storage_path] : [])];
+  const { data: signed } = paths.length
+    ? await supabase.storage.from("vault").createSignedUrls(paths, MEDIA_SECONDS)
+    : { data: [] };
+  const urlOf = new Map((signed ?? []).flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])));
+  const media = {
+    videos: Object.fromEntries(
+      Object.entries(ready.previews).map(([fileId, p]) => [fileId, p.path ? (urlOf.get(p.path) ?? null) : null]),
+    ),
+    song: songRow && ready.beats.length >= 8 ? (urlOf.get(songRow.storage_path) ?? null) : null,
+  };
+  const statuses = Object.values(ready.previews).map((p) => p.status);
+  const previews = statuses.includes("failed")
+    ? "failed"
+    : statuses.includes(null)
+      ? "none"
+      : statuses.includes("working")
+        ? "working"
+        : "done";
+
   const first = choices.episodes.find((e) => cut.episode_ids.includes(e.id));
   const shots = totalShots(ready);
 
@@ -92,6 +120,8 @@ export default async function CutPage({ params }: PageProps<"/cuts/[id]">) {
         info={info}
         firstCut={made ? { number: made.number, madeBy: made.made_by, cut: made.cut as unknown as CutFile } : null}
         beats={ready.beats}
+        media={media}
+        previews={previews}
       />
     </CutShell>
   );

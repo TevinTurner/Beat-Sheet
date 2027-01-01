@@ -58,6 +58,11 @@ export function requestShotNotes(fileId: string): Promise<boolean> {
   return callWorker("/shot-notes", { fileId });
 }
 
+/** Asks the worker to make an episode's small preview copy for the beat sheet. Returns false if it couldn't be reached. */
+export function requestPreview(fileId: string): Promise<boolean> {
+  return callWorker("/preview", { fileId });
+}
+
 /** Asks the worker to have Claude suggest angles for a cut. Returns false if the worker couldn't be reached. */
 export function requestAngles(cutId: string): Promise<boolean> {
   return callWorker("/angles", { cutId });

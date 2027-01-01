@@ -24,7 +24,9 @@ def purge_expired(db: Db, now: datetime | None = None) -> int:
     before = ((now or datetime.now(UTC)) - timedelta(days=KEEP_DAYS)).isoformat()
     removed = 0
     while rows := db.expired_deleted(before, BATCH):
-        paths = [p for r in rows for p in (r["storage_path"], r.get("thumb_path")) if p]
+        paths = [
+            p for r in rows for p in (r["storage_path"], r.get("thumb_path"), r.get("preview_path")) if p
+        ]
         db.remove_objects(paths)
         db.delete_files([r["id"] for r in rows])
         removed += len(rows)

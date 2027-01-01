@@ -26,15 +26,15 @@ class FakeDb:
         return 0
 
 
-def test_removes_stored_files_thumbnails_and_rows():
+def test_removes_stored_files_thumbnails_previews_and_rows():
     db = FakeDb(
         [
             {"id": "a", "storage_path": "o/a/x.jpg", "thumb_path": "o/a/t.jpg"},
-            {"id": "b", "storage_path": "o/b/y.mp4", "thumb_path": None},
+            {"id": "b", "storage_path": "o/b/y.mp4", "thumb_path": None, "preview_path": "o/previews/b.mp4"},
         ]
     )
     assert purge_expired(db, datetime(2027, 2, 1, tzinfo=UTC)) == 2
-    assert db.removed_paths == ["o/a/x.jpg", "o/a/t.jpg", "o/b/y.mp4"]
+    assert db.removed_paths == ["o/a/x.jpg", "o/a/t.jpg", "o/b/y.mp4", "o/previews/b.mp4"]
     assert db.rows == []
     assert db.before.startswith("2027-01-02")  # 30 days before
 
