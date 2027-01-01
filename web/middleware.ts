@@ -55,5 +55,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Everything except Next's build files and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)"],
+  // /ort holds the open-source ONNX runtime for the in-browser transcriber: public files, no data.
+  matcher: ["/((?!_next/static|_next/image|ort/|favicon.ico|icon.svg|robots.txt).*)"],
 };

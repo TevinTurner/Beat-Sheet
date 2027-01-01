@@ -1,21 +1,25 @@
 "use client";
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { MAX_ITEMS, stampFor, type DailiesItem } from "@/lib/dailies";
-import { probeAudio, probeImage, probeVideo } from "@/lib/probe";
+import { MAX_ITEMS, clock, stampFor, type DailiesItem } from "@/lib/dailies";
+import { MAX_SAVED_BYTES, probeItem, saveFootage } from "@/lib/footage";
 import { ACCEPT_ATTRIBUTE, MediaFileSchema } from "@/lib/security";
 
 /**
  * The illuminated contact-sheet tray. One drop takes video, audio and a PNG watermark together;
- * each file is checked, kept in the browser as a blob: URL (never uploaded, so no serverless payload
+ * each file is checked, kept in the browser as a blob: URL and saved straight to private storage (never through a
+ * serverless function, so no serverless payload
  * limit), and read for its duration and a still.
  */
 export function DailiesLightbox({
   items,
   setItems,
+  onSaved,
 }: {
   items: DailiesItem[];
   setItems: Dispatch<SetStateAction<DailiesItem[]>>;
+  /** A file reached the vault. */
+  onSaved: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -51,20 +55,37 @@ export function DailiesLightbox({
         width: null,
         height: null,
         status: "reading",
+        file,
       });
     }
     setErrors(problems);
     if (!accepted.length) return;
     setItems((list) => [...list, ...accepted]);
 
-    for (const item of accepted) {
-      if (item.kind === "video") {
-        void probeVideo(item.url).then((p) => update(item.id, { ...p, status: p.thumbnail ? "ready" : "no-preview" }));
-      } else if (item.kind === "audio") {
-        void probeAudio(item.url).then((duration) => update(item.id, { duration, status: "ready" }));
-      } else {
-        void probeImage(item.url).then((size) => update(item.id, { ...size, status: "ready" }));
-      }
+    for (const item of accepted) void develop(item);
+  }
+
+  /** Read the file, then keep it in the vault so saved cuts can bring it back anywhere. */
+  async function develop(item: DailiesItem) {
+    const info = await probeItem(item);
+    update(item.id, info);
+    await keep({ ...item, ...info });
+  }
+
+  async function keep(item: DailiesItem) {
+    if (item.size > MAX_SAVED_BYTES) {
+      update(item.id, { vault: { state: "too-big" } });
+      return;
+    }
+    update(item.id, { vault: { state: "uploading", progress: 0 } });
+    try {
+      const footageId = await saveFootage(item, (progress) =>
+        update(item.id, { vault: { state: "uploading", progress } }),
+      );
+      update(item.id, { footageId, vault: { state: "saved" } });
+      onSaved();
+    } catch (err) {
+      update(item.id, { vault: { state: "failed", error: err instanceof Error ? err.message : "Upload failed." } });
     }
   }
 
@@ -117,11 +138,12 @@ export function DailiesLightbox({
           >
             <span className="font-serif text-[40px] leading-none text-ink-primary">Lay your dailies on the light.</span>
             <span className="max-w-md text-[14px] leading-relaxed text-ink-muted">
-              Drop clips, a score and a PNG watermark here together, or choose files. They stay on this computer;
-              nothing is uploaded.
+              Drop clips, a score and a PNG watermark here together, or choose files. Each one is saved to your private
+              storage, so your cuts reopen with their footage on any device.
             </span>
             <span className="font-mono text-[10px] tracking-[0.16em] text-ink-muted">
-              MP4 · MOV ≤ 250 MB &nbsp;/&nbsp; MP3 · WAV ≤ 50 MB &nbsp;/&nbsp; PNG ≤ 5 MB
+              MP4 · MOV ≤ 250 MB &nbsp;/&nbsp; MP3 · WAV ≤ 50 MB &nbsp;/&nbsp; PNG ≤ 5 MB &nbsp;/&nbsp; SAVED UP TO 50
+              MB
             </span>
             <span className="key mt-2">Choose files</span>
           </button>
@@ -132,7 +154,13 @@ export function DailiesLightbox({
               aria-label="Files in the tray"
             >
               {items.map((item) => (
-                <Frame key={item.id} item={item} stamp={stampFor(item, items)} onRemove={() => remove(item)} />
+                <Frame
+                  key={item.id}
+                  item={item}
+                  stamp={stampFor(item, items)}
+                  onRemove={() => remove(item)}
+                  onRetry={() => void keep(item)}
+                />
               ))}
             </ul>
             <div className="mt-5 flex items-center justify-between gap-3">
@@ -179,10 +207,26 @@ export function DailiesLightbox({
   );
 }
 
-function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; onRemove: () => void }) {
+function Frame({
+  item,
+  stamp,
+  onRemove,
+  onRetry,
+}: {
+  item: DailiesItem;
+  stamp: string;
+  onRemove: () => void;
+  onRetry: () => void;
+}) {
+  const lines = item.hearing?.dialogue ?? [];
+  const tipId = `dialogue-${item.id}`;
   return (
     <li className="group relative">
-      <figure className="rounded-[2px] border border-black/60 bg-[#0c0b0a] p-1.5">
+      <figure
+        className="rounded-[2px] border border-black/60 bg-[#0c0b0a] p-1.5"
+        tabIndex={lines.length ? 0 : undefined}
+        aria-describedby={lines.length ? tipId : undefined}
+      >
         <div className="relative aspect-[4/3] overflow-hidden bg-black">
           {item.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element -- blob: and data: URLs, drawn in the browser
@@ -213,20 +257,73 @@ function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; on
         </div>
         <figcaption className="mt-1.5 space-y-0.5 px-0.5">
           <span className="block font-mono text-[10px] tracking-[0.08em] text-amber-tungsten">{stamp}</span>
+          {item.hearing && !item.hearing.dialogue.length && item.hearing.note && (
+            <span className="block font-mono text-[9px] tracking-[0.08em] text-ink-muted">
+              {item.hearing.note.toUpperCase()}
+            </span>
+          )}
           <span className="block truncate text-[12px] text-ink-muted" title={item.name}>
             {item.name}
           </span>
+          <VaultLine item={item} onRetry={onRetry} />
         </figcaption>
       </figure>
+      {lines.length > 0 && (
+        <div
+          id={tipId}
+          role="tooltip"
+          className="pointer-events-none absolute inset-x-1.5 top-1.5 z-20 hidden max-h-[calc(100%-12px)] overflow-hidden rounded-[3px] border border-hairline bg-obsidian/95 p-3 group-focus-within:block group-hover:block"
+        >
+          <p className="label mb-2">
+            Dialogue · {lines.length} {lines.length === 1 ? "line" : "lines"}
+          </p>
+          <ol className="space-y-1.5">
+            {lines.slice(0, 6).map((l, i) => (
+              <li key={i} className="grid grid-cols-[44px_1fr] gap-2 text-[12px] leading-snug">
+                <span className="font-mono text-[10px] text-amber-tungsten">{clock(l.start)}</span>
+                <span className="text-ink-primary">{l.text}</span>
+              </li>
+            ))}
+          </ol>
+          {lines.length > 6 && <p className="mt-2 font-mono text-[10px] text-ink-muted">+ {lines.length - 6} more</p>}
+        </div>
+      )}
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`Remove ${item.name}`}
+        aria-label={`Take ${item.name} off the tray (it stays in storage)`}
         className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-[2px] border border-hairline bg-obsidian/85 font-mono text-[13px] text-ink-primary opacity-0 transition-opacity hover:text-tally-red focus-visible:opacity-100 group-hover:opacity-100"
       >
         ×
       </button>
     </li>
+  );
+}
+
+/** Where a file stands in the vault, in one line under its name. */
+function VaultLine({ item, onRetry }: { item: DailiesItem; onRetry: () => void }) {
+  const v = item.vault;
+  if (!v) return null;
+  const base = "block font-mono text-[9px] tracking-[0.1em]";
+  if (v.state === "uploading")
+    return (
+      <span className={`${base} text-ink-muted`} role="status">
+        SAVING {Math.round(v.progress * 100)}%
+        <span className="mt-1 block h-px bg-hairline" aria-hidden="true">
+          <span className="block h-px bg-amber-tungsten" style={{ width: `${Math.round(v.progress * 100)}%` }} />
+        </span>
+      </span>
+    );
+  if (v.state === "saved") return <span className={`${base} text-amber-tungsten`}>● SAVED</span>;
+  if (v.state === "too-big")
+    return <span className={`${base} text-ink-muted`}>NOT SAVED · OVER 50 MB, THIS SESSION ONLY</span>;
+  return (
+    <span className={`${base} text-tally-red`}>
+      NOT SAVED ·{" "}
+      <button type="button" className="underline underline-offset-2" onClick={onRetry} title={v.error}>
+        TRY AGAIN
+      </button>
+    </span>
   );
 }
 

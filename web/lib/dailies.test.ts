@@ -8,6 +8,7 @@ const item = (id: string, kind: DailiesItem["kind"], duration: number | null = n
   mime: "x",
   size: 1,
   url: `blob:${id}`,
+  file: new File([], `${id}.x`),
   duration,
   thumbnail: null,
   width: null,
