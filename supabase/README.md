@@ -3,7 +3,8 @@
 The vault's tables, row-level rules and private storage.
 
 - `migrations/`: every change to the database, in order. Applied to the Supabase project as they're merged (through the Supabase connector or the SQL editor), never edited afterwards. A change means a new file.
-- `tests/stranger_is_refused.sql`: proves a second signed-in account, and a signed-out visitor, can see and change nothing, while the owner can. It runs inside a transaction that rolls back, so it leaves no trace. It ends by raising `ALL CHECKS PASSED`; any other message is a failure. Run it after every migration.
+- `tests/stranger_is_refused.sql`: proves a second signed-in account, and a signed-out visitor, can see and change nothing, while the owner can. It runs inside a transaction that rolls back, so it leaves no trace. It ends by raising `ALL CHECKS PASSED`; any other message is a failure. GitHub runs it on every pull request (the Database check), on an empty database built from all the migrations. Run it on the real project after applying one.
+- `tests/run_local.sh`: what GitHub runs. `tests/local_supabase.sql` stands in for the parts of Supabase the migrations need.
 
 ## How the locks fit together
 
