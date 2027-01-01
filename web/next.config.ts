@@ -7,15 +7,17 @@ const dev = process.env.NODE_ENV !== "production";
  * realtime), blob: URLs for the local previews of dropped clips, and data: URLs for the thumbnails the
  * lightbox draws on a canvas. Google avatars are allowed as images. Next.js adds small inline scripts,
  * so script-src needs 'unsafe-inline' (and 'unsafe-eval' in development only, for fast refresh).
+ * The in-browser transcriber compiles WebAssembly ('wasm-unsafe-eval'; its runtime is served from
+ * /ort on this app) and downloads the Whisper model from the Hugging Face hub and its CDN.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://*.supabase.co https://lh3.googleusercontent.com",
   "media-src 'self' blob:",
   "font-src 'self'",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://huggingface.co https://*.huggingface.co https://*.hf.co${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
   "worker-src 'self' blob:",
   "frame-src 'none'",
   "frame-ancestors 'none'",

@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SESSION_KEY, sessionSnapshot, type CutSettings, type DailiesItem, type Stage } from "@/lib/dailies";
+import { buildRequest, hearDailies, requestPlan, type DirectResult, type Progress } from "@/lib/direct-client";
 import { CUT_FORMATS, DirectorNoteSchema, type SeriesProfile } from "@/lib/security";
 import { DailiesLightbox } from "./DailiesLightbox";
+import { DarkroomProgress } from "./DarkroomProgress";
 import { HardwareControlStrip } from "./HardwareControlStrip";
-import { ScreeningPlaceholder } from "./ScreeningPlaceholder";
+import { ScreeningRoom } from "./ScreeningRoom";
 import { SeriesProfileDrawer, type Owner } from "./SeriesProfileDrawer";
 import { TopConsoleRail } from "./TopConsoleRail";
 
@@ -28,9 +30,22 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
 
   const close = useCallback(() => setDrawer(false), []);
 
-  function direct() {
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [result, setResult] = useState<DirectResult | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
+  const save = useCallback(
+    (id: string, patch: Partial<DailiesItem>) =>
+      setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i))),
+    [],
+  );
+
+  /** Listen to the clips in the browser, then ask the director for the plan. A re-roll reuses what was heard. */
+  async function direct(rerollSeed?: number) {
     const note = DirectorNoteSchema.safeParse(settings.directorNote);
-    if (!note.success || !items.some((i) => i.kind === "video")) return;
+    if (!note.success || !items.some((i) => i.kind === "video") || running) return;
     const clean = { ...settings, directorNote: note.data };
     setSettings(clean);
     try {
@@ -38,8 +53,31 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
     } catch {
       // Private browsing can refuse storage: the session still lives in memory.
     }
-    setStage("screening");
-    window.scrollTo({ top: 0 });
+    const controller = new AbortController();
+    abort.current = controller;
+    setRunning(true);
+    setRunError(null);
+    setProgress(null);
+    try {
+      const heard = await hearDailies(items, save, setProgress);
+      if (controller.signal.aborted) return;
+      setProgress({ step: "playbook" });
+      const body = await buildRequest(heard, clean, profile.series_title, rerollSeed);
+      const plan = await requestPlan(body, setProgress, controller.signal);
+      setResult(plan);
+      setRunning(false);
+      setStage("screening");
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setRunError(err instanceof Error ? err.message : "Something went wrong.");
+    }
+  }
+
+  function cancel() {
+    abort.current?.abort();
+    setRunning(false);
+    setRunError(null);
   }
 
   return (
@@ -59,13 +97,21 @@ export function Console({ owner, initialProfile }: { owner: Owner; initialProfil
               settings={settings}
               onChange={setSettings}
               videoCount={items.filter((i) => i.kind === "video").length}
-              onDirect={direct}
+              onDirect={() => void direct()}
             />
           </>
-        ) : (
-          <ScreeningPlaceholder items={items} settings={settings} onBack={() => setStage("dailies")} />
-        )}
+        ) : result ? (
+          <ScreeningRoom
+            items={items}
+            settings={settings}
+            result={result}
+            seriesTitle={profile.series_title}
+            onReroll={() => void direct(1 + Math.floor(Math.random() * 9999))}
+            onBack={() => setStage("dailies")}
+          />
+        ) : null}
       </main>
+      {running && <DarkroomProgress progress={progress} error={runError} onCancel={cancel} />}
       <SeriesProfileDrawer open={drawer} onClose={close} owner={owner} profile={profile} onSaved={setProfile} />
     </>
   );

@@ -1,4 +1,22 @@
+import type { DialogueSegment } from "./edl-schema";
 import type { MediaKind } from "./security";
+
+/** What the browser heard in a clip: filled in when Auto-direct runs, then kept for re-rolls. */
+export type ClipHearing = {
+  hasAudio: boolean;
+  energyPeaksSec: number[];
+  dialogue: DialogueSegment[];
+  /** Why there's no dialogue, in plain words, when there's none. */
+  note: string | null;
+};
+
+/** What the browser heard in a score. */
+export type ScoreHearing = {
+  durationSec: number;
+  bpm: number | null;
+  beatsSec: number[];
+  energyPeaksSec: number[];
+};
 
 /** One file in the lightbox. Media stays in the browser as a blob: URL and never goes to the server. */
 export type DailiesItem = {
@@ -16,6 +34,10 @@ export type DailiesItem = {
   width: number | null;
   height: number | null;
   status: "reading" | "ready" | "no-preview";
+  /** The file itself, kept in memory for reading its sound. Never uploaded. */
+  file: File;
+  hearing?: ClipHearing;
+  score?: ScoreHearing | null;
 };
 
 export type Stage = "dailies" | "screening" | "release";
@@ -48,9 +70,18 @@ export function stampFor(item: DailiesItem, items: DailiesItem[]): string {
   const same = items.filter((i) => i.kind === item.kind);
   const n = same.indexOf(item) + 1;
   const num = String(n).padStart(2, "0");
-  if (item.kind === "video") return `CLIP ${num} • VIDEO [${clock(item.duration)}]`;
+  if (item.kind === "video")
+    return item.hearing?.dialogue.length
+      ? `CLIP ${num} • DIALOGUE DETECTED`
+      : `CLIP ${num} • VIDEO [${clock(item.duration)}]`;
   if (item.kind === "audio") return `SCORE${same.length > 1 ? ` ${num}` : ""} • AUDIO [${clock(item.duration)}]`;
   return `STAMP${same.length > 1 ? ` ${num}` : ""} • WATERMARK`;
+}
+
+/** The label a clip goes by in the director's plan: CLIP 01, CLIP 02, ... */
+export function clipLabel(item: DailiesItem, items: DailiesItem[]): string {
+  const n = items.filter((i) => i.kind === "video").indexOf(item) + 1;
+  return `CLIP ${String(n).padStart(2, "0")}`;
 }
 
 /** What the screening step gets: the settings and a description of each file (never the media). */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { MAX_ITEMS, stampFor, type DailiesItem } from "@/lib/dailies";
+import { MAX_ITEMS, clock, stampFor, type DailiesItem } from "@/lib/dailies";
 import { probeAudio, probeImage, probeVideo } from "@/lib/probe";
 import { ACCEPT_ATTRIBUTE, MediaFileSchema } from "@/lib/security";
 
@@ -51,6 +51,7 @@ export function DailiesLightbox({
         width: null,
         height: null,
         status: "reading",
+        file,
       });
     }
     setErrors(problems);
@@ -180,9 +181,15 @@ export function DailiesLightbox({
 }
 
 function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; onRemove: () => void }) {
+  const lines = item.hearing?.dialogue ?? [];
+  const tipId = `dialogue-${item.id}`;
   return (
     <li className="group relative">
-      <figure className="rounded-[2px] border border-black/60 bg-[#0c0b0a] p-1.5">
+      <figure
+        className="rounded-[2px] border border-black/60 bg-[#0c0b0a] p-1.5"
+        tabIndex={lines.length ? 0 : undefined}
+        aria-describedby={lines.length ? tipId : undefined}
+      >
         <div className="relative aspect-[4/3] overflow-hidden bg-black">
           {item.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element -- blob: and data: URLs, drawn in the browser
@@ -213,11 +220,36 @@ function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; on
         </div>
         <figcaption className="mt-1.5 space-y-0.5 px-0.5">
           <span className="block font-mono text-[10px] tracking-[0.08em] text-amber-tungsten">{stamp}</span>
+          {item.hearing && !item.hearing.dialogue.length && item.hearing.note && (
+            <span className="block font-mono text-[9px] tracking-[0.08em] text-ink-muted">
+              {item.hearing.note.toUpperCase()}
+            </span>
+          )}
           <span className="block truncate text-[12px] text-ink-muted" title={item.name}>
             {item.name}
           </span>
         </figcaption>
       </figure>
+      {lines.length > 0 && (
+        <div
+          id={tipId}
+          role="tooltip"
+          className="pointer-events-none absolute inset-x-1.5 top-1.5 z-20 hidden max-h-[calc(100%-12px)] overflow-hidden rounded-[3px] border border-hairline bg-obsidian/95 p-3 group-focus-within:block group-hover:block"
+        >
+          <p className="label mb-2">
+            Dialogue · {lines.length} {lines.length === 1 ? "line" : "lines"}
+          </p>
+          <ol className="space-y-1.5">
+            {lines.slice(0, 6).map((l, i) => (
+              <li key={i} className="grid grid-cols-[44px_1fr] gap-2 text-[12px] leading-snug">
+                <span className="font-mono text-[10px] text-amber-tungsten">{clock(l.start)}</span>
+                <span className="text-ink-primary">{l.text}</span>
+              </li>
+            ))}
+          </ol>
+          {lines.length > 6 && <p className="mt-2 font-mono text-[10px] text-ink-muted">+ {lines.length - 6} more</p>}
+        </div>
+      )}
       <button
         type="button"
         onClick={onRemove}
