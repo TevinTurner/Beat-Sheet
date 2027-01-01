@@ -3,7 +3,7 @@
 import type { DirectEvent } from "@/app/api/direct/route";
 import { analyzeScore, extractClipAudio } from "./audio-extractor";
 import { clipLabel, type ClipHearing, type CutSettings, type DailiesItem, type ScoreHearing } from "./dailies";
-import { MAX_FRAMES, type DirectRequest } from "./edl-schema";
+import { MAX_FRAMES, type DirectRequest, type FrameInput } from "./edl-schema";
 import { sampleFrames } from "./frames";
 import { transcribe } from "./transcriber";
 
@@ -61,7 +61,23 @@ export async function hearDailies(
   return items.map((i) => out.get(i.id) ?? i);
 }
 
-/** Everything the director needs, built from the heard dailies. Stills are sampled fresh each time. */
+/**
+ * Stills already grabbed, by clip. A second grab of the same moment can decode to different bytes,
+ * which would break the prompt cache, so a re-roll sends exactly the stills the first run sent.
+ */
+const stillsCache = new Map<string, FrameInput[]>();
+
+function stillsFor(clipId: string, url: string, duration: number, perClip: number): Promise<FrameInput[]> {
+  const key = `${clipId}|${url}|${perClip}`;
+  const hit = stillsCache.get(key);
+  if (hit) return Promise.resolve(hit);
+  return sampleFrames(clipId, url, duration, perClip).then((f) => {
+    stillsCache.set(key, f);
+    return f;
+  });
+}
+
+/** Everything the director needs, built from the heard dailies. Stills are grabbed once per clip and reused. */
 export async function buildRequest(
   items: DailiesItem[],
   settings: CutSettings,
@@ -71,7 +87,7 @@ export async function buildRequest(
   const clips = items.filter((i) => i.kind === "video" && (i.duration ?? 0) > 0);
   const perClip = Math.max(1, Math.min(6, Math.floor(MAX_FRAMES / Math.max(1, clips.length))));
   const frames = (
-    await Promise.all(clips.slice(0, MAX_FRAMES).map((c) => sampleFrames(c.id, c.url, c.duration ?? 0, perClip)))
+    await Promise.all(clips.slice(0, MAX_FRAMES).map((c) => stillsFor(c.id, c.url, c.duration ?? 0, perClip)))
   ).flat();
   const score = items.find((i) => i.kind === "audio")?.score ?? null;
   return {
