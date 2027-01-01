@@ -27,7 +27,13 @@ Built in five pull requests, then the redesign:
 4. **The script comes out:** script uploads, the episode-matching screen and Read with AI are removed (they stay in the project's history). The script sections of the brief are retired then.
 5. **Make a teaser:** one button on an episode, with sensible defaults, straight into the editor.
 
-Then the redesign (a full-width, editor-style layout and fonts you can change per text item) and the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
+**The redesign comes first** (decided January 1, 2027, after the mockups were approved), so the rest is built straight into the new screens, in three pull requests:
+
+- **A. The new look** (built January 1, 2027): dark neutral colours with Small Hours red as the one accent, one typeface, a sidebar on a computer, full-width pages, and Home led by a big **Make a teaser** card.
+- **B. The editor, rebuilt like a desktop video editor:** tools on the left, the preview in the middle, settings on the right, the full-width timeline along the bottom (text, video and song tracks, beats marked, snap to beat).
+- **C. The editor on a phone, and a font for each text item.**
+
+Then PRs 2 to 5 above, and the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
 
 ## At a glance
 

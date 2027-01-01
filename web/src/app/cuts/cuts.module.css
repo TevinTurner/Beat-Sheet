@@ -91,7 +91,7 @@
     box-shadow 0.15s;
 }
 .mode:hover .modeBody {
-  border-color: #5a5242;
+  border-color: #4a4a50;
 }
 .mode input:checked + .modeBody {
   border-color: var(--safelight);
@@ -200,7 +200,7 @@
   color: var(--muted);
 }
 .segItem input:checked + span {
-  background: #25211b;
+  background: #202024;
   color: var(--paper);
 }
 .segItem input:focus-visible + span {
@@ -267,18 +267,18 @@
 }
 /* The beat sheet's paper: what comes next on this cut. */
 .next {
-  color-scheme: light;
+  color-scheme: dark;
   padding: 18px 20px;
   border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--raised);
+  color: var(--paper);
 }
 .next p {
   margin: 0 0 8px;
   max-width: 62ch;
 }
 .next .hint {
-  color: #5d564a;
+  color: #a1a1a8;
 }
 
 @media (max-width: 640px) {
@@ -290,21 +290,21 @@
 /* On the paper card */
 .paperHint {
   margin: 0 0 8px;
-  color: #5d564a;
+  color: #a1a1a8;
   font-size: 13px;
 }
 .paperError {
   margin: 0 0 10px;
   padding: 8px 12px;
   border-left: 3px solid var(--stamp);
-  background: #f3e3d6;
-  color: var(--ink);
+  background: #2a1610;
+  color: var(--paper);
 }
 .paperLink {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -331,16 +331,16 @@
   gap: 10px;
   align-items: baseline;
   padding: 8px 10px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 6px;
   cursor: pointer;
 }
 .angle:has(input:checked) {
-  border-color: var(--ink);
-  background: #f4eedf;
+  border-color: var(--safelight);
+  background: var(--accent-tint);
 }
 .angle input {
-  accent-color: var(--ink);
+  accent-color: var(--safelight);
 }
 .angle b {
   margin-right: 4px;
@@ -350,10 +350,10 @@
   width: 100%;
   margin-top: 6px;
   padding: 6px 8px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fbf8f0;
-  color: var(--ink);
+  background: #17171a;
+  color: var(--paper);
   font: inherit;
   resize: vertical;
 }
@@ -390,7 +390,7 @@
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 10px;
   padding: 8px 0;
-  border-top: 1px solid #d6ccb5;
+  border-top: 1px solid #d4d4d8;
 }
 .cutTime {
   font-family: var(--font-type), monospace;
@@ -413,10 +413,10 @@
 }
 .ghostInk {
   padding: 8px 14px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--paper);
   border-radius: 6px;
   background: none;
-  color: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -430,9 +430,9 @@
 .track {
   margin: 8px 0 6px;
   overflow-x: auto;
-  border: 1px solid #d6ccb5;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f4eedf;
+  background: #17171a;
 }
 .trackInner {
   position: relative;
@@ -448,7 +448,7 @@
   position: absolute;
   bottom: 0;
   width: 1px;
-  background: #b5a98e;
+  background: #b0b0b6;
 }
 .beat {
   height: 6px;
@@ -456,7 +456,7 @@
 .downbeat {
   height: 12px;
   width: 2px;
-  background: var(--ink);
+  background: var(--paper);
 }
 .strip {
   display: flex;
@@ -476,18 +476,18 @@
   height: 92px;
   padding: 6px;
   overflow: hidden;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fbf8f0;
-  color: var(--ink);
+  background: #17171a;
+  color: var(--paper);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .block[aria-pressed="true"] {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-  background: #fff;
+  border-color: var(--safelight);
+  box-shadow: inset 0 0 0 1px var(--safelight);
+  background: var(--accent-tint);
 }
 .block:focus-visible {
   outline: 2px solid var(--safelight);
@@ -512,7 +512,7 @@
 .blockLen {
   font-family: var(--font-type), monospace;
   font-size: 11px;
-  color: #5d564a;
+  color: #a1a1a8;
 }
 .timeline {
   display: flex;
@@ -520,14 +520,14 @@
   margin-top: 2px;
   font-family: var(--font-type), monospace;
   font-size: 11px;
-  color: #5d564a;
+  color: #a1a1a8;
 }
 .sheetPage {
   margin: 10px 0 14px;
   padding: 12px 14px;
-  border: 1px solid #d6ccb5;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fbf8f0;
+  background: #17171a;
 }
 .sheetHead {
   display: flex;
@@ -542,7 +542,7 @@
 .line {
   margin: 4px 0 10px;
   padding-left: 12px;
-  border-left: 2px solid #cfc5ae;
+  border-left: 2px solid #c9c9cf;
   font-family: var(--font-type), monospace;
   font-size: 14px;
 }
@@ -563,7 +563,7 @@
   font-weight: 700;
 }
 .soundSet input {
-  accent-color: var(--ink);
+  accent-color: var(--safelight);
 }
 .sheetButtons {
   display: flex;
@@ -586,16 +586,16 @@
   display: block;
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fff;
-  color: var(--ink);
+  background: #2a2a2f;
+  color: var(--paper);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .swapList button:hover {
-  border-color: var(--ink);
+  border-color: var(--safelight);
 }
 .swapList .paperHint {
   display: block;
@@ -637,7 +637,7 @@
   max-width: 24ch;
   margin: 0;
   padding: 12px;
-  color: #e9e1cf;
+  color: #e4e4e7;
   font-size: 14px;
   text-align: center;
 }
@@ -663,9 +663,9 @@
 .songPanel {
   margin: 4px 0 12px;
   padding: 10px 12px 4px;
-  border: 1px solid #d6ccb5;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f4eedf;
+  background: #17171a;
 }
 .songPanel legend {
   padding: 0 4px;
@@ -682,15 +682,15 @@
 .songRow select {
   max-width: 100%;
   padding: 5px 8px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fbf8f0;
-  color: var(--ink);
+  background: #17171a;
+  color: var(--paper);
   font: inherit;
 }
 .songRow input[type="range"] {
   flex: 1 1 140px;
-  accent-color: var(--ink);
+  accent-color: var(--safelight);
 }
 .songLabel {
   font-weight: 700;
@@ -751,7 +751,7 @@
   align-self: flex-start;
   padding: 0 4px;
   border-radius: 3px;
-  background: var(--ink);
+  background: #3a3a40;
   color: var(--paper);
   font-family: var(--font-type), monospace;
   font-size: 11px;
@@ -778,22 +778,22 @@
 }
 .textRow input[type="radio"],
 .textRow input[type="checkbox"] {
-  accent-color: var(--ink);
+  accent-color: var(--safelight);
 }
 .textRow select {
   padding: 4px 6px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fbf8f0;
-  color: var(--ink);
+  background: #17171a;
+  color: var(--paper);
   font: inherit;
 }
 .seconds {
   width: 5em;
   padding: 3px 6px;
-  border: 1px solid #cfc5ae;
+  border: 1px solid #3a3a40;
   border-radius: 4px;
-  background: #fbf8f0;
-  color: var(--ink);
+  background: #17171a;
+  color: var(--paper);
   font: inherit;
 }

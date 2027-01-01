@@ -55,6 +55,9 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
       ),
   );
   const upNext = eps.filter((e) => e.progress.at !== "done").slice(0, 5);
+  // "Make a teaser" starts from the most recently uploaded episode video.
+  const latestVideo = ready.find((f) => f.kind === "episode" && !f.source_file_id && f.episode_id);
+  const teaserHref = latestVideo ? `/cuts/new?episode=${latestVideo.episode_id}` : "/library?add=1";
 
   const cards = data.series.map((series) => {
     const files = data.files.filter((f) => f.series_id === series.id && f.status !== "rejected");
@@ -87,9 +90,9 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
 
   return (
     <div className={s.page}>
+      <Tabs current="Home" />
       <header className={s.top}>
         <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet" width={150} height={39} className={s.mark} priority />
-        <Tabs current="Home" />
         <form action="/auth/signout" method="post" className={s.signout}>
           <button type="submit" className={lib.ghost}>
             Sign out
@@ -99,14 +102,29 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
       </header>
 
       <main className={s.main}>
-        <div className={s.slate}>
-          <div>
-            <p className={s.eyebrow}>Small Hours Pictures</p>
-            <h1 className={s.h1}>Home</h1>
-          </div>
-          <div className={s.actions}>
-            <Link href="/library?add=1" className={lib.primary}>
-              Add files
+        <h1 className={s.srOnly}>Home</h1>
+        <div className={s.start}>
+          <Link href={teaserHref} className={s.make}>
+            <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" className={s.makeIcon}>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>
+              <span className={s.makeTitle}>Make a teaser</span>
+              <span className={s.makeLine}>
+                {latestVideo
+                  ? "From your latest episode. The first cut lands on the beat, with the ending held back."
+                  : "Upload an episode first. Its shots and dialogue are found for you."}
+              </span>
+            </span>
+          </Link>
+          <div className={s.quick}>
+            <Link href="/library?add=1" className={s.quickCard}>
+              <b>Upload files</b>
+              <span>Episodes, songs and stills, all at once</span>
+            </Link>
+            <Link href="/watermark" className={s.quickCard}>
+              <b>Watermark</b>
+              <span>The studio&apos;s logo, kept clear of faces</span>
             </Link>
           </div>
         </div>

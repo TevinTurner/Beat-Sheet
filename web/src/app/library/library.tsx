@@ -770,6 +770,7 @@ export function Library({
 
   return (
     <div className={s.app}>
+      <Tabs current="Library" />
       <header className={s.top}>
         <button
           ref={menuButton}
@@ -782,7 +783,6 @@ export function Library({
           <span aria-hidden="true" className={s.burger} />
         </button>
         <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet" width={150} height={39} className={s.mark} />
-        <Tabs current="Library" />
         <form action="/auth/signout" method="post" className={s.signout}>
           <button type="submit" className={s.ghost}>
             Sign out

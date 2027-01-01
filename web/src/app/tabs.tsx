@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import s from "./tabs.module.css";
 
@@ -33,18 +34,29 @@ const TABS: Tab[] = [
 export type Section = "Home" | "Library" | "Watermark" | "Settings";
 
 /**
- * The main sections. Across the top on a computer; a bar along the bottom on a phone, within
- * reach of a thumb.
+ * The main sections. A sidebar down the left on a computer (the page makes room for it in
+ * globals.css); a bar along the bottom on a phone, within reach of a thumb.
  */
 export function Tabs({ current }: { current?: Section }) {
   return (
     <>
-      <nav className={s.tabs} aria-label="Beat Sheet">
+      <nav className={s.rail} aria-label="Beat Sheet" data-rail="">
+        <Link href="/home" className={s.railMark}>
+          <Image src="/beat-sheet-lockup.svg" alt="Beat Sheet, home" width={150} height={39} priority />
+        </Link>
         {TABS.map((t) => (
           <Link key={t.href} href={t.href} className={s.tab} aria-current={t.label === current ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className={s.icon}>
+              {t.icon}
+            </svg>
             {t.label}
           </Link>
         ))}
+        <form action="/auth/signout" method="post" className={s.railOut}>
+          <button type="submit" className={s.tab}>
+            Sign out
+          </button>
+        </form>
       </nav>
       <nav className={s.bottom} aria-label="Beat Sheet sections">
         {TABS.map((t) => (
