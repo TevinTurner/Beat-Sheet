@@ -27,12 +27,10 @@ export type PoolShot = {
   end: number;
   safe: boolean;
   why: string | null;
-  scene: string | null;
   action: string;
   characters: string[];
   charge: number | null;
   line: string | null;
-  speaker: string | null;
 };
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -222,7 +220,7 @@ export function setText(cut: CutFile, at: number, text: ShotText | null): CutFil
   };
 }
 
-/** A caption from the script: the shot's own line, set at the bottom for the whole shot. */
+/** A caption from the dialogue: the shot's own line, set at the bottom for the whole shot. */
 export function captionText(line: string): ShotText {
   return {
     text: line.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT),

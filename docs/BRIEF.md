@@ -2,7 +2,7 @@
 
 Approved December 23, 2026. This is the agreed plan; the research that settles its open questions is in `RESEARCH.md`.
 
-> **Change of direction, January 1, 2027: the episode is the one source.** Each episode is made from the script in Higgsfield, so the finished episode already holds the story. Beat Sheet no longer asks for a script: it works from the episode and a song, transcribes the dialogue itself (in its own worker), and has Claude read the episode for shot notes and spoilers, with an ending marker you can check. Where this brief mentions the script below, that part is retired and will be rewritten as the change is built (plan and order in `BUILD-ORDER.md`).
+> **Change of direction, January 1, 2027: the episode is the one source.** Each episode is made from the script in Higgsfield, so the finished episode already holds the story. Beat Sheet no longer asks for a script: it works from the episode and a song, transcribes the dialogue itself (in its own worker), and has Claude read the episode for shot notes and spoilers, with an ending marker you can check. Where this brief mentions the script below, that part is retired. **Built January 1, 2027:** script uploads, script reading, story notes, the episode-matching screen and the Read with AI buttons are gone; Claude reads each episode on its own once its shots and dialogue are ready (plan and order in `BUILD-ORDER.md`).
 
 ## The idea
 

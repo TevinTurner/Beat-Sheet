@@ -25,13 +25,6 @@ const ICONS: Record<string, React.ReactNode> = {
       <circle cx="16.5" cy="15" r="2" />
     </>
   ),
-  // A script page with a folded corner and lines of text.
-  script: (
-    <>
-      <path d="M6.5 3.5h8l4 4v13h-12z" />
-      <path d="M14.5 3.5v4h4M9 11h6.5M9 14h6.5M9 17h4" />
-    </>
-  ),
   // A diamond mark.
   logo: <path d="M12 3.5 20.5 12 12 20.5 3.5 12z M12 8.5 15.5 12 12 15.5 8.5 12z" />,
 };

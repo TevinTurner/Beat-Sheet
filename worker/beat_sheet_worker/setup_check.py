@@ -2,7 +2,7 @@
 
 Run on your own computer: `modal run -m beat_sheet_worker.app::check_setup`.
 It prints names and plain answers only, never a secret's value. The Claude check asks for the
-details of the model the script reading will use, which is free. The price check reads Anthropic's
+details of the model the episode reading uses, which is free. The price check reads Anthropic's
 public pricing page and compares it with the prices written in usage.py, so Settings → Usage keeps
 matching the Console.
 
@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from beat_sheet_worker.security import MIN_SECRET_LENGTH, missing_secrets
 
-# The model the script reading (milestone 3) uses.
+# The model the episode reading uses.
 READING_MODEL = "claude-opus-5-6"
 
 
@@ -40,13 +40,13 @@ def check_claude(api_key: str, make_client: Callable | None = None) -> str:
 
 
 def check_supabase(url: str, secret_key: str, get: Callable | None = None) -> str:
-    """Can the worker reach the database, and is the script table there (the milestone 3 migration)?"""
+    """Can the worker reach the database, and is the transcripts table there (the newest migration)?"""
     import httpx
 
     get = get or httpx.get
     try:
         res = get(
-            f"{url.rstrip('/')}/rest/v1/script_readings",
+            f"{url.rstrip('/')}/rest/v1/transcripts",
             params={"select": "id", "limit": "1"},
             headers={"apikey": secret_key, "Authorization": f"Bearer {secret_key}"},
             timeout=30,
@@ -56,10 +56,10 @@ def check_supabase(url: str, secret_key: str, get: Callable | None = None) -> st
     if res.status_code in (401, 403):
         return "FAIL: Supabase refused the key. Check SUPABASE_SECRET_KEY."
     if res.status_code == 404:
-        return "FAIL: Supabase works, but the script table isn't there yet (the milestone 3 migration)."
+        return "FAIL: Supabase works, but the transcripts table isn't there yet (the transcripts migration)."
     if res.status_code >= 400:
         return f"FAIL: Supabase answered with an error ({res.status_code})."
-    return "ok: Supabase works and the script table is there."
+    return "ok: Supabase works and the transcripts table is there."
 
 
 def check_setup(

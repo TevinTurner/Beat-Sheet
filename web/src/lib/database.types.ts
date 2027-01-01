@@ -19,9 +19,9 @@ export type Database = {
         Relationships: [];
       };
       episodes: {
-        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; ready_at: string | null; posted_on: string | null; posted_tiktok: boolean; posted_instagram: boolean; script_confirmed_hash: string | null; created_at: string };
-        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; script_confirmed_hash?: string | null; created_at?: string };
-        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; script_confirmed_hash?: string | null; created_at?: string };
+        Row: { id: string; owner_id: string; season_id: string; number: number; title: string | null; synopsis: string | null; ready_at: string | null; posted_on: string | null; posted_tiktok: boolean; posted_instagram: boolean; created_at: string };
+        Insert: { id?: string; owner_id?: string; season_id: string; number: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
+        Update: { id?: string; owner_id?: string; season_id?: string; number?: number; title?: string | null; synopsis?: string | null; ready_at?: string | null; posted_on?: string | null; posted_tiktok?: boolean; posted_instagram?: boolean; created_at?: string };
         Relationships: [];
       };
       collections: {
@@ -78,12 +78,6 @@ export type Database = {
         Update: { id?: string; owner_id?: string; created_at?: string; purpose?: string; label?: string; file_id?: string | null; model?: string; batch?: boolean; status?: string; estimate_usd?: number; cost_usd?: number; input_tokens?: number; output_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number; error?: string | null; settled_at?: string | null };
         Relationships: [];
       };
-      story_notes: {
-        Row: { id: string; owner_id: string; file_id: string; series_id: string; status: string; error: string | null; notes: Json | null; model: string | null; usage_id: string | null; updated_at: string };
-        Insert: { id?: string; owner_id: string; file_id: string; series_id: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
-        Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; status?: string; error?: string | null; notes?: Json | null; model?: string | null; usage_id?: string | null; updated_at?: string };
-        Relationships: [];
-      };
       cuts: {
         Row: { id: string; owner_id: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id: string | null; reveal: string; platform: string; angle: string | null; created_at: string; updated_at: string; job: string | null; job_status: string | null; job_error: string | null; job_usage_id: string | null; job_updated_at: string | null; angles: Json | null; pool: Json | null };
         Insert: { id?: string; owner_id?: string; series_id: string; title: string; mode: string; episode_ids: string[]; song_file_id?: string | null; reveal?: string; platform?: string; angle?: string | null; created_at?: string; updated_at?: string; job?: string | null; job_status?: string | null; job_error?: string | null; job_usage_id?: string | null; job_updated_at?: string | null; angles?: Json | null; pool?: Json | null };
@@ -97,15 +91,9 @@ export type Database = {
         Relationships: [];
       };
       shot_notes: {
-        Row: { id: string; owner_id: string; file_id: string; episode_id: string | null; script_file_id: string | null; status: string; error: string | null; notes: Json | null; model: string | null; batch_id: string | null; usage_id: string | null; updated_at: string };
-        Insert: { id?: string; owner_id: string; file_id: string; episode_id?: string | null; script_file_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
-        Update: { id?: string; owner_id?: string; file_id?: string; episode_id?: string | null; script_file_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
-        Relationships: [];
-      };
-      script_readings: {
-        Row: { id: string; owner_id: string; file_id: string; series_id: string; parser: number; season_number: number | null; outline: Json; reading: Json; warnings: string[]; read_at: string };
-        Insert: { id?: string; owner_id?: string; file_id: string; series_id: string; parser: number; season_number?: number | null; outline: Json; reading: Json; warnings?: string[]; read_at?: string };
-        Update: { id?: string; owner_id?: string; file_id?: string; series_id?: string; parser?: number; season_number?: number | null; outline?: Json; reading?: Json; warnings?: string[]; read_at?: string };
+        Row: { id: string; owner_id: string; file_id: string; episode_id: string | null; status: string; error: string | null; notes: Json | null; model: string | null; batch_id: string | null; usage_id: string | null; updated_at: string };
+        Insert: { id?: string; owner_id: string; file_id: string; episode_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; episode_id?: string | null; status?: string; error?: string | null; notes?: Json | null; model?: string | null; batch_id?: string | null; usage_id?: string | null; updated_at?: string };
         Relationships: [];
       };
       settings: {

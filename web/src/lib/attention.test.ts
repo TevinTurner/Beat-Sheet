@@ -45,21 +45,11 @@ describe("attention", () => {
     expect(at(0.8)[0]).toMatchObject({ type: "storage", level: "low" });
     expect(at(0.95)[0]).toMatchObject({ type: "storage", level: "full" });
   });
-  it("flags a season with episodes but no script, unless a series-wide script exists", () => {
-    const episode = file({ id: "e", kind: "episode", episode_id: "ep1" });
-    expect(attention({ ...base, files: [episode] }, now)).toEqual([
-      { type: "noScript", seriesId: "s1", seasonId: "se1", label: "Test Upload, Season 1" },
-    ]);
-    expect(attention({ ...base, files: [episode, file({ kind: "script", season_id: "se1" })] }, now)).toEqual([]);
-    expect(attention({ ...base, files: [episode, file({ kind: "script", season_id: null })] }, now)).toEqual([]);
-    // A refused script doesn't count.
-    expect(attention({ ...base, files: [episode, file({ kind: "script", status: "rejected" })] }, now)).toHaveLength(2);
+  it("never asks for a script: the episode is the one source", () => {
+    expect(attention({ ...base, files: [file({ id: "e", kind: "episode", episode_id: "ep1" })] }, now)).toEqual([]);
   });
   it("flags an episode filed without a number", () => {
-    const items = attention(
-      { ...base, files: [file({ id: "e", kind: "episode", original_name: "Dax.mp4" }), file({ kind: "script" })] },
-      now,
-    );
+    const items = attention({ ...base, files: [file({ id: "e", kind: "episode", original_name: "Dax.mp4" })] }, now);
     expect(items).toEqual([{ type: "noNumber", fileId: "e", name: "Dax.mp4", seasonLabel: "Test Upload, Season 1" }]);
   });
 });

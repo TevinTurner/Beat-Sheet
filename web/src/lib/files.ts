@@ -1,13 +1,13 @@
 /** What can go in the vault, how it's recognised, and how it's filed. No server or browser APIs here. */
 
-export const KINDS = ["episode", "still", "song", "script", "logo"] as const;
+export const KINDS = ["episode", "still", "song", "logo"] as const;
 /** What can be uploaded to the library. Watermark logos go in Settings → Watermarks instead. */
-export const UPLOAD_KINDS = ["episode", "still", "song", "script"] as const;
+export const UPLOAD_KINDS = ["episode", "still", "song"] as const;
 /**
- * Kinds that always belong to the whole series, never a season or episode: the series' one script,
- * and its songs, which any episode's promo can use.
+ * Kinds that always belong to the whole series, never a season or episode: its songs, which any
+ * episode's promo can use.
  */
-export const SERIES_WIDE_KINDS: readonly string[] = ["script", "song"];
+export const SERIES_WIDE_KINDS: readonly string[] = ["song"];
 export const isSeriesWide = (kind: string) => SERIES_WIDE_KINDS.includes(kind);
 export type Kind = (typeof KINDS)[number];
 
@@ -15,7 +15,6 @@ export const KIND_LABEL: Record<Kind, string> = {
   episode: "Episode",
   still: "Still",
   song: "Song",
-  script: "Script",
   logo: "Logo",
 };
 
@@ -43,7 +42,6 @@ const ALLOWED: Record<Kind, Detected[]> = {
   episode: ["mp4", "mov"],
   still: ["jpeg", "png", "webp"],
   song: ["mp3", "wav", "m4a", "aac"],
-  script: ["text"],
   logo: ["png", "webp"],
 };
 
@@ -59,8 +57,6 @@ const EXTENSIONS: Record<string, { kind: Kind; detected: Detected }> = {
   wav: { kind: "song", detected: "wav" },
   m4a: { kind: "song", detected: "m4a" },
   aac: { kind: "song", detected: "aac" },
-  fountain: { kind: "script", detected: "text" },
-  txt: { kind: "script", detected: "text" },
 };
 
 export function extensionOf(name: string): string {
@@ -151,7 +147,6 @@ export function allowedDescription(kind: Kind): string {
     episode: "an MP4 or MOV video",
     still: "a JPEG, PNG or WebP image",
     song: "an MP3, WAV, M4A or AAC file",
-    script: "a plain-text script (.fountain or .txt)",
     logo: "a PNG or WebP image (for transparency)",
   };
   return names[kind];
@@ -219,21 +214,19 @@ export const LINK_SECONDS = 10 * 60;
 /** Thumbnails get longer links than views (an hour), since the Library may stay open a while. */
 export const THUMB_SECONDS = 60 * 60;
 
-/** Kinds the worker makes a thumbnail for. Scripts and songs keep their marked tiles. */
+/** Kinds the worker makes a thumbnail for. Songs keep their marked tiles. */
 export const THUMB_KINDS: readonly string[] = ["still", "episode", "logo"];
 
 /** What the viewer shows for a file, from its kind and stored name. */
-export type ViewAs = "image" | "video" | "audio" | "text";
+export type ViewAs = "image" | "video" | "audio";
 export function viewAs(kind: string, name: string): ViewAs | null {
   if (kind === "still" || kind === "logo") return "image";
   if (kind === "episode") return "video";
   if (kind === "song") return "audio";
-  if (kind === "script") return "text";
   const mime = mimeFromName(name);
   if (mime?.startsWith("image/")) return "image";
   if (mime?.startsWith("video/")) return "video";
   if (mime?.startsWith("audio/")) return "audio";
-  if (mime?.startsWith("text/")) return "text";
   return null;
 }
 
@@ -267,4 +260,18 @@ export function renamedFile(current: string, next: unknown): string | null {
   const ext = (n: string) => (n.includes(".") ? n.slice(n.lastIndexOf(".")).toLowerCase() : "");
   if (ext(name) !== ext(current) || name.toLowerCase() === ext(current)) return null;
   return name;
+}
+
+/** A title typed in capitals ("THE SPARE KEY") in title case ("The Spare Key"); any other title as typed. */
+export function niceTitle(title: string): string {
+  const t = title.trim();
+  if (!t || t !== t.toUpperCase() || !/[A-Z]/.test(t)) return t;
+  const small = new Set(["a", "an", "and", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
+  return t
+    .toLowerCase()
+    .split(/(\s+)/)
+    .map((w, i) =>
+      i > 0 && small.has(w) ? w : w.replace(/^(\W*)(\w)/, (_, p: string, c: string) => p + c.toUpperCase()),
+    )
+    .join("");
 }

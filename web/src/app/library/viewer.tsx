@@ -32,7 +32,7 @@ export async function downloadFile(id: string) {
 }
 
 /**
- * Opens one file in a popup over the Library (full screen on a phone): stills full size, videos and songs in a player, scripts as typed text.
+ * Opens one file in a popup over the Library (full screen on a phone): stills full size, videos and songs in a player.
  * Arrows step through the list it was opened from. Every view and download asks for a fresh short-lived link.
  */
 export function Viewer({
@@ -153,9 +153,9 @@ export function Viewer({
   );
 }
 
-type Loaded = { url: string; text?: string } | { error: string };
+type Loaded = { url: string } | { error: string };
 
-/** One file's picture, player or script. Keyed by file, so it starts fresh for each one. */
+/** One file's picture or player. Keyed by file, so it starts fresh for each one. */
 function Stage({ file }: { file: Viewable }) {
   const as = viewAs(file.kind, file.original_name);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -164,12 +164,7 @@ function Stage({ file }: { file: Viewable }) {
   useEffect(() => {
     let live = true;
     linkFor(file.id)
-      .then(async (url) => {
-        if (as !== "text") return { url };
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("Couldn't read the script. Try again.");
-        return { url, text: await res.text() };
-      })
+      .then((url) => ({ url }))
       .then(
         (result) => live && setLoaded(result),
         (err) =>
@@ -181,7 +176,7 @@ function Stage({ file }: { file: Viewable }) {
     return () => {
       live = false;
     };
-  }, [file.id, as]);
+  }, [file.id]);
 
   if (!loaded) return <p className={s.muted}>Opening…</p>;
   if ("error" in loaded)
@@ -189,12 +184,6 @@ function Stage({ file }: { file: Viewable }) {
       <p className={s.error} role="alert">
         {loaded.error}
       </p>
-    );
-  if (as === "text")
-    return (
-      <pre className={s.viewerScript} tabIndex={0} aria-label="Script">
-        {loaded.text}
-      </pre>
     );
   if (as === "image") return <ZoomImage src={loaded.url} alt={file.original_name} />;
   if (as === "video")

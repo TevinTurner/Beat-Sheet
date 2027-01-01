@@ -15,7 +15,7 @@ import {
   type CutSettings,
   type Mode,
 } from "@/lib/cuts";
-import { niceTitle } from "@/lib/fountain";
+import { niceTitle } from "@/lib/files";
 import s from "./cuts.module.css";
 
 const NO_SONG = "";
@@ -124,7 +124,7 @@ export function SetupForm({
                 />
                 <span>
                   {label(e)}
-                  {!e.notes && <span className={s.tag}>No shot notes yet</span>}
+                  {!e.notes && <span className={s.tag}>Not read by the AI yet</span>}
                 </span>
               </label>
             </li>
@@ -132,9 +132,11 @@ export function SetupForm({
         </ul>
         {missingNotes.length > 0 && (
           <p className={s.hint}>
-            {missingNotes.length === 1 && chosen.length === 1 ? "This episode has" : "Some of these episodes have"} no
-            shot notes yet, so the first cut will be picked from the footage alone. To have it follow the story, open
-            the episode page and press Read with AI under Shot notes first.
+            {missingNotes.length === 1 && chosen.length === 1
+              ? "This episode hasn't"
+              : "Some of these episodes haven't"}{" "}
+            been read by the AI yet, so the first cut will be picked from the footage alone, with the last quarter held
+            back as the ending. The AI reads each episode on its own a few minutes after it&apos;s uploaded.
           </p>
         )}
       </fieldset>
@@ -200,7 +202,7 @@ export function SetupForm({
               </li>
             ))}
           </ul>
-          <p className={s.hint}>Either way, anything the story notes mark as a reveal stays out.</p>
+          <p className={s.hint}>Either way, the ending and anything the AI marks as a reveal stay out.</p>
         </fieldset>
         <fieldset className={s.group}>
           <legend className={s.legend}>Where is it going?</legend>

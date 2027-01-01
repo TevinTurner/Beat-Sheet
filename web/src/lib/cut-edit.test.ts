@@ -30,12 +30,10 @@ const shot = (n: number, start: number, end: number, extra: Partial<PoolShot> = 
   end,
   safe: true,
   why: null,
-  scene: null,
   action: `action ${n}`,
   characters: [],
   charge: n,
   line: null,
-  speaker: null,
   ...extra,
 });
 const pool = [

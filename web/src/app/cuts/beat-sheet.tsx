@@ -322,14 +322,9 @@ export function BeatSheet({
             />
           ) : (
             <>
-              <p className={s.cutWhat}>{src?.action || "No shot notes for this shot yet."}</p>
+              <p className={s.cutWhat}>{src?.action || "The AI hasn't read this shot yet."}</p>
               {src?.characters.length ? <p className={s.paperHint}>{src.characters.join(", ")}</p> : null}
-              {src?.line && (
-                <blockquote className={s.line}>
-                  {src.speaker && <span className={s.speaker}>{src.speaker}</span>}
-                  {src.line}
-                </blockquote>
-              )}
+              {src?.line && <blockquote className={s.line}>{src.line}</blockquote>}
               {hasSong && (
                 <fieldset className={s.soundSet} disabled={locked}>
                   <legend>Sound</legend>
@@ -714,7 +709,7 @@ function beatLength(grid: number[]): number {
 
 const PLACE_LABEL: Record<TextPlace, string> = { top: "Top", middle: "Middle", bottom: "Bottom" };
 
-/** Words over a shot: type them, or take the shot's line from the script as a caption. */
+/** Words over a shot: type them, or take the line heard in the shot as a caption. */
 function TextEditor({
   item,
   line,
@@ -847,7 +842,7 @@ function TextEditor({
               onCommit(c);
             }}
           >
-            Caption from the script
+            Caption from the dialogue
           </button>
         )}
         {item.text && (

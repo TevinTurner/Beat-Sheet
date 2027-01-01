@@ -1,6 +1,7 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
-then shots and beats, and story notes and shot notes read by Claude (milestone 3), then angles and
-the first cut, episode previews for the beat sheet, and each episode's dialogue (milestone 4).
+then shots and beats (milestone 3), then angles and the first cut, episode previews for the beat
+sheet, each episode's dialogue, and Claude reading each episode from its frames and dialogue
+(milestone 4).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -165,7 +166,10 @@ def shots(file_id: str) -> str:
     from beat_sheet_worker.supabase import Supabase
 
     db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
-    return run_reading(db, file_id, "shots", find_shots)
+    result = run_reading(db, file_id, "shots", find_shots)
+    if result == "done":
+        shot_notes.spawn(file_id, True)  # reads the episode once its dialogue is heard too
+    return result
 
 
 @app.function(image=beats_image, secrets=secrets, timeout=900, retries=0, cpu=2.0, memory=4096)
@@ -189,31 +193,19 @@ def transcript(file_id: str) -> str:
     from beat_sheet_worker.supabase import Supabase
     from beat_sheet_worker.transcript import run_transcript
 
-    return run_transcript(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), file_id)
-
-
-@app.function(secrets=secrets, timeout=900, retries=0)
-def story_notes(file_id: str) -> str:
-    """Reads a season script with Claude (when the owner presses Read with AI) and saves the checked notes.
-    The cost is reserved against the monthly cap first; nothing is sent if it won't fit."""
-    import os
-
-    import anthropic
-
-    from beat_sheet_worker.story_notes import run_story_notes
-    from beat_sheet_worker.supabase import Supabase
-
-    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=600)
-    return run_story_notes(db, file_id, client)
+    result = run_transcript(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), file_id)
+    if result == "done":
+        shot_notes.spawn(file_id, True)  # reads the episode once its shots are found too
+    return result
 
 
 @app.function(secrets=secrets, timeout=24 * 3600, retries=0, cpu=1.0, memory=2048)
-def shot_notes(file_id: str) -> str:
-    """Reads an episode's shots with Claude (when the owner presses Read with AI): frames from each
-    shot, with the script and story notes, through the Batch API at half price. The cost is reserved
-    against the monthly cap first; nothing is sent if it won't fit. Waits for the batch (usually
-    minutes, at most a day), then saves the checked notes."""
+def shot_notes(file_id: str, auto: bool = False) -> str:
+    """Reads an episode with Claude: frames from each shot beside the transcript, through the Batch
+    API at half price. Runs on its own (`auto`) once an episode's shots and transcript are both
+    ready, at most once per episode video, or again when the owner presses Read again. The cost is
+    reserved against the monthly cap first; nothing is sent if it won't fit. Waits for the batch
+    (usually minutes, at most a day), then saves the checked notes."""
     import os
 
     import anthropic
@@ -223,7 +215,7 @@ def shot_notes(file_id: str) -> str:
 
     db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=600)
-    return run_shot_notes(db, file_id, client)
+    return run_shot_notes(db, file_id, client, auto=auto)
 
 
 @app.function(secrets=secrets, timeout=600, retries=0)
@@ -267,7 +259,7 @@ def first_cut(cut_id: str, ai: bool, take: bool = False) -> str:
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
-    POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"}, POST /story-notes {"fileId"},
+    POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"},
     POST /shot-notes {"fileId"}, POST /preview {"fileId"}, POST /angles {"cutId"},
     POST /first-cut {"cutId", "ai", "take"}, POST /faces {"jobId"} and POST /watermark {"jobId"}.
 
@@ -317,10 +309,6 @@ def web():
     @api.post("/preview")
     def request_preview(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(preview, body, x_worker_secret)
-
-    @api.post("/story-notes")
-    def request_story_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
-        return queue_file(story_notes, body, x_worker_secret)
 
     @api.post("/shot-notes")
     def request_shot_notes(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008

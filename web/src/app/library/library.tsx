@@ -32,11 +32,9 @@ import type { Destination } from "@/lib/bulk";
 import { episodeProgress, formatDay, passed, postedWhere, STAGE_LABEL, type Stage } from "@/lib/stages";
 import { StageTrack } from "./stage-track";
 import { pieceCount } from "@/lib/pieces";
-import type { StoryNotesRow } from "@/lib/story-notes";
 import type { ShotNotesRow } from "@/lib/shot-notes";
 import type { CutSummary } from "@/lib/cuts";
 import { ShotNotesPanel, type ShotReady } from "./shot-notes-panel";
-import { ScriptPanel, type ScriptReadingRow } from "./script-panel";
 import s from "./library.module.css";
 
 export type Series = {
@@ -63,7 +61,6 @@ export type Episode = {
   posted_on?: string | null;
   posted_tiktok?: boolean;
   posted_instagram?: boolean;
-  script_confirmed_hash?: string | null;
 };
 /** A hand-picked set of files across series and episodes; a file can be in several. */
 export type Collection = { id: string; name: string; file_ids: string[] };
@@ -104,13 +101,9 @@ export type LibraryData = {
   earlier?: Record<string, FileRow[]>;
   storage?: { used: number; limit: number };
   watermarks?: { id: string; name: string; is_default: boolean }[];
-  /** What each script contains, read in plain code when it was uploaded. */
-  readings?: ScriptReadingRow[];
-  /** What Claude found in each script (Read with AI), after the worker checked it. */
-  storyNotes?: StoryNotesRow[];
-  /** What Claude saw in each episode's shots (Read with AI), after the worker checked it. */
+  /** What Claude saw in each episode, after the worker checked it. */
   shotNotes?: ShotNotesRow[];
-  /** For each episode video: what must happen before its shots can be read, and the most it can cost. */
+  /** For each episode video: what must happen before it can be read, and the most reading it can cost. */
   shotReady?: ShotReady[];
   cuts?: CutSummary[];
 };
@@ -979,7 +972,7 @@ export function Library({
             type="file"
             multiple
             hidden
-            accept=".mp4,.m4v,.mov,.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac,.fountain,.txt"
+            accept=".mp4,.m4v,.mov,.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac"
             onChange={(e) => {
               if (e.target.files) openFiling(e.target.files);
               e.target.value = "";
@@ -1118,8 +1111,8 @@ export function Library({
             <p className={s.emptyTitle}>Your library is empty.</p>
             <ol className={s.steps}>
               <li>
-                <b>Add files</b>: episodes, stills, scripts and songs. Drop them anywhere on this page. You&apos;ll name
-                the series and episode as you file them.
+                <b>Add files</b>: episodes, stills and songs. Drop them anywhere on this page. You&apos;ll name the
+                series and episode as you file them.
               </li>
               <li>
                 <b>Watermark</b> stills and episodes in the Watermark tab, after adding your logo in Settings.
@@ -1138,10 +1131,6 @@ export function Library({
             shotReady={data.shotReady ?? []}
             shotNotes={data.shotNotes ?? []}
             cuts={data.cuts ?? []}
-            seriesHref={(() => {
-              const sid = seasonOf(openEpisode.season_id)?.series_id;
-              return sid ? `/library?series=${sid}` : null;
-            })()}
             onAdd={() => picker.current?.click()}
             onSaved={() => router.refresh()}
             {...rowActions}
@@ -1150,8 +1139,8 @@ export function Library({
           <div className={s.empty}>
             <p className={s.emptyTitle}>Nothing here yet.</p>
             <p className={s.muted}>
-              Drop episodes, the series script, a song or stills anywhere on this page, or choose <b>Add files</b>. Up
-              to {MAX_BATCH} at a time, {formatBytes(MAX_FILE_BYTES)} each for now.
+              Drop episodes, songs or stills anywhere on this page, or choose <b>Add files</b>. Up to {MAX_BATCH} at a
+              time, {formatBytes(MAX_FILE_BYTES)} each for now.
             </p>
           </div>
         ) : view.type === "series" ? (
@@ -1162,10 +1151,6 @@ export function Library({
             dropProps={dropProps}
             seasons={data.seasons.filter((x) => x.series_id === view.id)}
             episodes={data.episodes}
-            seriesId={view.id}
-            readings={data.readings ?? []}
-            storyNotes={data.storyNotes ?? []}
-            onChanged={() => router.refresh()}
             {...rowActions}
             onEditEpisode={(ep) => setEditing({ type: "episode", id: ep.id })}
           />
@@ -1293,7 +1278,7 @@ export function Library({
           seasons={data.seasons}
           episodes={data.episodes}
           defaultSeriesId={view.type === "series" ? view.id : null}
-          hasScripts={data.files.some((f) => moving.includes(f.id) && isSeriesWide(f.kind))}
+          hasSongs={data.files.some((f) => moving.includes(f.id) && isSeriesWide(f.kind))}
           onCancel={() => setMoving(null)}
           onMove={(to) => moveTo(moving, to)}
         />
@@ -1489,11 +1474,10 @@ type ListProps = RowActions & {
 };
 
 /** Files group by what they are, in this order, under small headings (only when there's more than one kind). */
-const KIND_ORDER = ["episode", "still", "script", "song", "logo"];
+const KIND_ORDER = ["episode", "still", "song", "logo"];
 const KIND_GROUP: Record<string, string> = {
   episode: "Video",
   still: "Stills",
-  script: "Scripts",
   song: "Songs",
   logo: "Logos",
 };
@@ -1700,16 +1684,8 @@ function SeriesView({
   onEditEpisode,
   onOpenEpisode,
   dropProps,
-  seriesId,
-  readings,
-  storyNotes,
-  onChanged,
   ...actions
 }: RowActions & {
-  seriesId: string;
-  readings: ScriptReadingRow[];
-  storyNotes: StoryNotesRow[];
-  onChanged: () => void;
   files: FileRow[];
   /** Every current file, so an episode's stage is right even while the list is filtered. */
   allFiles: FileRow[];
@@ -1719,20 +1695,12 @@ function SeriesView({
   onOpenEpisode: (ep: Episode) => void;
   dropProps: DropProps;
 }) {
-  // The series kit: what the series has to work with, in one card at the top. The script (with
-  // what it contains), the songs, and stills not tied to an episode, under their season.
+  // The series kit: what the series has to work with, in one card at the top. The songs, and
+  // stills not tied to an episode, under their season.
   const seriesWide = files.filter((f) => !f.season_id);
   const seasonStills = seasons
     .map((season) => ({ season, files: files.filter((f) => f.season_id === season.id && !f.episode_id) }))
     .filter((x) => x.files.length > 0);
-  const scriptFiles = seriesWide.filter((f) => f.kind === "script");
-  const restOfKit = seriesWide.filter((f) => f.kind !== "script");
-  const scripts = scriptFiles.filter((f) => !f.source_file_id);
-  // The series' script (the newest, if there are several), even while the list is filtered.
-  const script = allFiles.find(
-    (f) => f.kind === "script" && f.series_id === seriesId && !f.season_id && !f.source_file_id && f.status === "ready",
-  );
-  const showScript = Boolean(script && scriptFiles.some((f) => f.id === script.id));
   return (
     <div className={s.series}>
       {(seriesWide.length > 0 || seasonStills.length > 0) && (
@@ -1741,24 +1709,7 @@ function SeriesView({
             Series kit
           </h2>
           <div className={s.epCard}>
-            {scriptFiles.length > 0 && <FileList files={scriptFiles} flat {...actions} />}
-            {showScript && script && (
-              <ScriptPanel
-                file={script}
-                reading={readings.find((r) => r.file_id === script.id) ?? null}
-                notes={storyNotes.find((n) => n.file_id === script.id) ?? null}
-                seasons={seasons}
-                episodes={episodes}
-                onChanged={onChanged}
-              />
-            )}
-            {scripts.length > 1 && (
-              <p className={s.muted}>
-                A series has one script. To update it, choose <b>Replace with a new version</b> in its ⋯ menu; the old
-                one is kept as an earlier version.
-              </p>
-            )}
-            {restOfKit.length > 0 && <FileList files={restOfKit} flat {...actions} />}
+            {seriesWide.length > 0 && <FileList files={seriesWide} flat {...actions} />}
             {seasonStills.map(({ season, files: loose }) => (
               <div key={season.id} className={s.kindGroup}>
                 <h4 className={s.kindHead}>
@@ -1828,7 +1779,6 @@ function EpisodeView({
   shotReady,
   shotNotes,
   cuts,
-  seriesHref,
   onAdd,
   onSaved,
   ...actions
@@ -1839,12 +1789,11 @@ function EpisodeView({
   shotReady: ShotReady[];
   shotNotes: ShotNotesRow[];
   cuts: CutSummary[];
-  seriesHref: string | null;
   onAdd: () => void;
   onSaved: () => void;
 }) {
   const episodeCuts = cuts.filter((c) => c.episode_ids.includes(episode.id));
-  // Shot notes are read from the episode's video (the original, newest version).
+  // The AI reads the episode's video (the original, newest version).
   const video = shotReady.find((r) => r.episode_id === episode.id);
   // Ticks show straight away; the page's fresh data then takes over (the view is keyed on it).
   const [readyNow, setReadyNow] = useState(Boolean(episode.ready_at));
@@ -2021,7 +1970,6 @@ function EpisodeView({
         <ShotNotesPanel
           ready={video}
           row={shotNotes.find((n) => n.file_id === video.file_id) ?? null}
-          seriesHref={seriesHref}
           onChanged={onSaved}
         />
       )}
@@ -2087,7 +2035,7 @@ function Filing({
 
   const usable = pending.filter((p) => !p.problem && !p.skip);
   const checking = pending.some((p) => !p.problem && p.hash === undefined);
-  const onlyScripts = usable.length > 0 && usable.every((p) => isSeriesWide(p.kind));
+  const onlySongs = usable.length > 0 && usable.every((p) => isSeriesWide(p.kind));
   const noEpisode = usable.some((p) => p.kind === "still" && !p.episode);
   const missing = usable.find((p) => !p.kind) ?? usable.find((p) => p.kind === "episode" && !p.episode);
   const ready = usable.length > 0 && !checking && !missing && (seriesId !== "new" || newTitle.trim().length > 0);
@@ -2138,7 +2086,7 @@ function Filing({
               />
             </label>
           )}
-          {!onlyScripts && (
+          {!onlySongs && (
             <label className={s.fieldSmall}>
               <span>Season</span>
               <input
@@ -2223,8 +2171,8 @@ function Filing({
         {checking && <p className={s.muted}>Checking for files already in the library…</p>}
         {noEpisode && !missing && (
           <p className={s.muted}>
-            Stills without an episode number go in the series kit, under their season. The script and songs always go to
-            the whole series.
+            Stills without an episode number go in the series kit, under their season. Songs always go to the whole
+            series.
           </p>
         )}
         {usable.some((p) => /logo|watermark/i.test(p.file.name)) && (

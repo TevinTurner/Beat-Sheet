@@ -52,10 +52,10 @@ describe("isAllowed: each kind takes only its own types", () => {
   it("accepts the right types", () => {
     expect(isAllowed("episode", "mp4")).toBe(true);
     expect(isAllowed("logo", "png")).toBe(true);
-    expect(isAllowed("script", "text")).toBe(true);
   });
 
   it("refuses a mismatch, such as an image renamed .mp4", () => {
+    expect(isAllowed("still", "text")).toBe(false);
     expect(isAllowed("episode", "jpeg")).toBe(false);
     expect(isAllowed("logo", "jpeg")).toBe(false);
     expect(isAllowed("song", "unknown")).toBe(false);
@@ -67,7 +67,7 @@ describe("filing from the file name", () => {
     expect(guessKind("Episode 3.mp4")).toBe("episode");
     expect(guessKind("still-04.jpg")).toBe("still");
     expect(guessKind("small-hours-logo.png")).toBe("still"); // logos go in Settings → Watermarks
-    expect(guessKind("season-one.fountain")).toBe("script");
+    expect(guessKind("season-one.fountain")).toBeNull(); // scripts are no longer taken
     expect(guessKind("song.mp3")).toBe("song");
     expect(guessKind("setup.exe")).toBeNull();
   });
@@ -83,13 +83,13 @@ describe("filing from the file name", () => {
 
   it("guesses the season number", () => {
     expect(guessSeason("S02E01.mp4")).toBe(2);
-    expect(guessSeason("Season 3 script.fountain")).toBe(3);
+    expect(guessSeason("Season 3 trailer.mp4")).toBe(3);
     expect(guessSeason("Ep 3.mp4")).toBeNull();
   });
 
   it("gives the content type from the extension", () => {
     expect(mimeFromName("a.MOV")).toBe("video/quicktime");
-    expect(mimeFromName("a.fountain")).toBe("text/plain");
+    expect(mimeFromName("a.fountain")).toBeNull();
     expect(mimeFromName("a.exe")).toBeNull();
   });
 });
@@ -125,7 +125,6 @@ describe("viewAs", () => {
     expect(viewAs("logo", "logo.png")).toBe("image");
     expect(viewAs("episode", "ep1.mov")).toBe("video");
     expect(viewAs("song", "track.mp3")).toBe("audio");
-    expect(viewAs("script", "season1.fountain")).toBe("text");
   });
   it("falls back to the file type", () => {
     expect(viewAs("other", "clip.mp4")).toBe("video");
@@ -156,9 +155,9 @@ describe("renamedFile", () => {
 });
 
 describe("what belongs to the whole series", () => {
-  it("is the script and songs, never an episode's video or stills", async () => {
+  it("is songs, never an episode's video or stills", async () => {
     const { isSeriesWide } = await import("./files");
-    expect(["script", "song"].every(isSeriesWide)).toBe(true);
+    expect(isSeriesWide("song")).toBe(true);
     expect(["episode", "still", "logo"].some(isSeriesWide)).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from statistics import median
 from typing import Any
 
-from beat_sheet_worker.story_notes import CAP_MESSAGE, MODEL, NotUsable, _items, _short
+from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable, _items, _short
 from beat_sheet_worker.usage import CapReached, Usage, estimate_usd, guarded_call
 
 EFFORT = "medium"  # short creative calls on text the app has already checked
@@ -145,20 +145,12 @@ PICKS_SCHEMA: dict = {
 # 1. The shot pool
 
 
-def _episode(reading: dict | None, number: int | None) -> dict:
-    return next((e for e in (reading or {}).get("episodes", []) if e.get("number") == number), {})
-
-
-def _story(story_notes: dict | None, number: int | None) -> dict:
-    return next((e for e in (story_notes or {}).get("episodes", []) if e.get("number") == number), {})
-
-
 def spoiler_kinds(reveal: str) -> tuple[str, ...]:
     """Which story beats start what a cut may not show."""
     return ("ending", "cliffhanger") if reveal == "setup" else ("turn", "ending", "cliffhanger")
 
 
-def episode_pool(part: dict, reveal: str, reading: dict | None, story_notes: dict | None) -> list[dict]:
+def episode_pool(part: dict, reveal: str) -> list[dict]:
     """Every shot of one episode's video, marked safe or not, with why not.
 
     `part` is {"episode": {...}, "file_id", "shots": {"duration", "shots"}, "notes": shot notes or None}.
@@ -185,27 +177,17 @@ def episode_pool(part: dict, reveal: str, reading: dict | None, story_notes: dic
                     "end": end if safe else sh["end"],
                     "note": None,
                     "safe": safe,
-                    "why_out": None if safe else "Held back as the ending (no shot notes yet).",
+                    "why_out": None if safe else "Held back as the ending (not read by the AI yet).",
                 }
             )
         return out
 
-    script_number = notes.get("episode")
-    scenes = [sc["id"] for sc in _episode(reading, script_number).get("scenes", [])]
-    order = {sid: i for i, sid in enumerate(scenes)}
-    points = [
-        order[b["scene"]]
-        for b in _story(story_notes, script_number).get("beats", [])
-        if b.get("kind") in spoiler_kinds(reveal) and b.get("scene") in order
-    ]
-    point = min(points) if points else None
+    # The spoiler point, by time: the first beat this cut may not show, or where the ending starts.
+    points = [b["at"] for b in notes.get("beats", []) if b.get("kind") in spoiler_kinds(reveal)]
+    if notes.get("ending_at") is not None:
+        points.append(notes["ending_at"])
+    cutoff = min(points) if points else None
     by_sid = {n.get("shot"): n for n in notes.get("shots", [])}
-    # Guarded forward by time too: once a shot from the spoiler point plays, nothing after it is safe.
-    cutoff = None
-    for i, sh in enumerate(shots):
-        n = by_sid.get(f"sh{i + 1}")
-        if point is not None and n and n.get("scene") in order and order[n["scene"]] >= point:
-            cutoff = sh["start"] if cutoff is None else min(cutoff, sh["start"])
     for i, sh in enumerate(shots):
         sid = f"sh{i + 1}"
         n = by_sid.get(sid)
@@ -235,7 +217,7 @@ def episode_pool(part: dict, reveal: str, reading: dict | None, story_notes: dic
 def build_pool(ctx: dict) -> list[dict]:
     pool: list[dict] = []
     for part in ctx["parts"]:
-        pool += episode_pool(part, ctx["cut"]["reveal"], ctx.get("reading"), ctx.get("story_notes"))
+        pool += episode_pool(part, ctx["cut"]["reveal"])
     return pool
 
 
@@ -251,31 +233,25 @@ def render_material(ctx: dict, pool: list[dict]) -> str:
     """The safe material only: beats before the spoiler point, strong lines from allowed scenes,
     and the safe shots. Nothing held back is ever written here."""
     cut = ctx["cut"]
-    story_notes = ctx.get("story_notes")
     allowed_beats = ("setup",) if cut["reveal"] == "episode" else ("setup", "turn")
     out = []
     for part in ctx["parts"]:
         ep = part["episode"]
         notes = part.get("notes") or {}
-        sn = notes.get("episode")
         title = f": {ep['title']}" if ep.get("title") else ""
         out.append(f"## Episode {ep['number']}{title}")
-        safe_scenes = {
-            c["note"]["scene"]
-            for c in pool
-            if c["safe"] and c["episode"] == ep["number"] and c["note"] and c["note"].get("scene")
-        }
-        story = _story(story_notes, sn)
-        beats = [b for b in story.get("beats", []) if b.get("kind") in allowed_beats]
+        safe = [c for c in pool if c["safe"] and c["episode"] == ep["number"]]
+        beats = [b for b in notes.get("beats", []) if b.get("kind") in allowed_beats]
         if beats:
             out.append("Story so far:")
             out += [f"- {b['kind']}: {b.get('summary', '')}" for b in beats]
+        # Only lines spoken inside a shot this cut may show.
         lines = [
-            s for s in story.get("strong_lines", []) if s.get("line", "").rsplit("l", 1)[0] in safe_scenes
+            s for s in notes.get("strong_lines", []) if any(c["start"] <= s["at"] < c["end"] for c in safe)
         ]
         if lines:
             out.append("Strong lines:")
-            out += [f'- {s.get("speaker") or ""}: "{s.get("text", "")}"' for s in lines]
+            out += [f'- "{s.get("text", "")}"' for s in lines]
         out.append("Shots you may use:")
         for c in pool:
             if not c["safe"] or c["episode"] != ep["number"]:
@@ -288,7 +264,7 @@ def render_material(ctx: dict, pool: list[dict]) -> str:
                 bits.append(f"charge {n['charge']}/5")
             text = f"{' · '.join(bits)}. {n.get('action') or '(no description)'}"
             if n.get("line_text"):
-                text += f' Line: {n.get("speaker") or ""}: "{n["line_text"]}"'
+                text += f' Line: "{n["line_text"]}"'
             out.append(text)
         out.append("")
     return "\n".join(out).strip()
@@ -471,12 +447,10 @@ def pool_summary(pool: list[dict]) -> list[dict]:
                 "end": c["end"],
                 "safe": c["safe"],
                 "why": c["why_out"],
-                "scene": n.get("scene"),
                 "action": n.get("action") or "",
                 "characters": n.get("characters") or [],
                 "charge": n.get("charge"),
                 "line": n.get("line_text"),
-                "speaker": n.get("speaker"),
             }
         )
     return out
@@ -503,11 +477,9 @@ def why_not(ctx: dict | None, ai: bool) -> str | None:
         if not (part.get("shots") or {}).get("shots"):
             return f"Episode {n}'s shots haven't been found yet. Try again in a few minutes."
         if ai and not part.get("notes"):
-            return f"Episode {n} has no shot notes yet. Read its shots with AI first, or cut without AI help."
+            return f"Episode {n} hasn't been read by the AI yet. Try again soon, or cut without AI help."
     if ctx["cut"].get("song_file_id") and not (ctx.get("song") or {}).get("beats"):
         return "The song's beats haven't been found yet. Try again in a few minutes, or choose no song."
-    if ai and not ctx.get("story_notes"):
-        return "Read the script with AI first, on the series page, or cut without AI help."
     return None
 
 

@@ -22,9 +22,9 @@ What the script did, and where each job goes:
 Built in five pull requests, then the redesign:
 
 1. **This plan and transcripts** (built January 1, 2027): the worker transcribes each episode on upload, beside finding its shots (`transcripts`; the Library shows "2 lines of dialogue"). The catch-up transcribes episodes uploaded before this.
-2. **Reading the episode:** Claude reads frames and the transcript into shot notes, turning points, the ending and the strongest lines, on its own after upload, inside the AI cap (no Read with AI button). The transcript text goes to Anthropic with the frames, under the same 30-day retention already approved for frames.
+2. **Reading the episode** (built January 1, 2027, with PR 4): Claude reads frames and the transcript into shot notes, turning points, where the ending starts and the strongest lines, on its own once an episode's shots and dialogue are both ready, at most once per video (a **Read again** link stays for the owner), inside the AI cap. Every shot from where the ending starts is held back, whatever Claude said about it. The transcript text goes to Anthropic with the frames, under the same 30-day retention already approved for frames.
 3. **The ending marker:** "ending starts here" and any twist moments on each episode's timeline, draggable; the spoiler rules use your version.
-4. **The script comes out:** script uploads, the episode-matching screen and Read with AI are removed (they stay in the project's history). The script sections of the brief are retired then.
+4. **The script comes out** (built January 1, 2027, with PR 2): script uploads, script reading, story notes, the episode-matching screen and Read with AI are removed (they stay in the project's history), with their tables. The script sections of the brief are retired.
 5. **Make a teaser:** one button on an episode, with sensible defaults, straight into the editor.
 
 **The redesign comes first** (decided January 1, 2027, after the mockups were approved), so the rest is built straight into the new screens. Beat Sheet should look **and work** like CapCut, for short-drama promos: clips you drag and trim, several tracks, and a preview that matches the export. Its own strengths stay on top: the first cut made for you, edges on the beat, the ending locked away. The AI still only reads and suggests; you make every edit.
@@ -33,7 +33,7 @@ Built in five pull requests, then the redesign:
 
 - The **series kit** becomes a **Brand kit**, as in CapCut: the logo (the watermark), the series' fonts and colours. Songs and stills are ordinary files in the media library.
 - **Home shows Projects** (your cuts), and the **Library is a media library** you import into. Series stay only as a label or folder for an episode's show; the Series → Season → Episode tree and episode stages go.
-- **Scripts come out now,** straight after the new look, instead of waiting for PR 4: script uploads, the episode-matching screen and the Read with AI buttons.
+- **Scripts come out now,** straight after the new look, instead of waiting for PR 4: script uploads, the episode-matching screen and the Read with AI buttons (built January 1, 2027, together with PR 2).
 - The **watermark station** folds into export: each export carries the Brand kit's logo, the way CapCut adds its own.
 
 1. **The new look** (built January 1, 2027): dark neutral colours with Small Hours red as the one accent, one typeface, a sidebar on a computer, full-width pages, and Home led by a big **Make a teaser** card.
@@ -48,7 +48,7 @@ Built in five pull requests, then the redesign:
 
 Left out on purpose: sticker and effect libraries, templates, green screen, retouching, voice changers, AI avatars, and anything that edits on its own.
 
-PRs 2 to 5 above (reading the episode, the ending marker, taking the script out, Make a teaser) fit in alongside, the ending marker as part of the timeline; then the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
+PRs 2 to 5 above (reading the episode, the ending marker, taking the script out, Make a teaser) fit in alongside, the ending marker as part of the timeline; then the series kit. Milestone 3's script parts below are history: they describe what was built, then taken out on January 1, 2027.
 
 ## At a glance
 

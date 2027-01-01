@@ -49,12 +49,7 @@ export async function requestReading(fileId: string, kind: string): Promise<void
   else if (kind === "song") await callWorker("/beats", { fileId });
 }
 
-/** Asks the worker to read a season script with Claude. Returns false if the worker couldn't be reached. */
-export function requestStoryNotes(fileId: string): Promise<boolean> {
-  return callWorker("/story-notes", { fileId });
-}
-
-/** Asks the worker to read an episode's shots with Claude (Batch API). Returns false if the worker couldn't be reached. */
+/** Asks the worker to read an episode again with Claude (Batch API). Returns false if the worker couldn't be reached. */
 export function requestShotNotes(fileId: string): Promise<boolean> {
   return callWorker("/shot-notes", { fileId });
 }

@@ -4,32 +4,6 @@ answers, fitting to the beats, and both runs, with a fake database and a fake Cl
 from beat_sheet_worker import first_cut as fc
 from beat_sheet_worker.usage import Usage
 
-READING = {
-    "episodes": [
-        {
-            "number": 1,
-            "scenes": [
-                {"id": "e1s1", "heading": "INT. FLAT - NIGHT", "lines": []},
-                {"id": "e1s2", "heading": "INT. CAR - DAY", "lines": []},
-                {"id": "e1s3", "heading": "EXT. ROOF - NIGHT", "lines": []},
-            ],
-        }
-    ]
-}
-STORY = {
-    "episodes": [
-        {
-            "number": 1,
-            "beats": [
-                {"kind": "setup", "scene": "e1s1", "summary": "Maya finds a key."},
-                {"kind": "turn", "scene": "e1s2", "summary": "SECRET: Jonah was in the car."},
-                {"kind": "ending", "scene": "e1s3", "summary": "SECRET: the roof."},
-            ],
-            "keep_out": [{"scene": "e1s2", "lines": [], "why": "SECRET flashback"}],
-            "strong_lines": [{"line": "e1s1l1", "text": "This isn't mine.", "speaker": "MAYA"}],
-        }
-    ]
-}
 SHOTS = {
     "duration": 20.0,
     "shots": [
@@ -42,18 +16,16 @@ SHOTS = {
 }
 
 
-def note(i, scene, charge=3, reveals=False, why="", line_text=None, checked=True):
+def note(i, charge=3, reveals=False, why="", line_text=None, checked=True):
     s = SHOTS["shots"][i - 1]
     return {
         "shot": f"sh{i}",
         "start": s["start"],
         "end": s["end"],
         "checked": checked,
-        "scene": scene,
-        "characters": ["MAYA"],
+        "characters": ["the woman in the red coat"],
         "action": f"action {i}",
         "line_text": line_text,
-        "speaker": "MAYA" if line_text else None,
         "charge": charge,
         "reveals": reveals,
         "why": why,
@@ -61,13 +33,22 @@ def note(i, scene, charge=3, reveals=False, why="", line_text=None, checked=True
 
 
 NOTES = {
-    "episode": 1,
     "shots": [
-        note(1, "e1s1", 3, line_text="This isn't mine."),
-        note(2, "e1s1", 5),
-        note(3, None, 4),  # scene unknown, but before the turn plays
-        note(4, "e1s2", 4, reveals=True, why="SECRET flashback"),
-        note(5, "e1s3", 5),
+        note(1, charge=3, line_text="This isn't mine."),
+        note(2, charge=5),
+        note(3, charge=4),
+        note(4, charge=4, reveals=True, why="SECRET flashback"),
+        note(5, charge=5),
+    ],
+    "beats": [
+        {"kind": "setup", "shot": "sh1", "at": 0.0, "summary": "Maya finds a key."},
+        {"kind": "turn", "shot": "sh4", "at": 12.0, "summary": "SECRET: Jonah was in the car."},
+        {"kind": "ending", "shot": "sh5", "at": 16.0, "summary": "SECRET: the roof."},
+    ],
+    "ending_at": 16.0,
+    "strong_lines": [
+        {"line": "d1", "at": 1.0, "text": "This isn't mine."},
+        {"line": "d9", "at": 17.0, "text": "SECRET line"},
     ],
 }
 SONG = {"bpm": 120, "beats": [round(0.5 * i, 3) for i in range(80)], "downbeats": [0.0, 2.0]}
@@ -87,8 +68,6 @@ def ctx(reveal="episode", mode="teaser", notes=NOTES, song=SONG, angle="Tension"
         "parts": [
             {"episode": {"number": 1, "title": "The Key"}, "file_id": "v1", "shots": SHOTS, "notes": notes}
         ],
-        "reading": READING,
-        "story_notes": STORY,
         "song": song,
     }
 
@@ -110,9 +89,10 @@ def test_pool_holds_back_reveals_and_everything_from_the_spoiler_point():
 
 
 def test_pool_guards_forward_by_time_and_holds_unchecked_shots():
-    notes = {**NOTES, "shots": [*NOTES["shots"][:3], note(4, "e1s1", 2), note(5, None, 5)]}
-    notes["shots"][1] = note(2, "e1s1", 5, checked=False)
-    # sh5's scene is unknown, but sh4 is fine and no shot reaches the turn: only sh2 is out.
+    notes = {**NOTES, "shots": [*NOTES["shots"][:3], note(4, charge=2), note(5, charge=5)], "beats": []}
+    notes["ending_at"] = None
+    notes["shots"][1] = note(2, charge=5, checked=False)
+    # No beat or ending to hold back from: only the unchecked sh2 is out.
     assert safe_ids(fc.build_pool(ctx(notes=notes))) == ["1.sh1", "1.sh3", "1.sh4", "1.sh5"]
     # Shots found again since the notes were made (times moved) are held back.
     moved = {**NOTES, "shots": [{**n, "start": n["start"] + 1} for n in NOTES["shots"]]}
@@ -130,7 +110,7 @@ def test_claude_only_sees_safe_material():
     text = fc.render_material(c, fc.build_pool(c))
     assert "SECRET" not in text
     assert "[1.sh4]" not in text and "[1.sh5]" not in text
-    assert "[1.sh1]" in text and 'Line: MAYA: "This isn\'t mine."' in text
+    assert "[1.sh1]" in text and 'Line: "This isn\'t mine."' in text
     assert "Maya finds a key." in text and "This isn't mine." in text
     assert "SECRET" not in fc.angles_request(c, fc.build_pool(c), SONG)["messages"][0]["content"]
     req = fc.picks_request(c, fc.build_pool(c), SONG)
@@ -252,7 +232,7 @@ def test_first_cut_without_ai_needs_no_notes_or_claude():
 def test_problems_are_reported_in_plain_words():
     db = FakeDB(ctx(notes=None))
     assert fc.run_angles(db, "c1", FakeClient) == "failed"
-    assert "no shot notes yet" in db.saved["job_error"]
+    assert "hasn't been read by the AI yet" in db.saved["job_error"]
     db = FakeDB({**ctx(), "song": {"beats": []}})
     assert fc.run_first_cut(db, "c1", None, ai=False) == "failed"
     assert "beats haven't been found" in db.saved["job_error"]

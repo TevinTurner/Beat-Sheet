@@ -2,10 +2,7 @@ import "server-only";
 import { THUMB_SECONDS } from "@/lib/files";
 import { storageUsed } from "@/lib/storage-use";
 import { readingSummary, transcriptSummary } from "@/lib/media-readings";
-import type { ScriptReading } from "@/lib/fountain";
-import type { Outline } from "@/lib/script-outline";
 import { shotNotesCeilingUsd, shotNotesProblem, type Shot, type ShotNotesRow } from "@/lib/shot-notes";
-import { storyNotesCeilingUsd, type StoryNotesRow } from "@/lib/story-notes";
 import { createClient } from "@/lib/supabase/server";
 import type { CutSummary } from "@/lib/cuts";
 import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
@@ -13,7 +10,7 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, transcripts, story, shotRows, cuts] =
+  const [series, seasons, episodes, collections, members, files, watermarks, media, transcripts, shotRows, cuts] =
     await Promise.all([
       supabase
         .from("series")
@@ -22,9 +19,7 @@ export async function loadLibrary() {
       supabase.from("seasons").select("id, series_id, number").order("number"),
       supabase
         .from("episodes")
-        .select(
-          "id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram, script_confirmed_hash",
-        )
+        .select("id, season_id, number, title, synopsis, ready_at, posted_on, posted_tiktok, posted_instagram")
         .order("number"),
       supabase.from("collections").select("id, name").order("name"),
       supabase.from("collection_files").select("collection_id, file_id").order("added_at"),
@@ -37,16 +32,11 @@ export async function loadLibrary() {
         .limit(1000),
       // Names only, for choosing a series' default watermark.
       supabase.from("watermarks").select("id, name, is_default").order("created_at"),
-      // What each script contains (the short outline; the whole reading stays on the server, used
-      // only to work out the most an AI reading of it can cost).
-      supabase.from("script_readings").select("file_id, parser, outline, warnings, read_at, reading"),
       // Shots and beats the worker found (summed up in a few words on each file).
       supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
       // Each episode's dialogue, as the worker heard it.
       supabase.from("transcripts").select("file_id, status, error, result, updated_at"),
-      // What Claude found in each script, after the worker checked it (Read with AI).
-      supabase.from("story_notes").select("file_id, status, error, notes, updated_at"),
-      // What Claude saw in each episode's shots, after the worker checked it (Read with AI).
+      // What Claude saw in each episode, after the worker checked it.
       supabase.from("shot_notes").select("file_id, status, error, notes, updated_at"),
       supabase
         .from("cuts")
@@ -83,30 +73,17 @@ export async function loadLibrary() {
   const deletedFiles = withThumbs.filter((f) => f.deleted_at);
   const used = await storageUsed(supabase);
 
-  // For each episode video: what must happen before its shots can be read, and the most it can cost.
-  const readingOf = new Map((readings.data ?? []).map((r) => [r.file_id, r]));
-  const storyDone = new Set((story.data ?? []).filter((n) => n.status === "done").map((n) => n.file_id));
+  // For each episode video: what must happen before it can be read, and the most reading it can cost.
   const shotReady = live.files.flatMap((f) => {
     if (f.kind !== "episode" || f.source_file_id || f.status !== "ready" || !f.episode_id) return [];
-    const episode = (episodes.data ?? []).find((e) => e.id === f.episode_id);
-    if (!episode) return [];
-    const script = live.files.find(
-      (x) =>
-        x.kind === "script" && x.series_id === f.series_id && !x.season_id && !x.source_file_id && x.status === "ready",
-    );
-    const sr = script ? readingOf.get(script.id) : undefined;
     const m = found.get(f.id);
     const shots =
       m?.status === "done" ? (((m.result as { shots?: Shot[] } | null)?.shots ?? null) as Shot[] | null) : null;
-    const problem = shotNotesProblem({
-      shots,
-      outline: (sr?.outline as unknown as Outline | undefined) ?? null,
-      storyNotesDone: Boolean(script && storyDone.has(script.id)),
-      episode,
-    });
-    const ceiling =
-      sr && shots ? shotNotesCeilingUsd(sr.reading as unknown as ScriptReading, episode.number, shots) : null;
-    return [{ file_id: f.id, episode_id: episode.id, problem, ai_ceiling_usd: ceiling }];
+    const t = heard.get(f.id);
+    const lines = t?.status === "done" ? ((t.result as { lines?: unknown[] } | null)?.lines?.length ?? 0) : 0;
+    const problem = shotNotesProblem({ shots, heard: t?.status === "done" });
+    const ceiling = shots ? shotNotesCeilingUsd(shots, lines) : null;
+    return [{ file_id: f.id, episode_id: f.episode_id, problem, ai_ceiling_usd: ceiling }];
   });
   return {
     failed: [series, seasons, episodes, collections, members, files].some((r) => r.error),
@@ -132,12 +109,6 @@ export async function loadLibrary() {
       watermarks: watermarks.data ?? [],
       // Files deleted with a series are listed under that series, not one by one.
       deleted: deletedFiles.filter((f) => !goneAt.has(`${f.series_id}|${Date.parse(f.deleted_at!)}`)),
-      readings: (readings.data ?? []).map(({ reading, ...r }) => ({
-        ...r,
-        outline: r.outline as unknown as Outline,
-        ai_ceiling_usd: storyNotesCeilingUsd(reading as unknown as ScriptReading),
-      })),
-      storyNotes: (story.data ?? []) as unknown as StoryNotesRow[],
       shotNotes: (shotRows.data ?? []) as unknown as ShotNotesRow[],
       shotReady,
       cuts: (cuts.data ?? []) as CutSummary[],

@@ -58,8 +58,8 @@ export function UsagePanel({ rows, capUsd }: { rows: AiUsageRow[]; capUsd: numbe
         Usage
       </h2>
       <p className={lib.muted}>
-        What the AI has cost this month. When the cap is reached, Read with AI stops until the 1st or until you raise
-        the cap. Everything else keeps working.
+        What the AI has cost this month. When the cap is reached, the AI stops reading episodes and helping with cuts
+        until the 1st or until you raise the cap. Everything else keeps working.
       </p>
 
       <div className={s.meter}>

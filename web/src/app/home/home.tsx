@@ -65,15 +65,11 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
     // Count the originals that finished uploading: watermarked copies and unfinished uploads aren't extra episodes.
     const originals = files.filter((f) => f.status === "ready" && !f.source_file_id);
     // The same two parts as the series page: its kit, then its episodes.
-    const script = originals.find((f) => f.kind === "script" && !f.season_id);
-    const notes = script ? data.storyNotes?.find((n) => n.file_id === script.id) : undefined;
     const songs = originals.filter((f) => f.kind === "song").length;
     const loose = originals.filter((f) => f.kind === "still" && f.season_id && !f.episode_id).length;
-    const kit = [
-      script ? (notes?.status === "done" ? "Script, story notes ✓" : "Script") : "No script yet",
-      songs > 0 && plural(songs, "song"),
-      loose > 0 && plural(loose, "season still"),
-    ].filter((x): x is string => Boolean(x));
+    const kit = [songs > 0 && plural(songs, "song"), loose > 0 && plural(loose, "season still")].filter(
+      (x): x is string => Boolean(x),
+    );
     return {
       series,
       seasons,
@@ -235,7 +231,7 @@ export function Home({ data, loadError, items }: { data: LibraryData; loadError:
                 )}
               </div>
               {recent.length === 0 ? (
-                <p className={lib.muted}>Nothing yet. Add an episode, stills or the series script to get started.</p>
+                <p className={lib.muted}>Nothing yet. Add an episode, stills or a song to get started.</p>
               ) : (
                 <ul className={s.recent}>
                   {recent.map((f) => (
@@ -365,18 +361,6 @@ function NeedsAttention({ items }: { items: Attention[] }) {
                       ? "New uploads may be refused. Delete files you don't need, or move to Supabase Pro."
                       : `${formatBytes(item.limit - item.used)} left.`}
                   </span>
-                </li>
-              );
-            case "noScript":
-              return (
-                <li key={`script-${item.seasonId}`} className={s.item}>
-                  <b>{item.label} has no script</b>
-                  <span className={lib.muted}>
-                    The AI reads the script to find each episode&apos;s turning points and what promos must never show.
-                  </span>
-                  <Link className={lib.link} href={`/library?series=${item.seriesId}&add=1`}>
-                    Add the script
-                  </Link>
                 </li>
               );
             case "noNumber":
