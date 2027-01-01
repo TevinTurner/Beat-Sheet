@@ -1,0 +1,243 @@
+"use client";
+
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { MAX_ITEMS, stampFor, type DailiesItem } from "@/lib/dailies";
+import { probeAudio, probeImage, probeVideo } from "@/lib/probe";
+import { ACCEPT_ATTRIBUTE, MediaFileSchema } from "@/lib/security";
+
+/**
+ * The illuminated contact-sheet tray. One drop takes video, audio and a PNG watermark together;
+ * each file is checked, kept in the browser as a blob: URL (never uploaded, so no serverless payload
+ * limit), and read for its duration and a still.
+ */
+export function DailiesLightbox({
+  items,
+  setItems,
+}: {
+  items: DailiesItem[];
+  setItems: Dispatch<SetStateAction<DailiesItem[]>>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const update = (id: string, patch: Partial<DailiesItem>) =>
+    setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+
+  function add(files: File[]) {
+    const problems: string[] = [];
+    const room = MAX_ITEMS - items.length;
+    const accepted: DailiesItem[] = [];
+    for (const file of files) {
+      const parsed = MediaFileSchema.safeParse(file);
+      if (!parsed.success) {
+        problems.push(parsed.error.issues[0]?.message ?? `${file.name} can't be used.`);
+        continue;
+      }
+      if (accepted.length >= room) {
+        problems.push(`The tray holds ${MAX_ITEMS} files. ${file.name} was left out.`);
+        continue;
+      }
+      const url = URL.createObjectURL(file);
+      accepted.push({
+        id: crypto.randomUUID(),
+        name: file.name,
+        kind: parsed.data.kind,
+        mime: parsed.data.mime,
+        size: file.size,
+        url,
+        duration: null,
+        thumbnail: parsed.data.kind === "image" ? url : null,
+        width: null,
+        height: null,
+        status: "reading",
+      });
+    }
+    setErrors(problems);
+    if (!accepted.length) return;
+    setItems((list) => [...list, ...accepted]);
+
+    for (const item of accepted) {
+      if (item.kind === "video") {
+        void probeVideo(item.url).then((p) => update(item.id, { ...p, status: p.thumbnail ? "ready" : "no-preview" }));
+      } else if (item.kind === "audio") {
+        void probeAudio(item.url).then((duration) => update(item.id, { duration, status: "ready" }));
+      } else {
+        void probeImage(item.url).then((size) => update(item.id, { ...size, status: "ready" }));
+      }
+    }
+  }
+
+  function remove(item: DailiesItem) {
+    URL.revokeObjectURL(item.url);
+    setItems((list) => list.filter((i) => i.id !== item.id));
+  }
+
+  return (
+    <section
+      aria-labelledby="lightbox-title"
+      className="overflow-hidden rounded-[4px] border border-hairline bg-lightbox-warm"
+    >
+      <div className="sprockets" aria-hidden="true" />
+      <div className="flex items-center justify-between border-b border-hairline px-5 py-3">
+        <h2 id="lightbox-title" className="font-mono text-[11px] tracking-[0.18em] text-amber-tungsten">
+          ILLUMINATED DAILIES LIGHTBOX // TRAY 01
+        </h2>
+        <span className="font-mono text-[10px] tracking-[0.14em] text-ink-muted">
+          {String(items.length).padStart(2, "0")}/{MAX_ITEMS}
+        </span>
+      </div>
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          add(Array.from(e.dataTransfer.files));
+        }}
+        className="relative min-h-[340px] p-5"
+        style={{
+          backgroundImage: over
+            ? "radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 226, 170, 0.16), rgba(255, 226, 170, 0.03) 70%)"
+            : "radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 226, 170, 0.07), transparent 75%)",
+        }}
+      >
+        {items.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="flex min-h-[300px] w-full flex-col items-center justify-center gap-4 rounded-[3px] text-center"
+          >
+            <span className="font-serif text-[40px] leading-none text-ink-primary">Lay your dailies on the light.</span>
+            <span className="max-w-md text-[14px] leading-relaxed text-ink-muted">
+              Drop clips, a score and a PNG watermark here together, or choose files. They stay on this computer;
+              nothing is uploaded.
+            </span>
+            <span className="font-mono text-[10px] tracking-[0.16em] text-ink-muted">
+              MP4 · MOV ≤ 250 MB &nbsp;/&nbsp; MP3 · WAV ≤ 50 MB &nbsp;/&nbsp; PNG ≤ 5 MB
+            </span>
+            <span className="key mt-2">Choose files</span>
+          </button>
+        ) : (
+          <>
+            <ul
+              className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+              aria-label="Files in the tray"
+            >
+              {items.map((item) => (
+                <Frame key={item.id} item={item} stamp={stampFor(item, items)} onRemove={() => remove(item)} />
+              ))}
+            </ul>
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <p className="text-[13px] text-ink-muted">Drop more onto the tray, any type, in any order.</p>
+              <button
+                type="button"
+                className="key"
+                onClick={() => input.current?.click()}
+                disabled={items.length >= MAX_ITEMS}
+              >
+                Add files
+              </button>
+            </div>
+          </>
+        )}
+
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept={ACCEPT_ATTRIBUTE}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            add(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {errors.length > 0 && (
+        <ul role="alert" className="space-y-1 border-t border-hairline px-5 py-3">
+          {errors.map((m, i) => (
+            <li key={i} className="flex items-start gap-2 font-mono text-[11px] leading-relaxed text-tally-red">
+              <span className="tally mt-[5px] shrink-0" aria-hidden="true" />
+              {m}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sprockets" aria-hidden="true" />
+    </section>
+  );
+}
+
+function Frame({ item, stamp, onRemove }: { item: DailiesItem; stamp: string; onRemove: () => void }) {
+  return (
+    <li className="group relative">
+      <figure className="rounded-[2px] border border-black/60 bg-[#0c0b0a] p-1.5">
+        <div className="relative aspect-[4/3] overflow-hidden bg-black">
+          {item.thumbnail ? (
+            // eslint-disable-next-line @next/next/no-img-element -- blob: and data: URLs, drawn in the browser
+            <img
+              src={item.thumbnail}
+              alt=""
+              className={`h-full w-full ${item.kind === "image" ? "object-contain p-3" : "object-cover"}`}
+              style={
+                item.kind === "image"
+                  ? {
+                      backgroundImage: "repeating-conic-gradient(#1a1a1d 0% 25%, #121214 0% 50%)",
+                      backgroundSize: "14px 14px",
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              {item.kind === "audio" ? (
+                <Waveform />
+              ) : (
+                <span className="font-mono text-[10px] tracking-[0.16em] text-ink-muted">
+                  {item.status === "reading" ? "DEVELOPING…" : "NO PREVIEW"}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        <figcaption className="mt-1.5 space-y-0.5 px-0.5">
+          <span className="block font-mono text-[10px] tracking-[0.08em] text-amber-tungsten">{stamp}</span>
+          <span className="block truncate text-[12px] text-ink-muted" title={item.name}>
+            {item.name}
+          </span>
+        </figcaption>
+      </figure>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${item.name}`}
+        className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-[2px] border border-hairline bg-obsidian/85 font-mono text-[13px] text-ink-primary opacity-0 transition-opacity hover:text-tally-red focus-visible:opacity-100 group-hover:opacity-100"
+      >
+        ×
+      </button>
+    </li>
+  );
+}
+
+/** A still, drawn waveform for audio frames (decorative). */
+function Waveform() {
+  const bars = [4, 9, 6, 14, 10, 18, 12, 7, 15, 20, 11, 6, 13, 17, 8, 5, 12, 16, 9, 4];
+  return (
+    <svg viewBox="0 0 100 40" className="h-10 w-3/4" aria-hidden="true">
+      {bars.map((h, i) => (
+        <rect key={i} x={i * 5 + 1} y={20 - h} width="2.5" height={h * 2} rx="1" fill="#E5A93C" opacity="0.75" />
+      ))}
+    </svg>
+  );
+}
