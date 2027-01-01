@@ -1,7 +1,7 @@
 import "server-only";
 import { THUMB_SECONDS } from "@/lib/files";
 import { storageUsed } from "@/lib/storage-use";
-import { readingSummary } from "@/lib/media-readings";
+import { readingSummary, transcriptSummary } from "@/lib/media-readings";
 import type { ScriptReading } from "@/lib/fountain";
 import type { Outline } from "@/lib/script-outline";
 import { shotNotesCeilingUsd, shotNotesProblem, type Shot, type ShotNotesRow } from "@/lib/shot-notes";
@@ -13,7 +13,7 @@ import { currentFiles, STORAGE_LIMIT_BYTES } from "@/lib/versions";
 /** Everything the Library and Home show, read as the signed-in owner (row-level rules apply). */
 export async function loadLibrary() {
   const supabase = await createClient();
-  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, story, shotRows, cuts] =
+  const [series, seasons, episodes, collections, members, files, watermarks, readings, media, transcripts, story, shotRows, cuts] =
     await Promise.all([
       supabase
         .from("series")
@@ -42,6 +42,8 @@ export async function loadLibrary() {
       supabase.from("script_readings").select("file_id, parser, outline, warnings, read_at, reading"),
       // Shots and beats the worker found (summed up in a few words on each file).
       supabase.from("media_readings").select("file_id, what, status, error, result, updated_at"),
+      // Each episode's dialogue, as the worker heard it.
+      supabase.from("transcripts").select("file_id, status, error, result, updated_at"),
       // What Claude found in each script, after the worker checked it (Read with AI).
       supabase.from("story_notes").select("file_id, status, error, notes, updated_at"),
       // What Claude saw in each episode's shots, after the worker checked it (Read with AI).
@@ -57,11 +59,18 @@ export async function loadLibrary() {
   const signed = paths.length ? await supabase.storage.from("vault").createSignedUrls(paths, THUMB_SECONDS) : null;
   const urls = new Map((signed?.data ?? []).flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])));
   const found = new Map((media.data ?? []).map((m) => [m.file_id, m]));
+  const heard = new Map((transcripts.data ?? []).map((t) => [t.file_id, t]));
   const now = Date.now();
   const withThumbs = (files.data ?? []).map(({ thumb_path, ...f }) => ({
     ...f,
     thumb_url: thumb_path ? (urls.get(thumb_path) ?? null) : null,
-    found: readingSummary(found.get(f.id), found.get(f.id)?.updated_at, now),
+    found:
+      [
+        readingSummary(found.get(f.id), found.get(f.id)?.updated_at, now),
+        transcriptSummary(heard.get(f.id), heard.get(f.id)?.updated_at, now),
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
   }));
 
   // Deleted files wait in Recently deleted. Of the rest, only current versions show; earlier ones

@@ -44,7 +44,8 @@ export function requestFaces(jobId: string): Promise<boolean> {
 
 /** Asks the worker to find an episode's shots, or a song's beats. Fire and forget, like thumbnails. */
 export async function requestReading(fileId: string, kind: string): Promise<void> {
-  if (kind === "episode") await callWorker("/shots", { fileId });
+  // An episode's shots and its dialogue are found side by side.
+  if (kind === "episode") await Promise.all([callWorker("/shots", { fileId }), callWorker("/transcript", { fileId })]);
   else if (kind === "song") await callWorker("/beats", { fileId });
 }
 

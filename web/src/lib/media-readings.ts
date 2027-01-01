@@ -32,3 +32,32 @@ export function readingSummary(r: MediaReading | undefined, updatedAt?: string, 
   const bpm = typeof result.bpm === "number" ? `${Math.round(result.bpm)} BPM` : null;
   return [bpm, beats ? `${beats} beats` : null].filter(Boolean).join(", ") || "No steady beat found";
 }
+
+/** A transcript row as the Library reads it. */
+export type Transcript = { status: string; error: string | null; result: unknown };
+/** A line of dialogue, with its start and end in the episode. */
+export type DialogueLine = { start: number; end: number; text: string };
+
+/** The transcript's lines, or none (still working, failed, or nobody speaks). */
+export function dialogueLines(t: Transcript | undefined | null): DialogueLine[] {
+  if (t?.status !== "done") return [];
+  return list((t.result as { lines?: unknown } | null)?.lines).filter(
+    (l): l is DialogueLine =>
+      !!l &&
+      typeof (l as DialogueLine).start === "number" &&
+      typeof (l as DialogueLine).end === "number" &&
+      typeof (l as DialogueLine).text === "string",
+  );
+}
+
+/** A few words on what was heard in an episode, for its tile. */
+export function transcriptSummary(t: Transcript | undefined, updatedAt?: string, now = Date.now()): string | null {
+  if (!t) return null;
+  if (t.status === "failed") return t.error ?? "Dialogue not heard";
+  if (t.status === "working") {
+    if (updatedAt && now - Date.parse(updatedAt) > READING_STUCK_MS) return null;
+    return "Listening for dialogue…";
+  }
+  const n = dialogueLines(t).length;
+  return n ? `${n} ${n === 1 ? "line" : "lines"} of dialogue` : "No dialogue";
+}

@@ -6,6 +6,29 @@ The order Beat Sheet gets built in, decided December 25, 2026, after the archite
 
 Sizes are relative (S, M, L), not promises of dates.
 
+## Change of direction: the episode is the one source (January 1, 2027)
+
+The script is wrong for this studio's workflow. Each episode is made in Higgsfield from the script, so the finished episode already holds the story, and asking for both makes you do the work twice, from two sources that can disagree. From now on the app works from the **episode and a song only**. Nothing asks for a script, and the flow is two steps: upload, then **Make a teaser**.
+
+What the script did, and where each job goes:
+
+| Job | Was (from the script) | Now (from the episode) |
+|---|---|---|
+| Captions | The script's line for a shot | The worker transcribes each episode's dialogue with Whisper (run in the worker, so the audio never goes to another company), each line timed to its shot |
+| Shot notes | Script, story notes and frames | Frames and the transcript |
+| Spoilers | Scenes the script marked as the twist or ending | Claude reads the episode (frames and dialogue) and marks where it turns and where the ending starts; you check the marker on the timeline and drag it if it's wrong |
+| Across a season | The season script | Each episode is read as it's uploaded, so a reveal in Episode 3 stays out of Episode 1's teaser |
+
+Built in five pull requests, then the redesign:
+
+1. **This plan and transcripts** (built January 1, 2027): the worker transcribes each episode on upload, beside finding its shots (`transcripts`; the Library shows "2 lines of dialogue"). The catch-up transcribes episodes uploaded before this.
+2. **Reading the episode:** Claude reads frames and the transcript into shot notes, turning points, the ending and the strongest lines, on its own after upload, inside the AI cap (no Read with AI button). The transcript text goes to Anthropic with the frames, under the same 30-day retention already approved for frames.
+3. **The ending marker:** "ending starts here" and any twist moments on each episode's timeline, draggable; the spoiler rules use your version.
+4. **The script comes out:** script uploads, the episode-matching screen and Read with AI are removed (they stay in the project's history). The script sections of the brief are retired then.
+5. **Make a teaser:** one button on an episode, with sensible defaults, straight into the editor.
+
+Then the redesign (a full-width, editor-style layout and fonts you can change per text item) and the series kit. Until PR 4, milestone 3's script parts below describe what's still in the app.
+
 ## At a glance
 
 | # | Milestone | You can… | Size | Adds to the monthly bill |

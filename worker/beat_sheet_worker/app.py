@@ -1,6 +1,6 @@
 """The Modal app: the ping from milestone 0, thumbnails and the watermark station (milestone 2),
 then shots and beats, and story notes and shot notes read by Claude (milestone 3), then angles and
-the first cut, and episode previews for the beat sheet (milestone 4).
+the first cut, episode previews for the beat sheet, and each episode's dialogue (milestone 4).
 
 The web app calls POST /thumbnail, /shots or /beats with a file id, or POST /watermark with a job
 id, plus the shared secret; the worker answers at once and does the work in the background.
@@ -9,6 +9,7 @@ id, plus the shared secret; the worker answers at once and does the work in the 
 import modal
 
 from beat_sheet_worker import beats as beat_model
+from beat_sheet_worker import transcript as speech
 from beat_sheet_worker.faces import MODEL, MODEL_SHA256, MODEL_URL
 
 image = (
@@ -51,6 +52,20 @@ beats_image = (
         f"mkdir -p {beat_model.MODEL.parent}",
         f"curl -fsSL -o {beat_model.MODEL} {beat_model.MODEL_URL}",
         f"echo '{beat_model.MODEL_SHA256}  {beat_model.MODEL}' | sha256sum -c -",
+    )
+    .add_local_python_source("beat_sheet_worker")
+)
+
+# Transcripts use Whisper (faster-whisper), so they get their own image too. The model is downloaded
+# when the image is built, at a pinned revision, so every transcript comes from the same model.
+transcript_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg")
+    .pip_install("httpx==0.29.0", "numpy==2.6.0", "faster-whisper==1.2.1", "huggingface_hub==2.9.0")
+    .run_commands(
+        'python -c "from huggingface_hub import snapshot_download; '
+        f"snapshot_download('{speech.MODEL_REPO}', revision='{speech.MODEL_REVISION}', "
+        f"local_dir='{speech.MODEL_DIR}')\""
     )
     .add_local_python_source("beat_sheet_worker")
 )
@@ -164,6 +179,17 @@ def beats(file_id: str) -> str:
 
     db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
     return run_reading(db, file_id, "beats", find_beats)
+
+
+@app.function(image=transcript_image, secrets=secrets, timeout=1800, retries=0, cpu=4.0, memory=4096)
+def transcript(file_id: str) -> str:
+    """Transcribes an episode's dialogue, each line with its start and end, and saves it."""
+    import os
+
+    from beat_sheet_worker.supabase import Supabase
+    from beat_sheet_worker.transcript import run_transcript
+
+    return run_transcript(Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), file_id)
 
 
 @app.function(secrets=secrets, timeout=900, retries=0)
@@ -280,6 +306,10 @@ def web():
     def request_shots(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(shots, body, x_worker_secret)
 
+    @api.post("/transcript")
+    def request_transcript(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        return queue_file(transcript, body, x_worker_secret)
+
     @api.post("/beats")
     def request_beats(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
         return queue_file(beats, body, x_worker_secret)
@@ -342,8 +372,9 @@ def web():
 
 @app.function(secrets=secrets, timeout=1800)
 def backfill() -> dict:
-    """Makes a thumbnail for every ready file that doesn't have one yet, and finds shots and beats
-    for every episode and song that has none yet, and waits for them.
+    """Makes a thumbnail for every ready file that doesn't have one yet, finds shots and beats for
+    every episode and song that has none yet, transcribes every episode without a transcript, and
+    waits for them.
 
     It waits (rather than queueing and returning) so it also works from `modal run`, whose
     temporary app would otherwise stop and cancel the queued jobs. Returns counts, never file data.
@@ -365,6 +396,9 @@ def backfill() -> dict:
     episodes = [f["id"] for f in todo if f["kind"] == "episode"]
     songs = [f["id"] for f in todo if f["kind"] == "song"]
     read = [*shots.map(episodes, return_exceptions=True), *beats.map(songs, return_exceptions=True)]
+    # Transcripts for episodes uploaded before the app heard dialogue.
+    unheard = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]).missing_transcripts()
+    heard = list(transcript.map(unheard, return_exceptions=True))
     return {
         "found": len(ids),
         "made": made,
@@ -374,6 +408,11 @@ def backfill() -> dict:
             "found": len(todo),
             "done": sum(r == "done" for r in read),
             "failed": sum(isinstance(r, BaseException) for r in read),
+        },
+        "transcripts": {
+            "found": len(unheard),
+            "done": sum(r == "done" for r in heard),
+            "failed": sum(isinstance(r, BaseException) for r in heard),
         },
     }
 
