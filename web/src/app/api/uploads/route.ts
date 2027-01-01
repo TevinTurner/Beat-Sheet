@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       id,
       kind: item.kind,
       series_id: seriesId,
-      // The script and songs belong to the whole series, not a season or episode.
+      // Songs belong to the whole series, not a season or episode.
       season_id: isSeriesWide(item.kind) ? null : seasonId,
       episode_id: !isSeriesWide(item.kind) && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
       content_hash: item.hash,

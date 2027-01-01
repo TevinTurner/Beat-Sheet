@@ -11,7 +11,7 @@ const when = (iso: string) =>
 
 /**
  * A file's versions, newest first. The newest is the one the library shows and the watermark station
- * and script reading use; earlier ones are kept to open, download or delete.
+ * and readings use; earlier ones are kept to open, download or delete.
  */
 export function VersionsDialog({
   current,

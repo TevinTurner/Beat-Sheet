@@ -99,21 +99,21 @@ export async function POST(request: NextRequest) {
         back = (rows ?? []).flatMap((r) => (r.replaces_id && !ids.includes(r.replaces_id) ? [r.replaces_id] : []));
         ids.push(...back);
       }
-      // The script and songs always file to the whole series, wherever they're moved.
+      // Songs always file to the whole series, wherever they're moved.
       const { data: kinds } = await supabase.from("files").select("id, kind").in("id", ids);
-      const scripts = new Set((kinds ?? []).filter((f) => isSeriesWide(f.kind)).map((f) => f.id));
-      const rest = ids.filter((id) => !scripts.has(id));
+      const wide = new Set((kinds ?? []).filter((f) => isSeriesWide(f.kind)).map((f) => f.id));
+      const rest = ids.filter((id) => !wide.has(id));
       const moved: string[] = [];
       if (rest.length) {
         const { data, error } = await supabase.from("files").update(place.ok).in("id", rest).select("id");
         if (error) return fail(500, "Couldn't move them. Try again.");
         moved.push(...(data ?? []).map((r) => r.id));
       }
-      if (scripts.size) {
+      if (wide.size) {
         const { data, error } = await supabase
           .from("files")
           .update({ series_id: place.ok.series_id, season_id: null, episode_id: null })
-          .in("id", [...scripts])
+          .in("id", [...wide])
           .select("id");
         if (error) return fail(500, "Couldn't move them. Try again.");
         moved.push(...(data ?? []).map((r) => r.id));

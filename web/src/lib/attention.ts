@@ -33,7 +33,6 @@ export type Attention =
   | { type: "stuck"; fileId: string; name: string }
   | { type: "rejected"; fileId: string; name: string; reason: string }
   | { type: "storage"; level: "low" | "full"; used: number; limit: number }
-  | { type: "noScript"; seriesId: string; seasonId: string; label: string }
   | { type: "noNumber"; fileId: string; name: string; seasonLabel: string };
 
 /** Bytes a file holds in storage. Refused files are removed from storage when they're refused. */
@@ -60,20 +59,7 @@ export function attention(data: AttentionData, now: number, limit = STORAGE_LIMI
   if (used >= limit * STORAGE_WARN)
     items.push({ type: "storage", level: used >= limit * STORAGE_FULL ? "full" : "low", used, limit });
 
-  // A season with finished episodes needs its script: cutting from the script starts in milestone 3.
-  // A script filed for the whole series (no season) counts for every season.
   const live = data.files.filter((f) => f.status !== "rejected");
-  for (const season of data.seasons) {
-    const hasEpisodes = live.some((f) => f.kind === "episode" && f.season_id === season.id);
-    const hasScript = live.some(
-      (f) =>
-        f.kind === "script" &&
-        (f.season_id === season.id || (f.season_id === null && f.series_id === season.series_id)),
-    );
-    if (hasEpisodes && !hasScript)
-      items.push({ type: "noScript", seriesId: season.series_id, seasonId: season.id, label: seasonLabel(season.id) });
-  }
-
   // An episode filed without a number won't sort into place.
   for (const f of live)
     if (f.kind === "episode" && f.season_id && !f.episode_id)

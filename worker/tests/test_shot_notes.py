@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from beat_sheet_worker.shot_notes import (
+    ENDING_NOTE,
     MAX_FRAMES,
     MAX_SHOTS,
     SCHEMA,
@@ -14,7 +15,8 @@ from beat_sheet_worker.shot_notes import (
     NotUsable,
     ask_batch,
     build_request,
-    clean_shots,
+    clean_reading,
+    dialogue,
     frame_times,
     plan_frames,
     run_shot_notes,
@@ -22,53 +24,28 @@ from beat_sheet_worker.shot_notes import (
 )
 from beat_sheet_worker.usage import CapReached, Usage
 
-READING = {
-    "title": "Small Hours",
-    "characters": [{"name": "MAYA"}, {"name": "JONAH"}],
-    "episodes": [
-        {
-            "number": 1,
-            "title": "The Spare Key",
-            "scenes": [
-                {
-                    "id": "e1s1",
-                    "heading": "INT. KITCHEN - NIGHT",
-                    "marker": None,
-                    "lines": [
-                        {"id": "e1s1l1", "type": "action", "text": "Maya stares at the key."},
-                        {"id": "e1s1l2", "type": "dialogue", "speaker": "MAYA", "text": "You kept it."},
-                    ],
-                },
-                {
-                    "id": "e1s2",
-                    "heading": "EXT. ROOF - NIGHT",
-                    "marker": None,
-                    "lines": [
-                        {"id": "e1s2l1", "type": "dialogue", "speaker": "JONAH", "text": "I never left."}
-                    ],
-                },
-                {"id": "e1s3", "heading": "INT. CAR - DAY", "marker": "flashback", "lines": []},
-            ],
-        },
-        {
-            "number": 2,
-            "title": None,
-            "scenes": [{"id": "e2s1", "heading": "X", "lines": []}],
-        },
-    ],
+TRANSCRIPT = {
+    "lines": [
+        {"start": 0.5, "end": 1.5, "text": "You kept it."},
+        {"start": 3.0, "end": 4.0, "text": "I never left."},
+        {"start": 9.0, "end": 10.0, "text": "It was you all along."},
+    ]
 }
-STORY = {
-    "episodes": [
-        {
-            "number": 1,
-            "beats": [{"kind": "turn", "scene": "e1s2", "summary": "Jonah appears."}],
-            "keep_out": [{"scene": "e1s2", "lines": ["e1s2l1"], "why": "Gives away that he stayed."}],
-        }
-    ],
-    "memory_scenes": [{"scene": "e1s3", "reveals": True, "why": "Shows the crash."}],
-    "characters": [{"name": "MAYA", "arc": "Learns to let go."}],
-}
+LINES = dialogue(TRANSCRIPT)
 SHOTS = [{"start": 0.0, "end": 2.0}, {"start": 2.0, "end": 8.0}, {"start": 8.0, "end": 20.0}]
+
+
+def shot(n, **over):
+    return {
+        "shot": f"sh{n}",
+        "characters": [],
+        "action": "a",
+        "line": "",
+        "charge": 3,
+        "reveals": False,
+        "why": "",
+        **over,
+    }
 
 
 def test_long_shots_get_more_frames():
@@ -83,110 +60,97 @@ def test_too_many_frames_falls_back_to_one_per_shot():
     assert sum(map(len, plan)) <= MAX_FRAMES and all(len(p) == 1 for p in plan)
 
 
-def test_the_request_labels_shots_and_sends_frames_as_images():
+def test_the_request_labels_lines_and_shots_and_sends_frames_as_images():
     frames = [[b"jpg"], [b"jpg", b"jpg"], [b"jpg"] * 3]
-    req = build_request(READING, STORY, 1, SHOTS, frames)
+    req = build_request(LINES, SHOTS, frames)
     content = req["messages"][0]["content"]
     texts = " ".join(b["text"] for b in content if b["type"] == "text")
-    assert "[e1s2l1] JONAH: I never left." in texts and "e2s1" not in texts  # only this episode
-    assert "keep_out [e1s2] ([e1s2l1])" in texts
+    assert "[d2] 3.00s: I never left." in texts and "script" not in texts.lower()
     assert "[sh2] 2.00s to 8.00s" in texts
     assert sum(b["type"] == "image" for b in content) == 6
     assert req["output_config"]["format"]["schema"] == SCHEMA
     assert "stream" not in req  # batch requests can't stream
 
 
-def test_only_what_checks_out_is_kept_and_kept_out_scenes_are_flagged():
+def test_no_dialogue_is_said_plainly():
+    req = build_request(dialogue({"lines": []}), SHOTS, [[b"j"]] * 3)
+    assert "(nobody speaks)" in req["messages"][0]["content"][0]["text"]
+
+
+def test_only_what_checks_out_is_kept():
     raw = {
         "shots": [
-            {
-                "shot": "sh1",
-                "scene": "e1s1",
-                "characters": ["maya", "NOBODY"],
-                "action": "Maya holds the key.",
-                "line": "e1s1l2",
-                "charge": 9,
-                "reveals": False,
-                "why": "",
-            },
-            # Claude says it's safe, but its line is kept out by the story notes.
-            {
-                "shot": "sh2",
-                "scene": "e1s2",
-                "characters": ["JONAH"],
-                "action": "Jonah on the roof.",
-                "line": "e1s2l1",
-                "charge": 4,
-                "reveals": False,
-                "why": "",
-            },
-            {
-                "shot": "sh9",
-                "scene": "e1s1",
-                "characters": [],
-                "action": "",
-                "line": "",
-                "charge": 1,
-                "reveals": False,
-                "why": "",
-            },
-        ]
+            shot(1, characters=["the woman in red", "the woman in red", ""], line="d1", charge=9),
+            shot(2, line="d99"),
+            shot(9),
+        ],
+        "beats": [],
+        "ending_starts": "",
+        "strong_lines": ["d1", "d42"],
     }
-    out = clean_shots(raw, READING, STORY, 1, SHOTS)
+    out = clean_reading(raw, LINES, SHOTS)
     sh1, sh2, sh3 = out["shots"]
-    assert sh1["characters"] == ["MAYA"] and sh1["charge"] == 5 and sh1["line_text"] == "You kept it."
-    assert sh1["reveals"] is False
-    assert sh2["reveals"] is True and sh2["flagged_by"] == "story_notes" and "stayed" in sh2["why"]
+    assert sh1["characters"] == ["the woman in red"] and sh1["charge"] == 5
+    assert sh1["line_text"] == "You kept it." and sh1["reveals"] is False
+    assert sh2["line"] is None
     # Claude skipped sh3: kept out to be safe.
     assert sh3["checked"] is False and sh3["reveals"] is True and sh3["why"] == STALE_NOTE
-    assert out["dropped"] == 2  # sh9 and NOBODY
+    assert out["strong_lines"] == [{"line": "d1", "at": 0.5, "text": "You kept it."}]
+    assert out["dropped"] == 3  # d99, sh9, d42
 
 
-def test_a_revealing_memory_scene_is_flagged_and_bad_ids_are_dropped():
+def test_everything_from_the_ending_is_held_back_whatever_claude_says():
     raw = {
-        "shots": [
-            {
-                "shot": "sh1",
-                "scene": "e1s3",
-                "characters": [],
-                "action": "A car.",
-                "line": "",
-                "charge": 2,
-                "reveals": False,
-                "why": "",
-            },
-            {
-                "shot": "sh2",
-                "scene": "e2s1",
-                "characters": [],
-                "action": "x",
-                "line": "e1s1l2",
-                "charge": "high",
-                "reveals": True,
-                "why": "A twist.",
-            },
-        ]
+        "shots": [shot(1, line="d1"), shot(2, line="d2"), shot(3, line="d3")],
+        "beats": [
+            {"kind": "setup", "shot": "sh1", "summary": "She finds the key."},
+            {"kind": "ending", "shot": "sh3", "summary": "It was him."},
+            {"kind": "turn", "shot": "sh77", "summary": "x"},
+        ],
+        "ending_starts": "",
+        "strong_lines": ["d1", "d3"],
     }
-    sh1, sh2, _ = clean_shots(raw, READING, STORY, 1, SHOTS)["shots"]
-    assert sh1["reveals"] is True and sh1["why"] == "Shows the crash."
-    # A scene from another episode is dropped; the line then gives the scene.
-    assert sh2["scene"] == "e1s1" and sh2["charge"] is None and sh2["flagged_by"] == "ai"
+    out = clean_reading(raw, LINES, SHOTS)
+    assert out["ending_at"] == 8.0
+    assert [b["kind"] for b in out["beats"]] == ["setup", "ending"] and out["beats"][1]["at"] == 8.0
+    sh1, sh2, sh3 = out["shots"]
+    assert not sh1["reveals"] and not sh2["reveals"]
+    assert sh3["reveals"] and sh3["why"] == ENDING_NOTE and sh3["flagged_by"] == "ending"
+    # A line spoken in the ending is never a strong line.
+    assert [s["line"] for s in out["strong_lines"]] == ["d1"]
+
+
+def test_ending_starts_wins_when_it_is_earlier_and_a_shot_running_into_it_is_held_back():
+    raw = {"shots": [shot(1), shot(2), shot(3)], "beats": [], "ending_starts": "sh2", "strong_lines": []}
+    out = clean_reading(raw, LINES, SHOTS)
+    assert out["ending_at"] == 2.0
+    assert [s["reveals"] for s in out["shots"]] == [False, True, True]
+
+
+def test_a_line_from_a_revealing_shot_is_not_a_strong_line():
+    raw = {
+        "shots": [shot(1, reveals=True, why="A twist."), shot(2), shot(3)],
+        "beats": [],
+        "ending_starts": "",
+        "strong_lines": ["d1", "d2"],
+    }
+    out = clean_reading(raw, LINES, SHOTS)
+    assert out["shots"][0]["flagged_by"] == "ai" and out["shots"][0]["why"] == "A twist."
+    assert [s["line"] for s in out["strong_lines"]] == ["d2"]
 
 
 def test_garbage_from_claude_keeps_every_shot_out():
-    out = clean_shots({"shots": "nope"}, READING, STORY, 1, SHOTS)
+    out = clean_reading({"shots": "nope", "beats": 3}, LINES, SHOTS)
     assert all(s["reveals"] and not s["checked"] for s in out["shots"])
+    assert out["beats"] == [] and out["strong_lines"] == []
 
 
 def ctx(**over):
     base = {
         "file": {"id": "f", "owner_id": "o", "episode_id": "ep", "storage_path": "o/f.mp4"},
-        "episode": {"number": 1, "script_confirmed_hash": "a" * 64},
+        "episode": {"number": 1},
         "shots": {"shots": SHOTS},
-        "script_id": "s",
-        "reading": READING,
-        "outline": {"episodes": [{"number": 1, "hash": "a" * 64}]},
-        "story_notes": STORY,
+        "transcript": TRANSCRIPT,
     }
     return {**base, **over}
 
@@ -196,15 +160,15 @@ def ctx(**over):
     [
         ({"shots": None}, "shots haven't been found"),
         ({"shots": {"shots": [{"start": i, "end": i + 1} for i in range(MAX_SHOTS + 1)]}}, "more than"),
-        ({"reading": None}, "Add the series' script"),
-        ({"story_notes": None}, "Read the script with AI first"),
-        ({"episode": {"number": 1, "script_confirmed_hash": None}}, "Confirm"),
-        ({"episode": {"number": 1, "script_confirmed_hash": "c" * 64}}, "Confirm"),
+        ({"transcript": None}, "dialogue hasn't been heard"),
     ],
 )
 def test_what_must_be_ready_first(over, says):
-    problem, _ = why_not(ctx(**over))
-    assert says in problem
+    assert says in why_not(ctx(**over))
+
+
+def test_an_episode_with_no_speech_can_be_read():
+    assert why_not(ctx(transcript={"lines": []})) is None
 
 
 class FakeDb:
@@ -218,6 +182,10 @@ class FakeDb:
 
     def save_shot_notes(self, file_id, owner_id, fields):
         self.saved.append(fields)
+
+    def claim_shot_notes(self, file_id, owner_id, episode_id):
+        self.claims = getattr(self, "claims", 0) + 1
+        return self.claims == 1
 
     def download(self, path, dst: Path):
         dst.write_bytes(b"video")
@@ -243,21 +211,7 @@ class FakeClient:
         self.messages = SimpleNamespace(count_tokens=lambda **k: SimpleNamespace(input_tokens=tokens))
 
 
-RAW = {
-    "shots": [
-        {
-            "shot": f"sh{i}",
-            "scene": "e1s1",
-            "characters": [],
-            "action": "a",
-            "line": "",
-            "charge": 3,
-            "reveals": False,
-            "why": "",
-        }
-        for i in (1, 2, 3)
-    ]
-}
+RAW = {"shots": [shot(i) for i in (1, 2, 3)], "beats": [], "ending_starts": "", "strong_lines": []}
 
 
 def test_a_reading_is_reserved_at_batch_price_checked_and_saved():
@@ -268,7 +222,7 @@ def test_a_reading_is_reserved_at_batch_price_checked_and_saved():
         return RAW, Usage(8_000, 2_000)
 
     assert run_shot_notes(db, "f", FakeClient(), ask=ask, grab=fake_grab) == "done"
-    assert db.saved[0]["status"] == "working" and db.saved[0]["script_file_id"] == "s"
+    assert db.saved[0]["status"] == "working" and "script_file_id" not in db.saved[0]
     assert {"batch_id": "msgbatch_1"} in db.saved and {"usage_id": "u1"} in db.saved
     assert db.saved[-1]["status"] == "done" and len(db.saved[-1]["notes"]["shots"]) == 3
     u = db.usage["u1"]
@@ -286,9 +240,21 @@ def test_nothing_is_sent_when_the_cap_is_reached():
 
 
 def test_a_missing_step_is_explained_without_spending():
-    db = FakeDb(ctx(story_notes=None))
+    db = FakeDb(ctx(transcript=None))
     assert run_shot_notes(db, "f", FakeClient(), ask=lambda *a: 1 / 0, grab=fake_grab) == "failed"
-    assert "Read the script" in db.saved[-1]["error"] and not db.usage
+    assert "dialogue" in db.saved[-1]["error"] and not db.usage
+
+
+def test_the_automatic_reading_waits_quietly_then_runs_once():
+    db = FakeDb(ctx(transcript=None))
+    assert run_shot_notes(db, "f", FakeClient(), ask=lambda *a: 1 / 0, grab=fake_grab, auto=True) == "waiting"
+    assert not db.saved
+
+    db = FakeDb(ctx())
+    ask = lambda client, request, on_submitted: (RAW, Usage(8_000, 2_000))  # noqa: E731
+    assert run_shot_notes(db, "f", FakeClient(), ask=ask, grab=fake_grab, auto=True) == "done"
+    # The second half to finish asks again: it's already read, so nothing more is spent.
+    assert run_shot_notes(db, "f", FakeClient(), ask=lambda *a: 1 / 0, grab=fake_grab, auto=True) == "skipped"
 
 
 def test_an_unusable_answer_is_billed_and_explained():

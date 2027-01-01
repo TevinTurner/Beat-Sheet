@@ -289,7 +289,6 @@ export function jobState(row: CutJob, now = Date.now()): "idle" | "working" | "d
 export type Readiness = {
   /** Episodes in the cut, by number, with what each has. */
   episodes: { number: number; video: boolean; shots: number; notes: boolean }[];
-  storyNotes: boolean;
   /** null when the cut has no song. */
   songBeats: boolean | null;
 };
@@ -301,11 +300,10 @@ export function cutProblem(r: Readiness, ai: boolean): string | null {
     if (!e.video) return `Episode ${e.number} has no episode video yet.`;
     if (!e.shots) return `Episode ${e.number}'s shots haven't been found yet. Try again in a few minutes.`;
     if (ai && !e.notes)
-      return `Episode ${e.number} has no shot notes yet. Read its shots with AI first, or cut without AI help.`;
+      return `Episode ${e.number} hasn't been read by the AI yet. Try again soon, or cut without AI help.`;
   }
   if (r.songBeats === false)
     return "The song's beats haven't been found yet. Try again in a few minutes, or choose no song.";
-  if (ai && !r.storyNotes) return "Read the script with AI first, on the series page, or cut without AI help.";
   return null;
 }
 

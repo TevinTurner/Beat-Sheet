@@ -142,7 +142,7 @@ export function MoveDialog({
   seasons,
   episodes,
   defaultSeriesId,
-  hasScripts,
+  hasSongs,
   onCancel,
   onMove,
 }: {
@@ -151,7 +151,7 @@ export function MoveDialog({
   seasons: Season[];
   episodes: Episode[];
   defaultSeriesId: string | null;
-  hasScripts: boolean;
+  hasSongs: boolean;
   onCancel: () => void;
   onMove: (to: Destination) => Promise<void>;
 }) {
@@ -292,7 +292,7 @@ export function MoveDialog({
             )}
             <p className={s.muted}>
               Watermarked copies move with their originals. Collections stay as they are.
-              {hasScripts && " The script and songs always go to the whole series, so any episode can use them."}
+              {hasSongs && " Songs always go to the whole series, so any episode can use them."}
             </p>
           </>
         )}

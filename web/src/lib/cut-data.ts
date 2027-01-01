@@ -18,7 +18,7 @@ export type SetupEpisode = {
   number: number;
   title: string | null;
   season: number;
-  /** Its shot notes are done, so the first cut can follow the story. */
+  /** The AI has read it, so the first cut can follow the story. */
   notes: boolean;
 };
 export type SetupSong = { id: string; name: string; found: string | null };
@@ -176,7 +176,7 @@ export type Preview = { status: "working" | "done" | "failed" | null; path: stri
 
 /**
  * What a cut has to work with: for each episode its newest episode video, how many shots were found
- * and whether its shot notes are done; the series' story notes; the song's beats.
+ * and whether the AI has read it; the song's beats.
  */
 export async function cutReadiness(
   supabase: Supabase,
@@ -189,7 +189,7 @@ export async function cutReadiness(
     downbeats: number[];
   }
 > {
-  const [{ data: eps }, { data: videos }, { data: script }] = await Promise.all([
+  const [{ data: eps }, { data: videos }] = await Promise.all([
     supabase.from("episodes").select("id, number").in("id", cut.episode_ids),
     supabase
       .from("files")
@@ -200,17 +200,6 @@ export async function cutReadiness(
       .is("source_file_id", null)
       .is("deleted_at", null)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("files")
-      .select("id")
-      .eq("series_id", cut.series_id)
-      .eq("kind", "script")
-      .eq("status", "ready")
-      .is("source_file_id", null)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
   ]);
   const newest = new Map<string, string>();
   const previews: Record<string, Preview> = {};
@@ -223,16 +212,13 @@ export async function cutReadiness(
       };
     }
   const fileIds = [...newest.values()];
-  const [{ data: media }, { data: notes }, { data: story }, { data: song }] = await Promise.all([
+  const [{ data: media }, { data: notes }, { data: song }] = await Promise.all([
     fileIds.length
       ? supabase.from("media_readings").select("file_id, status, result").in("file_id", fileIds)
       : Promise.resolve({ data: [] as { file_id: string; status: string; result: unknown }[] }),
     fileIds.length
       ? supabase.from("shot_notes").select("file_id").in("file_id", fileIds).eq("status", "done")
       : Promise.resolve({ data: [] as { file_id: string }[] }),
-    script
-      ? supabase.from("story_notes").select("status").eq("file_id", script.id).maybeSingle()
-      : Promise.resolve({ data: null }),
     cut.song_file_id
       ? supabase.from("media_readings").select("status, result").eq("file_id", cut.song_file_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -258,7 +244,6 @@ export async function cutReadiness(
         };
       })
       .sort((a, b) => a.number - b.number),
-    storyNotes: story?.status === "done",
     songBeats: cut.song_file_id ? song?.status === "done" && Array.isArray(beats) && beats.length >= 8 : null,
     videos: Object.fromEntries(newest),
     previews,

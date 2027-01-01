@@ -102,7 +102,6 @@ describe("pick an angle and the first cut", () => {
   const job = { job: null, job_status: null, job_error: null, job_updated_at: null, angles: null } as const;
   const ready = {
     episodes: [{ number: 1, video: true, shots: 5, notes: true }],
-    storyNotes: true,
     songBeats: true as boolean | null,
   };
 
@@ -116,8 +115,8 @@ describe("pick an angle and the first cut", () => {
 
   it("says what's missing, and only asks for notes when AI is used", () => {
     expect(cutProblem(ready, true)).toBeNull();
-    const noNotes = { ...ready, episodes: [{ ...ready.episodes[0], notes: false }], storyNotes: false };
-    expect(cutProblem(noNotes, true)).toMatch(/no shot notes yet/);
+    const noNotes = { ...ready, episodes: [{ ...ready.episodes[0], notes: false }] };
+    expect(cutProblem(noNotes, true)).toMatch(/hasn't been read by the AI yet/);
     expect(cutProblem(noNotes, false)).toBeNull();
     expect(cutProblem({ ...ready, songBeats: false }, false)).toMatch(/beats haven't been found/);
     expect(cutProblem({ ...ready, songBeats: null }, false)).toBeNull();

@@ -130,49 +130,14 @@ class Supabase:
         )
         res.raise_for_status()
 
-    def script_reading(self, file_id: str) -> dict | None:
-        """A script's plain-code reading, only if the file is a ready script that isn't deleted."""
-        file = self.file(file_id)
-        if (
-            not file
-            or file.get("kind") != "script"
-            or file.get("status") != "ready"
-            or file.get("deleted_at")
-        ):
-            return None
-        res = self.http.get(
-            f"{self.url}/rest/v1/script_readings",
-            params={"file_id": f"eq.{file_id}", "select": "owner_id,series_id,reading"},
-        )
-        res.raise_for_status()
-        rows = res.json()
-        return rows[0] if rows else None
-
-    def save_story_notes(self, file_id: str, owner_id: str, series_id: str, fields: dict) -> None:
-        """Creates or updates a script's story notes row."""
-        res = self.http.post(
-            f"{self.url}/rest/v1/story_notes",
-            params={"on_conflict": "file_id"},
-            json={
-                "file_id": file_id,
-                "owner_id": owner_id,
-                "series_id": series_id,
-                **fields,
-                "updated_at": datetime.now(UTC).isoformat(),
-            },
-            headers={"prefer": "resolution=merge-duplicates,return=minimal"},
-        )
-        res.raise_for_status()
-
     def _rows(self, table: str, params: dict) -> list[dict]:
         res = self.http.get(f"{self.url}/rest/v1/{table}", params=params)
         res.raise_for_status()
         return res.json()
 
     def shot_notes_context(self, file_id: str) -> dict | None:
-        """What shot notes need for one episode video, or None if it isn't a ready original episode
-        in an episode: the file, its episode row, its shots, and the series' script with its reading
-        and story notes (each None when missing). The web app checks these first; this re-checks."""
+        """What reading an episode needs, or None if it isn't a ready original episode video in an
+        episode: the file, its episode row, its shots and its transcript (each None when missing)."""
         file = self.file(file_id)
         if (
             not file
@@ -187,39 +152,27 @@ class Supabase:
         shots = self._rows(
             "media_readings", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "result"}
         )
-        scripts = self._rows(
-            "files",
-            {
-                "series_id": f"eq.{file['series_id']}",
-                "kind": "eq.script",
-                "status": "eq.ready",
-                "season_id": "is.null",
-                "source_file_id": "is.null",
-                "deleted_at": "is.null",
-                "select": "id",
-                "order": "created_at.desc",
-                "limit": "1",
-            },
+        heard = self._rows(
+            "transcripts", {"file_id": f"eq.{file_id}", "status": "eq.done", "select": "result"}
         )
-        script_id = scripts[0]["id"] if scripts else None
-        reading = outline = notes = None
-        if script_id:
-            got = self._rows("script_readings", {"file_id": f"eq.{script_id}", "select": "reading,outline"})
-            reading = got[0]["reading"] if got else None
-            outline = got[0]["outline"] if got else None
-            got = self._rows(
-                "story_notes", {"file_id": f"eq.{script_id}", "status": "eq.done", "select": "notes"}
-            )
-            notes = got[0]["notes"] if got else None
         return {
             "file": file,
             "episode": episode,
             "shots": shots[0]["result"] if shots else None,
-            "script_id": script_id,
-            "reading": reading,
-            "outline": outline,
-            "story_notes": notes,
+            "transcript": heard[0]["result"] if heard else None,
         }
+
+    def claim_shot_notes(self, file_id: str, owner_id: str, episode_id: str) -> bool:
+        """Starts the automatic reading of an episode video, only if it has never been read: True
+        if this call made the row. Two jobs finishing at once can't both start a reading."""
+        res = self.http.post(
+            f"{self.url}/rest/v1/shot_notes",
+            params={"on_conflict": "file_id"},
+            json={"file_id": file_id, "owner_id": owner_id, "episode_id": episode_id, "status": "working"},
+            headers={"prefer": "resolution=ignore-duplicates,return=representation"},
+        )
+        res.raise_for_status()
+        return bool(res.json())
 
     def save_shot_notes(self, file_id: str, owner_id: str, fields: dict) -> None:
         """Creates or updates an episode video's shot notes row."""
@@ -238,8 +191,8 @@ class Supabase:
 
     def cut_context(self, cut_id: str) -> dict | None:
         """What Pick an angle and the first cut need: the cut, and for each of its episodes the
-        newest ready original episode video with its shots and shot notes; the series' newest
-        script reading and story notes; and the song's beats. Missing parts are None."""
+        newest ready original episode video with its shots and its reading (shot notes); and the
+        song's beats. Missing parts are None."""
         cut = self._one("cuts", cut_id)
         if not cut:
             return None
@@ -272,27 +225,6 @@ class Supabase:
                 )
                 notes = got[0]["notes"] if got else None
             parts.append({"episode": ep, "file_id": file_id, "shots": shots, "notes": notes})
-        scripts = self._rows(
-            "files",
-            {
-                "series_id": f"eq.{cut['series_id']}",
-                "kind": "eq.script",
-                "status": "eq.ready",
-                "source_file_id": "is.null",
-                "deleted_at": "is.null",
-                "select": "id",
-                "order": "created_at.desc",
-                "limit": "1",
-            },
-        )
-        reading = story = None
-        if scripts:
-            got = self._rows("script_readings", {"file_id": f"eq.{scripts[0]['id']}", "select": "reading"})
-            reading = got[0]["reading"] if got else None
-            got = self._rows(
-                "story_notes", {"file_id": f"eq.{scripts[0]['id']}", "status": "eq.done", "select": "notes"}
-            )
-            story = got[0]["notes"] if got else None
         song = None
         if cut.get("song_file_id"):
             got = self._rows(
@@ -300,7 +232,7 @@ class Supabase:
                 {"file_id": f"eq.{cut['song_file_id']}", "status": "eq.done", "select": "result"},
             )
             song = got[0]["result"] if got else None
-        return {"cut": cut, "parts": parts, "reading": reading, "story_notes": story, "song": song}
+        return {"cut": cut, "parts": parts, "song": song}
 
     def save_cut_job(self, cut_id: str, fields: dict) -> None:
         """Reports the worker's progress on a cut's row."""

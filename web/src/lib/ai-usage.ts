@@ -28,8 +28,8 @@ export type AiUsageRow = {
 };
 
 export const PURPOSE_LABEL: Record<string, string> = {
-  story_notes: "Story notes",
-  shot_notes: "Shot notes",
+  story_notes: "Story notes (from a script)",
+  shot_notes: "Episode reading",
   creative_help: "Creative help",
 };
 

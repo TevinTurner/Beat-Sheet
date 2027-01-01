@@ -23,7 +23,7 @@ BATCH_DISCOUNT = 0.5  # the Batch API is half price on every part of the bill
 PRICE_PAGE_NAMES = {"claude-opus-5-6": "Claude Opus 5.6"}
 PRICE_PAGE_URL = "https://platform.claude.com/docs/en/about-claude/pricing.md"
 
-PURPOSES = ("story_notes", "shot_notes", "creative_help")
+PURPOSES = ("story_notes", "shot_notes", "creative_help")  # story_notes: older rows, from the script era
 
 
 class CapReached(Exception):
