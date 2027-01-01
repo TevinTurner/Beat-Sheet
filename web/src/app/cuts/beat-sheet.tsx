@@ -6,6 +6,10 @@ import { formatUsd } from "@/lib/ai-usage";
 import {
   beatGrid,
   move,
+  nearestDownbeat,
+  setSongMix,
+  setSongStart,
+  shiftStart,
   poolIndex,
   remove,
   setSound,
@@ -15,7 +19,8 @@ import {
   swapChoices,
   type PoolShot,
 } from "@/lib/cut-edit";
-import { cutSeconds, itemSeconds, MODE_INFO, type CutFile, type Mode } from "@/lib/cuts";
+import type { SetupSong } from "@/lib/cut-data";
+import { cutSeconds, FADES, itemSeconds, MODE_INFO, songMix, type CutFile, type Mode, type SongMix } from "@/lib/cuts";
 import { itemAt } from "@/lib/cut-play";
 import { clock, post, SOUND_LABEL } from "./cut-ui";
 import { useCutPlayer, type PreviewMedia } from "./player";
@@ -39,7 +44,11 @@ export function BeatSheet({
   firstCut,
   pool,
   beats,
+  downbeats,
   hasSong,
+  songs,
+  songId,
+  onSwapSong,
   working,
   takeProblem,
   picksCeiling,
@@ -55,7 +64,11 @@ export function BeatSheet({
   firstCut: Version | null;
   pool: PoolShot[];
   beats: number[];
+  downbeats: number[];
   hasSong: boolean;
+  songs: SetupSong[];
+  songId: string | null;
+  onSwapSong: (songId: string | null) => Promise<void>;
   working: boolean;
   takeProblem: string | null;
   picksCeiling: number;
@@ -66,11 +79,21 @@ export function BeatSheet({
   onAgain: () => void;
 }) {
   const router = useRouter();
-  const [history, setHistory] = useState<CutFile[]>([version.cut]);
-  const [at, setAt] = useState(0);
+  // After the song changes, the saved cut's start may not be one of the new song's downbeats: move it
+  // to the first downbeat and snap, as a change to save.
+  const [moved] = useState(() => {
+    const off =
+      hasSong &&
+      downbeats.length > 0 &&
+      Math.abs(nearestDownbeat(downbeats, version.cut.songStart) - version.cut.songStart) > 0.02;
+    return off ? snap(setSongStart(version.cut, downbeats[0]), pool, beatGrid(beats, downbeats[0])) : null;
+  });
+  const [history, setHistory] = useState<CutFile[]>(moved ? [version.cut, moved] : [version.cut]);
+  const [at, setAt] = useState(moved ? 1 : 0);
   const [selected, setSelected] = useState(0);
   const [swapping, setSwapping] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [lastMerge, setLastMerge] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   const cut = history[at];
@@ -111,11 +134,18 @@ export function BeatSheet({
     return () => clearInterval(id);
   }, [previews, cutId, router]);
 
-  function change(next: CutFile, select = selected) {
+  /** Applies an edit. Repeated nudges of one slider (`merge`) fold into a single Undo step. */
+  function change(next: CutFile, select = selected, merge?: string) {
     player.pause();
-    const snapped = snap(next, pool, grid);
-    setHistory([...history.slice(0, at + 1), snapped]);
-    setAt(at + 1);
+    const snapped = snap(next, pool, hasSong ? beatGrid(beats, next.songStart) : []);
+    const fold = merge !== undefined && merge === lastMerge && at > 0 && at === history.length - 1;
+    setLastMerge(merge);
+    if (fold) {
+      setHistory([...history.slice(0, at), snapped]);
+    } else {
+      setHistory([...history.slice(0, at + 1), snapped]);
+      setAt(at + 1);
+    }
     setSelected(Math.max(0, Math.min(select, snapped.items.length - 1)));
     setSwapping(false);
     setError(null);
@@ -169,6 +199,12 @@ export function BeatSheet({
       )}
 
       {player.view}
+      {moved && at === 1 && (
+        <p className={s.paperHint} role="status">
+          The song changed, so the cut now starts on its first downbeat and every cut is back on a beat. Save to keep
+          it.
+        </p>
+      )}
       {previews === "failed" && (
         <p className={s.paperError} role="alert">
           The preview copy couldn&apos;t be made.{" "}
@@ -317,6 +353,28 @@ export function BeatSheet({
         </div>
       )}
 
+      <SongPanel
+        cut={cut}
+        songs={songs}
+        songId={songId}
+        hasSong={hasSong}
+        downbeats={downbeats}
+        locked={locked}
+        dirty={dirty}
+        onChange={change}
+        onSwap={async (id) => {
+          setBusy("song");
+          setError(null);
+          try {
+            await onSwapSong(id);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn't change the song. Try again.");
+          } finally {
+            setBusy(null);
+          }
+        }}
+      />
+
       <div className={s.buttons}>
         <button
           className={s.primary}
@@ -325,10 +383,24 @@ export function BeatSheet({
         >
           {busy === "save" ? "Saving…" : `Save as version ${version.number + 1}`}
         </button>
-        <button className={s.ghostInk} disabled={at === 0 || locked} onClick={() => setAt(at - 1)}>
+        <button
+          className={s.ghostInk}
+          disabled={at === 0 || locked}
+          onClick={() => {
+            setAt(at - 1);
+            setLastMerge(undefined);
+          }}
+        >
           Undo
         </button>
-        <button className={s.ghostInk} disabled={at === history.length - 1 || locked} onClick={() => setAt(at + 1)}>
+        <button
+          className={s.ghostInk}
+          disabled={at === history.length - 1 || locked}
+          onClick={() => {
+            setAt(at + 1);
+            setLastMerge(undefined);
+          }}
+        >
           Redo
         </button>
         {dirty && (
@@ -423,5 +495,158 @@ function SwapList({
         </p>
       )}
     </div>
+  );
+}
+
+/** The song under the cut: which song, where in it the cut starts, its volume and fades. */
+function SongPanel({
+  cut,
+  songs,
+  songId,
+  hasSong,
+  downbeats,
+  locked,
+  dirty,
+  onChange,
+  onSwap,
+}: {
+  cut: CutFile;
+  songs: SetupSong[];
+  songId: string | null;
+  hasSong: boolean;
+  downbeats: number[];
+  locked: boolean;
+  dirty: boolean;
+  onChange: (next: CutFile, select?: number, merge?: string) => void;
+  onSwap: (songId: string | null) => void;
+}) {
+  const [pick, setPick] = useState(songId ?? "");
+  const [draftBar, setDraftBar] = useState<number | null>(null);
+  const [draftVolume, setDraftVolume] = useState<number | null>(null);
+  const mix = songMix(cut);
+  const bars = [...downbeats].sort((a, b) => a - b);
+  const bar = draftBar ?? Math.max(0, bars.indexOf(nearestDownbeat(bars, cut.songStart)));
+  const volume = draftVolume ?? Math.round(mix.volume * 100);
+  const name = songs.find((x) => x.id === songId)?.name;
+  const setMix = (next: Partial<SongMix>) => onChange(setSongMix(cut, { ...mix, ...next }));
+  const commitBar = () => {
+    if (draftBar !== null && bars[draftBar] !== undefined)
+      onChange(setSongStart(cut, bars[draftBar]), undefined, "start");
+    setDraftBar(null);
+  };
+  const commitVolume = () => {
+    if (draftVolume !== null) onChange(setSongMix(cut, { ...mix, volume: draftVolume / 100 }), undefined, "volume");
+    setDraftVolume(null);
+  };
+  const fadeLabel = (f: number) => (f === 0 ? "None" : `${f} s`);
+
+  return (
+    <fieldset className={s.songPanel} disabled={locked}>
+      <legend>Song</legend>
+      <div className={s.songRow}>
+        <select aria-label="Song" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <option value="">No song</option>
+          {songs.map((o) => (
+            <option key={o.id} value={o.id} disabled={!o.found}>
+              {o.name}
+              {o.found ? ` · ${o.found}` : " · beats not found yet"}
+            </option>
+          ))}
+        </select>
+        {pick !== (songId ?? "") && (
+          <button className={s.ghostInk} disabled={dirty} onClick={() => onSwap(pick || null)}>
+            Use this song
+          </button>
+        )}
+        {pick !== (songId ?? "") && dirty && <span className={s.paperHint}>Save or discard your changes first.</span>}
+      </div>
+      {!songId && <p className={s.paperHint}>No song: each shot plays with its own sound.</p>}
+      {songId && !hasSong && <p className={s.paperHint}>{name ?? "This song"}&apos;s beats aren&apos;t found yet.</p>}
+      {hasSong && (
+        <>
+          {bars.length > 1 && (
+            <div className={s.songRow}>
+              <span className={s.songLabel}>Starts at</span>
+              <button
+                className={s.ghostInk}
+                disabled={bar === 0}
+                onClick={() => onChange(shiftStart(cut, bars, -1))}
+                aria-label="A bar earlier"
+              >
+                ◀ Bar
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={bars.length - 1}
+                value={bar}
+                aria-label="Where in the song the cut starts"
+                aria-valuetext={`Bar ${bar + 1}, ${clock(bars[bar])}`}
+                onChange={(e) => setDraftBar(Number(e.target.value))}
+                onPointerUp={commitBar}
+                onKeyUp={commitBar}
+                onBlur={commitBar}
+              />
+              <button
+                className={s.ghostInk}
+                disabled={bar === bars.length - 1}
+                onClick={() => onChange(shiftStart(cut, bars, 1))}
+                aria-label="A bar later"
+              >
+                Bar ▶
+              </button>
+              <span className={s.cutTime}>
+                Bar {bar + 1} · {clock(bars[bar])}
+              </span>
+            </div>
+          )}
+          <div className={s.songRow}>
+            <label className={s.songLabel} htmlFor="song-volume">
+              Volume
+            </label>
+            <input
+              id="song-volume"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volume}
+              aria-valuetext={`${volume}%`}
+              onChange={(e) => setDraftVolume(Number(e.target.value))}
+              onPointerUp={commitVolume}
+              onKeyUp={commitVolume}
+              onBlur={commitVolume}
+            />
+            <span className={s.cutTime}>{volume}%</span>
+          </div>
+          <div className={s.songRow}>
+            <label className={s.songLabel}>
+              Fade in{" "}
+              <select value={mix.fadeIn} onChange={(e) => setMix({ fadeIn: Number(e.target.value) })}>
+                {FADES.map((f) => (
+                  <option key={f} value={f}>
+                    {fadeLabel(f)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={s.songLabel}>
+              Fade out{" "}
+              <select value={mix.fadeOut} onChange={(e) => setMix({ fadeOut: Number(e.target.value) })}>
+                {FADES.map((f) => (
+                  <option key={f} value={f}>
+                    {fadeLabel(f)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className={s.paperHint}>
+            Moving the start re-snaps every cut to the beats from there. Each shot&apos;s sound setting still applies on
+            top of the volume.
+          </p>
+        </>
+      )}
+    </fieldset>
   );
 }

@@ -181,7 +181,14 @@ export type Preview = { status: "working" | "done" | "failed" | null; path: stri
 export async function cutReadiness(
   supabase: Supabase,
   cut: Pick<CutRow, "series_id" | "episode_ids" | "song_file_id">,
-): Promise<Readiness & { videos: Record<string, string>; previews: Record<string, Preview>; beats: number[] }> {
+): Promise<
+  Readiness & {
+    videos: Record<string, string>;
+    previews: Record<string, Preview>;
+    beats: number[];
+    downbeats: number[];
+  }
+> {
   const [{ data: eps }, { data: videos }, { data: script }] = await Promise.all([
     supabase.from("episodes").select("id, number").in("id", cut.episode_ids),
     supabase
@@ -238,6 +245,7 @@ export async function cutReadiness(
   );
   const noted = new Set((notes ?? []).map((n) => n.file_id));
   const beats = (song?.result as { beats?: unknown[] } | null)?.beats;
+  const downbeats = (song?.result as { downbeats?: unknown[] } | null)?.downbeats;
   return {
     episodes: (eps ?? [])
       .map((e) => {
@@ -256,5 +264,9 @@ export async function cutReadiness(
     previews,
     beats:
       song?.status === "done" && Array.isArray(beats) ? beats.filter((b): b is number => typeof b === "number") : [],
+    downbeats:
+      song?.status === "done" && Array.isArray(downbeats)
+        ? downbeats.filter((b): b is number => typeof b === "number")
+        : [],
   };
 }

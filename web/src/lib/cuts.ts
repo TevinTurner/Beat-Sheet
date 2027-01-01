@@ -127,7 +127,23 @@ export type ShotItem = {
 };
 export type CardItem = { type: "card"; length: number };
 export type CutItem = ShotItem | CardItem;
-export type CutFile = { v: typeof CUT_FILE_VERSION; songStart: number; items: CutItem[] };
+/** How the song sits under the cut: its level (0 to 1) and fades in seconds. Missing means full, no fades. */
+export type SongMix = { volume: number; fadeIn: number; fadeOut: number };
+export type CutFile = { v: typeof CUT_FILE_VERSION; songStart: number; items: CutItem[]; song?: SongMix };
+export const FADES = [0, 0.5, 1, 2] as const;
+export const FULL_SONG: SongMix = { volume: 1, fadeIn: 0, fadeOut: 0 };
+
+export function songMix(cut: CutFile): SongMix {
+  return cut.song ?? FULL_SONG;
+}
+
+/** The song's level `t` seconds into a cut of `length` seconds: its volume, faded in and out. */
+export function songLevel(mix: SongMix, t: number, length: number): number {
+  let level = mix.volume;
+  if (mix.fadeIn > 0 && t < mix.fadeIn) level *= Math.max(0, t / mix.fadeIn);
+  if (mix.fadeOut > 0 && t > length - mix.fadeOut) level *= Math.max(0, (length - t) / mix.fadeOut);
+  return Math.min(1, Math.max(0, level));
+}
 
 /** A new cut, before its first cut is made. */
 export function emptyCut(): CutFile {
@@ -156,6 +172,12 @@ export function checkCut(cut: unknown, videos: Record<string, { duration: number
   if (!Array.isArray(c.items)) return ["The cut has no list of shots."];
   if (c.items.length > MAX_ITEMS) return [`A cut can hold up to ${MAX_ITEMS} shots and cards.`];
   const problems: string[] = [];
+  if (c.song !== undefined) {
+    const m = c.song as Partial<SongMix> | null;
+    if (!m || !num(m.volume) || m.volume < 0 || m.volume > 1) problems.push("The song's volume isn't valid.");
+    if (!m || !num(m.fadeIn) || !num(m.fadeOut) || m.fadeIn < 0 || m.fadeOut < 0 || m.fadeIn > 5 || m.fadeOut > 5)
+      problems.push("The song's fades aren't valid.");
+  }
   c.items.forEach((item, i) => {
     const at = `Item ${i + 1}`;
     if (!item || typeof item !== "object") return problems.push(`${at} isn't a shot or a card.`);

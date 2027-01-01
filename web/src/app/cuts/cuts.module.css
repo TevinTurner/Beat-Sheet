@@ -658,3 +658,44 @@
   border-color: var(--safelight);
   box-shadow: inset 0 0 0 1px var(--safelight);
 }
+
+/* The song under the cut */
+.songPanel {
+  margin: 4px 0 12px;
+  padding: 10px 12px 4px;
+  border: 1px solid #d6ccb5;
+  border-radius: 6px;
+  background: #f4eedf;
+}
+.songPanel legend {
+  padding: 0 4px;
+  font-family: var(--font-type), monospace;
+  font-weight: 700;
+}
+.songRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.songRow select {
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #cfc5ae;
+  border-radius: 4px;
+  background: #fbf8f0;
+  color: var(--ink);
+  font: inherit;
+}
+.songRow input[type="range"] {
+  flex: 1 1 140px;
+  accent-color: var(--ink);
+}
+.songLabel {
+  font-weight: 700;
+}
+.songLabel select {
+  margin-left: 4px;
+  font-weight: 400;
+}
