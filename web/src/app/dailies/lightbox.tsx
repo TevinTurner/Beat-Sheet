@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DailiesStill } from "@/lib/dailies-data";
-import { allowedDescription, formatBytes, guessKind, MAX_BATCH, MAX_FILE_BYTES } from "@/lib/files";
 import { compilePrompt, missingFrom, type MergeBrief } from "@/lib/soul-cinema";
-import { post } from "../cuts/cut-ui";
+import type { SavedMerge } from "@/lib/soul-merges";
+import { send } from "../cuts/cut-ui";
 import lib from "../library/library.module.css";
-import { hashFile, sendFile, type Prepared } from "../library/upload";
+import { addFiles } from "../library/upload";
 import { Viewer } from "../library/viewer";
 import s from "./dailies.module.css";
 
@@ -20,27 +20,48 @@ const EMPTY: MergeBrief = {
   facialExpressionAndBlocking: "",
 };
 
+const briefOf = (m: SavedMerge): MergeBrief => ({
+  characterAStillId: m.characterAStillId,
+  characterBStillId: m.characterBStillId,
+  location: m.location,
+  wardrobeMode: m.wardrobeMode,
+  customWardrobeDescription: m.customWardrobeDescription ?? "",
+  facialExpressionAndBlocking: m.facialExpressionAndBlocking,
+});
+
+/** How long after the last keystroke a prompt is saved. */
+const SAVE_MS = 800;
+
 /**
  * The Lightbox: every still on one wall. Choose one for each character, describe the scene, copy the
- * Soul Cinema prompt into Higgsfield, then drop the finished still back in here.
+ * Soul Cinema prompt into Higgsfield, then drop the finished still back in here. A finished prompt saves
+ * itself, so it's still here next time.
  */
 export function Lightbox({
   stills,
   series,
+  merges,
   failed,
   storageEndpoint,
   publishableKey,
 }: {
   stills: DailiesStill[];
   series: { id: string; title: string }[];
+  /** The saved prompts, newest first; null if they couldn't be read. */
+  merges: SavedMerge[] | null;
   failed: boolean;
   storageEndpoint: string;
   publishableKey: string;
 }) {
   const router = useRouter();
-  const [seriesId, setSeriesId] = useState(series[0]?.id ?? "");
+  const latest = merges?.find((m) => series.some((x) => x.id === m.seriesId));
+  const [seriesId, setSeriesId] = useState(latest?.seriesId ?? series[0]?.id ?? "");
   const [viewing, setViewing] = useState<string | null>(null);
-  const [brief, setBrief] = useState<MergeBrief>(EMPTY);
+  const [brief, setBrief] = useState<MergeBrief>(latest ? briefOf(latest) : EMPTY);
+  const [saved, setSaved] = useState<SavedMerge[]>(merges ?? []);
+  /** The saved prompt the form is showing, once it has one. */
+  const [openId, setOpenId] = useState<string | null>(latest?.mergeId ?? null);
+  const [saving, setSaving] = useState<"saving" | "saved" | "failed" | null>(null);
   const [copied, setCopied] = useState<"yes" | "by hand" | null>(null);
   const [upload, setUpload] = useState<{ busy: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,13 +70,78 @@ export function Lightbox({
   const promptBox = useRef<HTMLTextAreaElement>(null);
 
   const shown = stills.filter((f) => f.series_id === seriesId);
+  const mine = saved.filter((m) => m.seriesId === seriesId);
   const missing = missingFrom(brief);
   const prompt = missing ? "" : compilePrompt(brief);
   const nameOf = (id: string) => stills.find((f) => f.id === id)?.original_name;
 
+  // Saves run one after another, so a new prompt is made once and then changed.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const open = useRef<string | null>(latest?.mergeId ?? null);
+  const waiting = useRef<{ brief: MergeBrief; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const save = useCallback(() => {
+    const next = waiting.current;
+    if (!next) return;
+    clearTimeout(next.timer);
+    waiting.current = null;
+    queue.current = queue.current.then(async () => {
+      setSaving("saving");
+      try {
+        const id = open.current;
+        const { merge } = (await send(
+          id ? "PATCH" : "POST",
+          id ? `/api/soul-merges/${id}` : "/api/soul-merges",
+          next.brief,
+        )) as { merge: SavedMerge };
+        open.current = merge.mergeId;
+        setOpenId(merge.mergeId);
+        setSaved((all) => [merge, ...all.filter((m) => m.mergeId !== merge.mergeId)]);
+        setSaving("saved");
+      } catch (err) {
+        setSaving("failed");
+        setError(err instanceof Error ? err.message : "Couldn't save the prompt.");
+      }
+    });
+  }, []);
+  // Leaving the page saves what's still waiting.
+  useEffect(() => {
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [save]);
+
+  function show(merge: SavedMerge | null) {
+    save();
+    void queue.current.then(() => {
+      open.current = merge?.mergeId ?? null;
+      setOpenId(open.current);
+      setBrief(merge ? briefOf(merge) : EMPTY);
+      if (merge) setSeriesId(merge.seriesId);
+      setSaving(null);
+      setCopied(null);
+    });
+  }
+
+  async function forget(id: string) {
+    setError(null);
+    try {
+      await send("DELETE", `/api/soul-merges/${id}`, {});
+      setSaved((all) => all.filter((m) => m.mergeId !== id));
+      if (open.current === id) show(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't delete the prompt.");
+    }
+  }
+
   function change(patch: Partial<MergeBrief>) {
-    setBrief((b) => ({ ...b, ...patch }));
+    const next = { ...brief, ...patch };
+    setBrief(next);
     setCopied(null);
+    setSaving(null);
+    if (waiting.current) clearTimeout(waiting.current.timer);
+    waiting.current = missingFrom(next) ? null : { brief: next, timer: setTimeout(save, SAVE_MS) };
   }
 
   function toggle(key: "characterAStillId" | "characterBStillId", id: string) {
@@ -63,6 +149,7 @@ export function Lightbox({
   }
 
   async function copy() {
+    save();
     try {
       await navigator.clipboard.writeText(prompt);
       setCopied("yes");
@@ -76,30 +163,23 @@ export function Lightbox({
     const files = [...(list ?? [])];
     if (!files.length || upload?.busy) return;
     setError(null);
-    const wrong = files.find((f) => guessKind(f.name) !== "still");
-    if (wrong) return setError(`${wrong.name} can't go here. The Lightbox takes ${allowedDescription("still")}.`);
-    const big = files.find((f) => f.size > MAX_FILE_BYTES);
-    if (big) return setError(`${big.name} is ${formatBytes(big.size)}. The limit is ${formatBytes(MAX_FILE_BYTES)}.`);
-    if (files.length > MAX_BATCH) return setError(`Up to ${MAX_BATCH} stills at a time.`);
-    let done = 0;
-    const progress = () => `Uploading ${done + 1} of ${files.length}…`;
-    setUpload({ busy: true, text: progress() });
+    setUpload({ busy: true, text: "Uploading…" });
     try {
-      const hashes = await Promise.all(files.map(hashFile));
-      const { items } = (await post("/api/uploads", {
-        seriesId,
-        items: files.map((f, i) => ({ name: f.name, size: f.size, kind: "still", episode: null, hash: hashes[i] })),
-      })) as { items: Prepared[] };
-      for (const [i, item] of items.entries()) {
-        setUpload({ busy: true, text: progress() });
-        await sendFile(files[i], item, storageEndpoint, publishableKey, () => {});
-        const result = (await post(`/api/uploads/${item.id}/complete`, {})) as { status: string; reason?: string };
-        if (result.status !== "ready") throw new Error(`${files[i].name}: ${result.reason ?? "The file was refused."}`);
-        done++;
+      const ids = await addFiles(files, { seriesId, kind: "still", endpoint: storageEndpoint, publishableKey }, (text) =>
+        setUpload({ busy: true, text }),
+      );
+      // One still back after copying a prompt is that prompt's picture.
+      const made = ids.length === 1 && copied && open.current ? open.current : null;
+      if (made) {
+        const { merge } = (await send("PATCH", `/api/soul-merges/${made}`, { uploadedStillFileId: ids[0] })) as {
+          merge: SavedMerge;
+        };
+        setSaved((all) => all.map((m) => (m.mergeId === made ? merge : m)));
       }
-      setUpload({ busy: false, text: done === 1 ? "Added 1 still." : `Added ${done} stills.` });
+      const count = ids.length === 1 ? "Added 1 still" : `Added ${ids.length} stills`;
+      setUpload({ busy: false, text: made ? `${count}, kept with its prompt.` : `${count}.` });
     } catch (err) {
-      setUpload(done ? { busy: false, text: `Added ${done} of ${files.length} stills.` } : null);
+      setUpload(null);
       setError(err instanceof Error ? err.message : "The upload stopped. Try again.");
     }
     router.refresh();
@@ -140,8 +220,9 @@ export function Lightbox({
               value={seriesId}
               disabled={upload?.busy}
               onChange={(e) => {
-                setSeriesId(e.target.value);
-                change({ characterAStillId: "", characterBStillId: "" });
+                const to = e.target.value;
+                show(saved.find((m) => m.seriesId === to) ?? null);
+                setSeriesId(to);
               }}
             >
               {series.map((x) => (
@@ -271,7 +352,41 @@ export function Lightbox({
         <p className={lib.muted} role="status">
           {copied === "yes" && "Copied. Paste it into Higgsfield with both stills attached, A first."}
           {copied === "by hand" && "The browser didn't allow copying. The prompt is selected: copy it from there."}
+          {!copied && saving === "saving" && "Saving…"}
+          {!copied && saving === "saved" && "Saved."}
+          {!copied && saving === "failed" && "Not saved. Change something to try again."}
         </p>
+        {merges === null ? (
+          <p className={lib.error}>Couldn&apos;t load your saved prompts. Reload the page to try again.</p>
+        ) : (
+          mine.length > 0 && (
+            <div className={s.saved}>
+              <div className={s.savedHead}>
+                <h3>Saved prompts</h3>
+                <button onClick={() => show(null)} disabled={openId === null && brief === EMPTY}>
+                  Start a new one
+                </button>
+              </div>
+              <ul>
+                {mine.map((m) => (
+                  <li key={m.mergeId}>
+                    <button aria-pressed={m.mergeId === openId} onClick={() => show(m)}>
+                      {m.location}
+                      <span>
+                        {nameOf(m.characterAStillId) ?? "A removed still"} and{" "}
+                        {nameOf(m.characterBStillId) ?? "a removed still"}
+                        {m.uploadedStillFileId && nameOf(m.uploadedStillFileId) && " · still added"}
+                      </span>
+                    </button>
+                    <button aria-label={`Delete the prompt for ${m.location}`} onClick={() => forget(m.mergeId)}>
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        )}
       </section>
 
       {viewing && <Viewer files={shown} startId={viewing} onClose={() => setViewing(null)} />}

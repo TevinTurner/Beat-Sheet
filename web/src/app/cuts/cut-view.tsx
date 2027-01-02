@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../library/bulk-ui";
@@ -123,6 +124,11 @@ export function CutView({
   );
   const settingsButtons = (
     <div className={editor ? e.stack : s.buttons}>
+      {editor && (
+        <Link className={e.wide} href={`/cuts/${cut.id}/abc`}>
+          A, B and C versions
+        </Link>
+      )}
       <button className={editor ? e.wide : s.ghost} onClick={() => setEditing(true)} disabled={state === "working"}>
         Change settings
       </button>

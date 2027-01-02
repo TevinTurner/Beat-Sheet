@@ -10,7 +10,7 @@ import subprocess  # noqa: S404 (fixed ffmpeg arguments; no shell, no user text)
 from pathlib import Path
 
 # Kinds that get a picture. Scripts and songs keep their marked tiles in the app.
-THUMB_KINDS = frozenset({"still", "episode", "logo"})
+THUMB_KINDS = frozenset({"still", "episode", "logo", "inspo"})
 THUMB_WIDTH = 480
 VIDEO_POINT = 0.10
 FFMPEG = shutil.which("ffmpeg") or "/usr/bin/ffmpeg"

@@ -10,13 +10,14 @@ Modal imports so it can be tested with a fake database.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from typing import Any
 
 # US dollars per million tokens: input, output, cache read, cache write (5-minute).
 PRICES: dict[str, tuple[float, float, float, float]] = {
     "claude-opus-5-6": (4.00, 20.00, 0.20, 5.00),
 }
+SEARCH_USD = 0.01  # each web search Claude runs, on top of the tokens its results add
 BATCH_DISCOUNT = 0.5  # the Batch API is half price on every part of the bill
 
 # How each model is named on Anthropic's pricing page, for the price check in setup_check.py.
@@ -36,6 +37,11 @@ class Usage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    web_searches: int = 0
+
+    def __add__(self, other: "Usage") -> "Usage":
+        """Both calls' usage, for an answer that took more than one."""
+        return Usage(*(a + b for a, b in zip(astuple(self), astuple(other), strict=True)))
 
     @classmethod
     def from_response(cls, usage: Any) -> "Usage":
@@ -45,11 +51,22 @@ class Usage:
             v = usage.get(name) if isinstance(usage, dict) else getattr(usage, name, None)
             return int(v or 0)
 
+        tools = (
+            usage.get("server_tool_use")
+            if isinstance(usage, dict)
+            else getattr(usage, "server_tool_use", None)
+        )
+        searches = (
+            tools.get("web_search_requests")
+            if isinstance(tools, dict)
+            else getattr(tools, "web_search_requests", None)
+        )
         return cls(
             input_tokens=get("input_tokens"),
             output_tokens=get("output_tokens"),
             cache_read_tokens=get("cache_read_input_tokens"),
             cache_write_tokens=get("cache_creation_input_tokens"),
+            web_searches=int(searches or 0),
         )
 
 
@@ -66,6 +83,7 @@ def cost_usd(model: str, usage: Usage, batch: bool = False) -> float:
     ) / 1_000_000
     if batch:
         total *= BATCH_DISCOUNT
+    total += usage.web_searches * SEARCH_USD  # never discounted
     return round(total, 4)
 
 

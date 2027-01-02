@@ -248,6 +248,19 @@ class Supabase:
         )
         res.raise_for_status()
 
+    def director_job(self, job_id: str) -> dict | None:
+        return self._one("director_jobs", job_id)
+
+    def save_director_job(self, job_id: str, fields: dict) -> None:
+        """Reports progress on a creative director job, unless the web app has already closed it."""
+        res = self.http.patch(
+            f"{self.url}/rest/v1/director_jobs",
+            params={"id": f"eq.{job_id}", "status": "eq.working"},
+            json={**fields, "updated_at": datetime.now(UTC).isoformat()},
+            headers={"prefer": "return=minimal"},
+        )
+        res.raise_for_status()
+
     def latest_cut_version(self, cut_id: str) -> dict | None:
         """The newest version of a cut: {number, cut}."""
         got = self._rows(

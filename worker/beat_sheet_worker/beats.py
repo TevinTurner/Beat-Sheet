@@ -31,6 +31,31 @@ def tempo(beats: list[float]) -> float | None:
     return round(60 / mean(steady), 1)
 
 
+def energy_marks(signal, downbeats: list[float], rate: int = SAMPLE_RATE) -> dict:
+    """Where a slow intro ends and where the song drops, both on a downbeat, from how loud each bar is.
+
+    The intro ends at the first bar at least 40% as loud as the typical one (a verse is often half a
+    chorus). The drop is the biggest step up between the four bars before a downbeat and the
+    four after. None when there's too little to go on, or nothing in the song steps up.
+    """
+    import numpy as np
+
+    bars = []
+    for a, b in zip(downbeats, downbeats[1:], strict=False):
+        part = signal[int(a * rate) : int(b * rate)]
+        bars.append(float(np.sqrt(np.mean(np.square(part)))) if len(part) else 0.0)
+    if len(bars) < 8 or max(bars) <= 0:
+        return {"intro_ends_at": None, "drop_at": None}
+    typical = median(bars)
+    intro = next((i for i, v in enumerate(bars) if v >= 0.4 * typical), 0)
+    steps = [(mean(bars[i : i + 4]) - mean(bars[i - 4 : i]), i) for i in range(4, len(bars) - 3)]
+    step, at = max(steps) if steps else (0.0, 0)
+    return {
+        "intro_ends_at": downbeats[intro],
+        "drop_at": downbeats[at] if step >= 0.15 * typical else None,
+    }
+
+
 def decode(path: Path):
     """The song as mono float32 samples at SAMPLE_RATE (at most MAX_SECONDS)."""
     import numpy as np
@@ -63,17 +88,19 @@ def decode(path: Path):
 
 
 def find_beats(path: Path, model: Path = MODEL) -> dict:
-    """{"duration", "bpm", "beats", "downbeats", "tool"}, times in seconds."""
+    """{"duration", "bpm", "beats", "downbeats", "intro_ends_at", "drop_at", "tool"}, times in seconds."""
     from beat_this.inference import Audio2Beats
 
     signal = decode(path)
     finder = Audio2Beats(checkpoint_path=str(model), device="cpu")
     beats, downbeats = finder(signal, SAMPLE_RATE)
     beats = [round(float(b), 3) for b in beats]
+    downbeats = [round(float(d), 3) for d in downbeats]
     return {
         "duration": round(len(signal) / SAMPLE_RATE, 3),
         "bpm": tempo(beats),
         "beats": beats,
-        "downbeats": [round(float(d), 3) for d in downbeats],
+        "downbeats": downbeats,
+        **energy_marks(signal, downbeats),
         "tool": TOOL,
     }

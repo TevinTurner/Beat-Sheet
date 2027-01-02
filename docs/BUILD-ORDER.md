@@ -58,7 +58,17 @@ Built on a branch, beside the plan above:
 - **The ending is checked again on every save**, against its marker as it stands now, so moving the marker also covers cuts made before.
 - **Dailies**, a new section with two tabs. The **Lightbox** shows a series' stills, writes the Soul Cinema prompt to copy into Higgsfield, and takes the finished still back. Beat Sheet still makes no images. The **Screening Room** plays up to three cuts under A, B and C.
 - **To go live, in this order:** apply `20270102010000_cut_formats.sql`, redeploy the worker, then merge.
-- **Not built yet:** anything that makes the A/B/C variants in `web/src/schemas/beatSheetExtensions.ts`. When it is, each one goes through `stampVariant` (`web/src/lib/locked-ending.ts`).
+
+## The creative director (January 2, 2027)
+
+Makes the A, B and C cuts planned above, from a cut's page:
+
+- **Research** on a trope, once, with three or four styles to click. Inspiration can be a link (Claude reads the page's words only) or a file (a trailer's cuts are measured).
+- **Music:** an opening song, a second for the climax, and a riser. With none, the app links to Pixabay searches and takes the download. It can't fetch tracks itself: Pixabay's API has no audio, and Freesound's is for non-commercial use.
+- **Every answer is checked** in code: the ending and held-back shots are stripped, overlays kept to two in B, sound never borrowed from a hidden shot. What can't be fixed goes back to Claude, twice at most.
+- **Saved Soul Cinema prompts** in the Lightbox.
+- **To go live, in this order:** apply `20270103010000_creative_director.sql`, redeploy the worker, then merge.
+- **Not built yet:** drawing the overlays (planned and listed, not shown), exporting these cuts, and the poster and collage halves of `BeatSheetStudioBundleSchema`.
 
 ## At a glance
 

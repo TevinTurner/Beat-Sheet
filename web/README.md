@@ -22,4 +22,9 @@ Settings are listed by name in `.env.example`; values go in Vercel or a local `.
 - `src/app/page.tsx` and `src/app/auth/*`: sign-in with Google, the callback, sign-out.
 - `src/app/api/*`: new series and folders, reserving uploads, checking a finished upload, moving and deleting files.
 - `src/app/library/*`: the Library. Narrow windows (under 1,000 px) get the menu button and slide-in menu; file rows rearrange with container queries so every control stays reachable. "Logos" (next to All files) shows once there's a logo.
+- `src/agents/creativeDirectorAgent.ts`: the creative director. Writes each request to Claude and checks each answer; no network and no database, so it's all covered by tests. The worker makes the paid call.
+- `src/lib/director-data.ts` and `director-run.ts`: load what the agent needs, and run its steps as rows in `director_jobs` (one at a time per cut). `POST /api/cuts/[id]/director` starts a step; the page calls it with `collect` to check an answer that has come back.
+- `src/lib/audio-router.ts` and `variant-play.ts`: where each song starts, swaps, dips and goes silent, and the same as levels for the player.
+- `src/app/cuts/[id]/abc/*`: pick a style, music and inspiration, then make A, B and C. They play in Dailies, Screening Room (`?tab=screening&set=<cut>`).
+- `src/lib/soul-merges.ts`: the Lightbox's saved Soul Cinema prompts, always compiled on the server.
 - `src/app/library/upload.ts`: resumable uploads straight to Supabase Storage (6 MB pieces, signed per path).

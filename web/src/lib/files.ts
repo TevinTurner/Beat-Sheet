@@ -1,13 +1,14 @@
 /** What can go in the vault, how it's recognised, and how it's filed. No server or browser APIs here. */
 
-export const KINDS = ["episode", "still", "song", "logo"] as const;
+export const KINDS = ["episode", "still", "song", "logo", "inspo"] as const;
 /** What can be uploaded to the library. Watermark logos go in Settings → Watermarks instead. */
 export const UPLOAD_KINDS = ["episode", "still", "song"] as const;
 /**
  * Kinds that always belong to the whole series, never a season or episode: its songs, which any
- * episode's promo can use.
+ * episode's promo can use, and inspiration (a trailer, poster or collage to take ideas from, added
+ * from a cut's A, B and C page).
  */
-export const SERIES_WIDE_KINDS: readonly string[] = ["song"];
+export const SERIES_WIDE_KINDS: readonly string[] = ["song", "inspo"];
 export const isSeriesWide = (kind: string) => SERIES_WIDE_KINDS.includes(kind);
 export type Kind = (typeof KINDS)[number];
 
@@ -16,6 +17,7 @@ export const KIND_LABEL: Record<Kind, string> = {
   still: "Still",
   song: "Song",
   logo: "Logo",
+  inspo: "Inspiration",
 };
 
 /** The Free plan's cap; raised with Supabase Pro in milestone 4. Matches the bucket's limit. */
@@ -43,6 +45,7 @@ const ALLOWED: Record<Kind, Detected[]> = {
   still: ["jpeg", "png", "webp"],
   song: ["mp3", "wav", "m4a", "aac"],
   logo: ["png", "webp"],
+  inspo: ["mp4", "mov", "jpeg", "png", "webp"],
 };
 
 const EXTENSIONS: Record<string, { kind: Kind; detected: Detected }> = {
@@ -148,6 +151,7 @@ export function allowedDescription(kind: Kind): string {
     still: "a JPEG, PNG or WebP image",
     song: "an MP3, WAV, M4A or AAC file",
     logo: "a PNG or WebP image (for transparency)",
+    inspo: "an MP4 or MOV video, or a JPEG, PNG or WebP image",
   };
   return names[kind];
 }
@@ -215,7 +219,7 @@ export const LINK_SECONDS = 10 * 60;
 export const THUMB_SECONDS = 60 * 60;
 
 /** Kinds the worker makes a thumbnail for. Songs keep their marked tiles. */
-export const THUMB_KINDS: readonly string[] = ["still", "episode", "logo"];
+export const THUMB_KINDS: readonly string[] = ["still", "episode", "logo", "inspo"];
 
 /** What the viewer shows for a file, from its kind and stored name. */
 export type ViewAs = "image" | "video" | "audio";

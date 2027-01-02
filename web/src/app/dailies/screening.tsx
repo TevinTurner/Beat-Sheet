@@ -15,10 +15,13 @@ const SLOTS = ["A", "B", "C"];
 export function ScreeningRoom({
   choices,
   screens,
+  sets,
   failed,
 }: {
   choices: CutChoice[];
   screens: (Screen | null)[];
+  /** Cuts with an A, B and C set to watch instead. */
+  sets: CutChoice[];
   failed: boolean;
 }) {
   const router = useRouter();
@@ -73,6 +76,19 @@ export function ScreeningRoom({
             ))}
           </select>
         </label>
+        {sets.length > 0 && (
+          <label className={s.inline}>
+            Or the versions of
+            <select value="" onChange={(e) => router.push(`/dailies?tab=screening&set=${e.target.value}`)}>
+              <option value="">Choose a cut</option>
+              {sets.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {screen ? (
         <Playing key={`${slot}:${screen.id}:${screen.version}`} screen={screen} />

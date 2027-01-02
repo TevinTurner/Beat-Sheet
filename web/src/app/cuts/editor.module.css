@@ -225,6 +225,7 @@
   color: var(--paper);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 .wide:hover:not(:disabled) {

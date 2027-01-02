@@ -1,4 +1,5 @@
 import "server-only";
+import type { DirectorRequest } from "../agents/creativeDirectorAgent";
 
 /** True when the worker's address and shared secret are set (in Vercel → Environment Variables). */
 export function workerReady(): boolean {
@@ -6,7 +7,7 @@ export function workerReady(): boolean {
 }
 
 /** Sends one request to the worker (Modal). The worker answers at once and does the work in the background. */
-async function callWorker(path: string, body: Record<string, string | boolean>): Promise<boolean> {
+async function callWorker(path: string, body: Record<string, unknown>): Promise<boolean> {
   const url = process.env.WORKER_URL?.trim();
   const secret = process.env.WORKER_SHARED_SECRET?.trim();
   if (!url || !secret) return false;
@@ -67,4 +68,9 @@ export function requestAngles(cutId: string): Promise<boolean> {
 /** Asks the worker to make a cut's first cut, with Claude's picks (`ai`) or without AI help. */
 export function requestFirstCut(cutId: string, ai: boolean, take = false): Promise<boolean> {
   return callWorker("/first-cut", { cutId, ai, take });
+}
+
+/** Sends one of the creative director's requests to Claude through the worker. The answer lands on the job's row. */
+export function requestDirector(jobId: string, request: DirectorRequest): Promise<boolean> {
+  return callWorker("/director", { jobId, request });
 }
