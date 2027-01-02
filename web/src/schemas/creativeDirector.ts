@@ -11,6 +11,8 @@ import { BeatSheetStudioBundleSchema, TropeCategorySchema, TropeStylePresetSchem
 export type Trope = z.infer<typeof TropeCategorySchema>;
 export type StylePreset = z.infer<typeof TropeStylePresetSchema>;
 
+/** The most a playbook keeps of each note written in sentences. */
+export const SENTENCES_MAX = 700;
 const words = (max: number) => z.string().trim().min(1).max(max);
 
 export const TropePlaybookSchema = z
@@ -19,10 +21,10 @@ export const TropePlaybookSchema = z
     /** How fast the strongest posts open and cut. */
     hookBySec: z.number().min(0.3).max(10),
     averageShotSec: z.number().min(0.3).max(15),
-    hookPacing: words(400),
+    hookPacing: words(SENTENCES_MAX),
     /** How far into a cut the music usually drops, from 0 to 1. */
     audioDropAt: z.number().min(0).max(1),
-    audioDropTiming: words(400),
+    audioDropTiming: words(SENTENCES_MAX),
     visualTrends: z.array(words(200)).min(1).max(6),
     musicMoods: z.array(words(60)).min(1).max(4),
     stylePresets: z.array(TropeStylePresetSchema).min(3).max(4),
@@ -41,9 +43,9 @@ export const InspoReadingSchema = z.object({
   averageShotSec: z.number().positive().max(3600).nullable(),
   hookBySec: z.number().nonnegative().max(3600).nullable(),
   cutsInFirst3Sec: z.number().int().nonnegative().nullable(),
-  pacing: words(400),
-  layout: words(400),
-  look: words(400),
+  pacing: words(SENTENCES_MAX),
+  layout: words(SENTENCES_MAX),
+  look: words(SENTENCES_MAX),
 });
 export type InspoReading = z.infer<typeof InspoReadingSchema>;
 

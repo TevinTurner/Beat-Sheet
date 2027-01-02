@@ -22,6 +22,7 @@ import {
   VARIANT_IDS,
   variantsProblem,
   variantsRequest,
+  wholeSentences,
   type VariantContext,
 } from "./creativeDirectorAgent";
 
@@ -205,6 +206,9 @@ describe("A, B and C", () => {
   it("won't ask at all when too little is safe to show", () => {
     const few = { pool: pool.slice(0, 2), markers, format: "teaser" as const };
     expect(variantsProblem(few)).toMatch(/8 are safe/);
+    const near = { ...few, pool: [{ ...pool[0], start: 0, end: 9.875 }], format: "teaser_15s" as const };
+    const [need, have] = (variantsProblem({ ...near, markers: new Map() }) ?? "").match(/[\d.]+(?= (seconds|are))/g) ?? [];
+    expect(Number(need)).toBeGreaterThan(Number(have));
     expect(variantsProblem({ ...few, format: "promo" })).toBeNull();
     expect(variantsProblem(context())).toBeNull();
   });
@@ -368,6 +372,16 @@ describe("the playbook", () => {
     expect(got.ok.stylePresets.map((p) => p.presetId)).toEqual([1, 2, 3, 4].map((n) => `first_spark_${n}`));
     expect(got.ok).toMatchObject({ hookBySec: 0.3, audioDropAt: 0.62, visualTrends: ["golden light", "close hands"] });
     expect(checkPlaybook({ ...raw, stylePresets: raw.stylePresets.slice(0, 2) }, "first_spark")).toHaveProperty("issues");
+  });
+
+  it("never leaves a note stopping mid-sentence", () => {
+    const long = `Cut every 2.3 seconds. ${"Hold the look a little longer ".repeat(40)}`;
+    expect(wholeSentences(long, 700)).toBe("Cut every 2.3 seconds.");
+    expect(wholeSentences("They open on a look. The rest is my", 700)).toBe("They open on a look.");
+    expect(wholeSentences("Fast cuts throughout", 700)).toBe("Fast cuts throughout");
+    expect(wholeSentences("a".repeat(900), 700)).toHaveLength(700);
+    const got = checkPlaybook({ ...raw, hookPacing: long }, "first_spark");
+    expect("ok" in got && got.ok.hookPacing).toBe("Cut every 2.3 seconds.");
   });
 
   it("never allows overlays on grounded drama", () => {

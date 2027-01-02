@@ -5,6 +5,7 @@ import {
   researchRequest,
   tropeRequest,
   VARIANT_IDS,
+  wholeSentences,
   variantsProblem,
   variantsRequest,
   type Inspo,
@@ -15,6 +16,7 @@ import {
 import { TropeCategorySchema } from "../schemas/beatSheetExtensions";
 import {
   InspoReadingSchema,
+  SENTENCES_MAX,
   TropePlaybookSchema,
   VideoSetSchema,
   type InspoReading,
@@ -72,7 +74,12 @@ export async function loadPlaybooks(supabase: Client): Promise<Partial<Record<Tr
     const read = TropePlaybookSchema.safeParse(row.playbook);
     if (read.success && read.data.trope === row.trope)
       out[read.data.trope] = {
-        playbook: read.data,
+        // Ones saved before notes were kept whole can stop mid-sentence.
+        playbook: {
+          ...read.data,
+          hookPacing: wholeSentences(read.data.hookPacing, SENTENCES_MAX),
+          audioDropTiming: wholeSentences(read.data.audioDropTiming, SENTENCES_MAX),
+        },
         sources: readSources(row.sources),
         researchedAt: row.researched_at,
       };

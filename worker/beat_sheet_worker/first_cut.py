@@ -25,7 +25,7 @@ from collections.abc import Callable
 from statistics import median
 from typing import Any
 
-from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable, _items, _short
+from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable, _items, _short, claude_problem
 from beat_sheet_worker.usage import CapReached, Usage, estimate_usd, guarded_call
 
 EFFORT = "medium"  # short creative calls on text the app has already checked
@@ -620,8 +620,9 @@ def run_angles(db, cut_id: str, client, ask: Callable = ask_claude) -> str:
     except NotUsable as err:
         save({"job_status": "failed", "job_error": str(err)})
         return "failed"
-    except Exception:
-        save({"job_status": "failed", "job_error": "Couldn't reach Claude. Try again in a minute."})
+    except Exception as err:
+        why = claude_problem(err, "Couldn't reach Claude. Try again in a minute.")
+        save({"job_status": "failed", "job_error": why})
         raise
     angles = clean_angles(raw)
     if not angles:
@@ -677,8 +678,9 @@ def run_first_cut(db, cut_id: str, client, ai: bool, ask: Callable = ask_claude,
         except NotUsable as err:
             save({"job_status": "failed", "job_error": str(err)})
             return "failed"
-        except Exception:
-            save({"job_status": "failed", "job_error": "Couldn't reach Claude. Try again in a minute."})
+        except Exception as err:
+            why = claude_problem(err, "Couldn't reach Claude. Try again in a minute.")
+            save({"job_status": "failed", "job_error": why})
             raise
         picks = clean_picks(raw, pool)
         if not picks:

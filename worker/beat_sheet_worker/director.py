@@ -19,7 +19,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable
+from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable, claude_problem
 from beat_sheet_worker.first_cut import STOP_MESSAGES
 from beat_sheet_worker.usage import SEARCH_USD, CapReached, Usage, estimate_usd, guarded_call
 
@@ -318,8 +318,9 @@ def run_director(
     except NotUsable as err:
         save({"status": "failed", "error": str(err)})
         return "failed"
-    except Exception:
-        save({"status": "failed", "error": "Couldn't finish this step with Claude. Try again in a minute."})
+    except Exception as err:
+        why = claude_problem(err, "Couldn't finish this step with Claude. Try again in a minute.")
+        save({"status": "failed", "error": why})
         raise
     save({"status": "answered", "answer": {**answer, "measured": measured}})
     return "answered"

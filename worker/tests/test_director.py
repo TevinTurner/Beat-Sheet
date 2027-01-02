@@ -8,7 +8,7 @@ import pytest
 
 from beat_sheet_worker import director as d
 from beat_sheet_worker.beats import energy_marks
-from beat_sheet_worker.claude import NotUsable
+from beat_sheet_worker.claude import NotUsable, claude_problem
 from beat_sheet_worker.usage import CapReached, Usage, cost_usd
 
 REQ = {
@@ -222,3 +222,32 @@ def test_energy_marks_find_the_intro_and_the_drop():
     flat = np.full(48 * rate, 0.5)
     assert energy_marks(flat, downbeats, rate) == {"intro_ends_at": 0.0, "drop_at": None}
     assert energy_marks(flat, downbeats[:3], rate) == {"intro_ends_at": None, "drop_at": None}
+
+
+@pytest.mark.parametrize(
+    "status,said,expected",
+    [
+        (401, "invalid x-api-key", "key saved in Modal"),
+        (400, "Your credit balance is too low", "out of credit"),
+        (400, "You have reached your specified API usage limits", "spending limit"),
+        (400, "web search is not enabled for this organization", "under Capabilities"),
+        (403, "forbidden", "isn't allowed"),
+        (429, "rate limited", "busy"),
+        (529, "overloaded", "busy"),
+        (400, "output_config: bad schema", "fix in Beat Sheet"),
+    ],
+)
+def test_claudes_refusals_say_what_to_do(status, said, expected):
+    import anthropic
+    import httpx2
+
+    response = httpx2.Response(
+        status, request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    )
+    why = claude_problem(anthropic.APIStatusError(said, response=response, body=None), "other")
+    assert expected in why
+    assert len(why) <= 300
+
+
+def test_other_errors_keep_their_own_message():
+    assert claude_problem(RuntimeError("credit balance"), "other") == "other"

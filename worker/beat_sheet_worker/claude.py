@@ -25,6 +25,29 @@ class NotUsable(Exception):
         self.usage = usage
 
 
+def claude_problem(err: Exception, otherwise: str) -> str:
+    """Why Claude's API refused a request, in plain words the owner can act on, or `otherwise` when
+    the error isn't one of Claude's. Claude's own wording stays in the worker's log."""
+    import anthropic
+
+    if not isinstance(err, anthropic.APIStatusError):
+        return otherwise
+    status, said = err.status_code, str(err).lower()
+    if status == 401:
+        return "Claude refused the Anthropic key saved in Modal. Replace it there, then redeploy the worker."
+    if status == 402 or "credit balance" in said:
+        return "Your Anthropic account is out of credit. Add some in the Anthropic Console, then try again."
+    if "usage limit" in said:
+        return "Your Anthropic account has reached its own spending limit. Raise it in the Anthropic Console."
+    if status == 400 and "not enabled" in said and ("web search" in said or "web fetch" in said):
+        return "Web search or web fetch is off in the Anthropic Console. Turn both on under Capabilities."
+    if status == 403:
+        return "The Anthropic key saved in Modal isn't allowed to do this. Check it in the Anthropic Console."
+    if status == 429 or status >= 500:
+        return "Claude is busy right now. Try again in a few minutes."
+    return "Claude refused this request. Trying again won't help: it needs a fix in Beat Sheet."
+
+
 def _short(text: Any, limit: int = TEXT_MAX) -> str:
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
