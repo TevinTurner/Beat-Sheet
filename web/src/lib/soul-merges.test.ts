@@ -46,6 +46,15 @@ describe("saved Soul Cinema prompts", () => {
     expect(all[0].compiledSoulCinemaPrompt).toContain("linen suits");
   });
 
+  it("can be deleted without touching the finished still", async () => {
+    const { db, client } = setup();
+    const made = await saved(client);
+    await attachStill(client, made.mergeId, "made");
+    await db.from("soul_merges").delete().eq("id", made.mergeId);
+    expect(await loadMerges(client)).toEqual([]);
+    expect(db.rows("files").map((f) => f.id)).toContain("made");
+  });
+
   it("refuse stills that are gone, in another series, or not stills", async () => {
     for (const b of [still("b", { deleted_at: "x" }), still("b", { series_id: "s2" }), still("b", { kind: "song" })]) {
       const { db, client } = setup([still("a"), b]);

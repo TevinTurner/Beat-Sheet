@@ -18,6 +18,7 @@ import {
   type Inspo,
   type JobKind,
 } from "../agents/creativeDirectorAgent";
+import { captionsRequest, checkCaptions, checkFrames, framesRequest } from "../agents/keyArtAgent";
 import { CutFormatSchema, TropeCategorySchema } from "../schemas/beatSheetExtensions";
 import type { Trope } from "../schemas/creativeDirector";
 import { isUuid } from "./api";
@@ -33,6 +34,8 @@ import {
   variantContext,
   type VariantsInput,
 } from "./director-data";
+import type { Wanted } from "./key-art";
+import { captionsContext, planFrames, saveFrames } from "./key-art-data";
 import { requestDirector, workerReady } from "./worker";
 import type { createClient } from "./supabase/server";
 
@@ -40,7 +43,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 type Job = Row<"director_jobs">;
 export type Outcome = { ok: true; cached?: true } | { status: number; error: string };
 /** A job's input. `then` is the cuts to make once an inspiration has been read. */
-type Input = Partial<Omit<VariantsInput, "inspo">> & { inspo?: Inspo | null; then?: VariantsInput };
+type Input = Partial<Omit<VariantsInput, "inspo">> & { inspo?: Inspo | null; then?: VariantsInput; frames?: Wanted[] };
 
 const NO_WORKER = "Couldn't reach the worker. Try again in a minute.";
 const save = (fields: object) => ({ ...fields, updated_at: new Date().toISOString() });
@@ -116,6 +119,23 @@ export async function startVariants(supabase: Client, cut: CutRow, input: Varian
     first,
     ceilingUsd(first) + ceilingUsd(request),
   );
+}
+
+/** Has Claude look at the frames it hasn't seen yet, for posters and collages. Each is only ever paid for once. */
+export async function startFrames(supabase: Client, cut: CutRow): Promise<Outcome> {
+  await clearStale(supabase, cut.id);
+  const plan = await planFrames(supabase, cut);
+  if ("error" in plan) return { status: 409, error: plan.error };
+  if (!plan.ok.length) return { status: 409, error: "Every frame this cut may show has been looked at." };
+  return start(supabase, cut.id, "frames", { frames: plan.ok }, framesRequest(plan.ok));
+}
+
+/** Writes the three caption packs, from the trope's research. */
+export async function startCaptions(supabase: Client, cut: CutRow, trope: Trope): Promise<Outcome> {
+  await clearStale(supabase, cut.id);
+  const context = await captionsContext(supabase, cut, trope);
+  if ("error" in context) return { status: 409, error: context.error };
+  return start(supabase, cut.id, "captions", { trope }, captionsRequest(context.ok));
 }
 
 /** Reads the page's request for A, B and C, or says what's wrong in plain words. */
@@ -231,6 +251,26 @@ async function check(
     return {
       request: variantsRequest(context.ok),
       checked: map(checkVariants(raw, context.ok, job.attempt >= MAX_RETRIES), (set) => ({ result: set })),
+    };
+  }
+  if (job.kind === "frames" && input.frames) {
+    const wanted = input.frames;
+    // A retry doesn't send the pictures again: their measurements are the first answer's.
+    const measured = answer?.measured ?? (job.result as { measured?: unknown } | null)?.measured;
+    return {
+      request: framesRequest(wanted),
+      checked: map(checkFrames(raw, wanted, measured), (found) => ({
+        result: null,
+        store: () => saveFrames(supabase, job.owner_id, found),
+      })),
+    };
+  }
+  if (job.kind === "captions" && input.trope) {
+    const context = await captionsContext(supabase, cut, input.trope);
+    if ("error" in context) return context;
+    return {
+      request: captionsRequest(context.ok),
+      checked: map(checkCaptions(raw), (captions) => ({ result: { trope: input.trope, captions } })),
     };
   }
   return { error: "This step can't be read. Start it again." };

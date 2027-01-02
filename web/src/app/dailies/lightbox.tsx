@@ -67,6 +67,7 @@ export function Lightbox({
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const finished = useRef<HTMLInputElement>(null);
   const promptBox = useRef<HTMLTextAreaElement>(null);
 
   const shown = stills.filter((f) => f.series_id === seriesId);
@@ -159,7 +160,8 @@ export function Lightbox({
     }
   }
 
-  async function add(list: FileList | null) {
+  /** Adds stills to the wall. `forPrompt` is the saved prompt this one was made from. */
+  async function add(list: FileList | null, forPrompt: string | null = null) {
     const files = [...(list ?? [])];
     if (!files.length || upload?.busy) return;
     setError(null);
@@ -169,7 +171,7 @@ export function Lightbox({
         setUpload({ busy: true, text }),
       );
       // One still back after copying a prompt is that prompt's picture.
-      const made = ids.length === 1 && copied && open.current ? open.current : null;
+      const made = forPrompt ?? (ids.length === 1 && copied && open.current ? open.current : null);
       if (made) {
         const { merge } = (await send("PATCH", `/api/soul-merges/${made}`, { uploadedStillFileId: ids[0] })) as {
           merge: SavedMerge;
@@ -177,7 +179,7 @@ export function Lightbox({
         setSaved((all) => all.map((m) => (m.mergeId === made ? merge : m)));
       }
       const count = ids.length === 1 ? "Added 1 still" : `Added ${ids.length} stills`;
-      setUpload({ busy: false, text: made ? `${count}, kept with its prompt.` : `${count}.` });
+      setUpload({ busy: false, text: made ? `${count}, kept with its prompt and ready for posters and collages.` : `${count}.` });
     } catch (err) {
       setUpload(null);
       setError(err instanceof Error ? err.message : "The upload stopped. Try again.");
@@ -295,7 +297,8 @@ export function Lightbox({
         </h2>
         <p className={lib.muted}>
           Puts two characters in one frame. The image is made in Higgsfield: copy the prompt, attach the two stills
-          there, then drop the result back in here.
+          there, then add the finished still back here. It can then go on posters and collages, from a cut&apos;s
+          Release page.
         </p>
         <dl className={s.cast}>
           <dt>Character A</dt>
@@ -349,6 +352,23 @@ export function Lightbox({
         <button className={lib.primary} disabled={Boolean(missing)} onClick={copy}>
           Copy prompt
         </button>
+        {openId && !missing && (
+          <>
+            <button className={lib.ghost} disabled={upload?.busy || saving === "saving"} onClick={() => finished.current?.click()}>
+              Add the finished still
+            </button>
+            <input
+              ref={finished}
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp"
+              hidden
+              onChange={(e) => {
+                void add(e.target.files, openId);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
         <p className={lib.muted} role="status">
           {copied === "yes" && "Copied. Paste it into Higgsfield with both stills attached, A first."}
           {copied === "by hand" && "The browser didn't allow copying. The prompt is selected: copy it from there."}

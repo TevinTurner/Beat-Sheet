@@ -5,6 +5,9 @@ answer. This only makes the call, because the API key and the monthly cap live h
 most the call should cost, attaches pictures the request names, sends it, and leaves the answer on the
 job's row. The model, effort and limits are set here, not by the request.
 
+Key art's frames are also kept here at full quality, measured for sharpness and faces, since this is where
+the original video is opened. Ones out of focus aren't sent to Claude.
+
 Pictures come from the owner's own files: frames of the safe shots at times the web app names, or an
 inspiration file. An inspiration video's shots are measured with the same tool as an episode's.
 
@@ -21,10 +24,11 @@ from typing import Any
 
 from beat_sheet_worker.claude import CAP_MESSAGE, MODEL, NotUsable, claude_problem
 from beat_sheet_worker.first_cut import STOP_MESSAGES
+from beat_sheet_worker.key_art import frame_path
 from beat_sheet_worker.usage import SEARCH_USD, CapReached, Usage, estimate_usd, guarded_call
 
 EFFORT = "medium"
-KINDS = ("trope", "research", "inspo", "variants")
+KINDS = ("trope", "research", "inspo", "variants", "frames", "captions")
 MAX_TOKENS = 32_000
 MAX_TEXT = 200_000
 MAX_SEARCHES = 5
@@ -44,6 +48,8 @@ LABEL = {
     "research": "trend research",
     "inspo": "reading the inspiration",
     "variants": "A, B and C cuts",
+    "frames": "looking at frames for key art",
+    "captions": "captions",
 }
 
 
@@ -75,7 +81,14 @@ def check_request(raw: Any) -> dict:
         at = f.get("at") if isinstance(f, dict) else None
         if isinstance(at, bool) or not isinstance(at, int | float) or not 0 <= at <= 86_400:
             raise BadRequest("bad frames")
-        clean.append({"file": str(f.get("file")), "at": float(at), "label": str(f.get("label"))[:80]})
+        clean.append(
+            {
+                "file": str(f.get("file")),
+                "at": float(at),
+                "label": str(f.get("label"))[:80],
+                "still": f.get("still") is True,
+            }
+        )
     max_tokens = whole("maxTokens", MAX_TOKENS)
     if max_tokens < 1_000:
         raise BadRequest("bad maxTokens")
@@ -165,6 +178,31 @@ def gather(
             else:
                 content.append(_picture(grab(src, 0, folder / "inspo.jpg").read_bytes()))
     return content, measured
+
+
+def gather_key_art(db, owner_id: str, req: dict, shrink: Callable, keep: Callable) -> tuple[list[dict], dict]:
+    """Every frame measured, and each episode frame kept at full quality (the originals, not the small
+    copies). Returns the sharp ones for Claude, labelled, and the measurements in the order asked."""
+    content: list[dict] = []
+    measured: list[dict] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        sources: dict[str, Path] = {}
+        for i, f in enumerate(req["frames"]):
+            if f["file"] not in sources:
+                file = _own_file(db, f["file"], owner_id, "still" if f["still"] else "episode")
+                sources[f["file"]] = db.download(file["storage_path"], folder / f"source{len(sources)}")
+            src = sources[f["file"]]
+            full, found = keep(src, None if f["still"] else f["at"], folder / f"full{i}.jpg")
+            measured.append(found)
+            if found["blurry"]:
+                continue
+            if not f["still"]:
+                db.upload(frame_path(owner_id, f["file"], f["at"]), full, "image/jpeg")
+            small = shrink(full, folder / f"small{i}.jpg")
+            content += [{"type": "text", "text": f["label"]}, _picture(small.read_bytes())]
+            full.unlink(missing_ok=True)
+    return content, {"frames": measured}
 
 
 def build(req: dict, pictures: list[dict], measured: dict | None) -> dict:
@@ -272,6 +310,18 @@ def _grab(src: Path, at: float, dst: Path) -> Path:
     return grab_frame(src, at, dst)
 
 
+def _keep(src: Path, at: float | None, dst: Path) -> tuple[Path, dict]:
+    from beat_sheet_worker.key_art import keep_frame
+
+    return keep_frame(src, at, dst)
+
+
+def _shrink(src: Path, dst: Path) -> Path:
+    from beat_sheet_worker.key_art import shrink
+
+    return shrink(src, dst)
+
+
 def _find_shots(src: Path) -> dict:
     from beat_sheet_worker.shots import find_shots
 
@@ -286,6 +336,8 @@ def run_director(
     ask: Callable = ask_claude,
     find_shots: Callable = _find_shots,
     grab: Callable = _grab,
+    keep: Callable = _keep,
+    shrink: Callable = _shrink,
 ) -> str:
     """Runs one job. Returns answered, failed, capped or skipped."""
     job = db.director_job(job_id)
@@ -300,8 +352,14 @@ def run_director(
         save({"status": "failed", "error": "The app and the worker don't match. Redeploy the worker."})
         return "failed"
     try:
-        pictures, measured = gather(db, job["owner_id"], req, find_shots, grab)
-        request = build(req, pictures, measured)
+        if req["kind"] == "frames":
+            pictures, measured = gather_key_art(db, job["owner_id"], req, shrink, keep)
+            if req["frames"] and not pictures:
+                save({"status": "answered", "answer": {"data": {"frames": []}, "measured": measured}})
+                return "answered"
+        else:
+            pictures, measured = gather(db, job["owner_id"], req, find_shots, grab)
+        request = build(req, pictures, measured if req["inspo_file"] else None)
         answer = guarded_call(
             db,
             owner_id=job["owner_id"],

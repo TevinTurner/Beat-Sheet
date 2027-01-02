@@ -388,7 +388,7 @@ class Supabase:
         res = self.http.get(
             f"{self.url}/rest/v1/files",
             params={
-                "select": "id,storage_path,thumb_path,preview_path",
+                "select": "id,storage_path,thumb_path,preview_path,key_art_frames(path)",
                 "deleted_at": f"lt.{before}",
                 "order": "deleted_at",
                 "limit": str(limit),

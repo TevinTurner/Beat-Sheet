@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, guard, isUuid } from "@/lib/api";
 import { loadCut } from "@/lib/cut-data";
-import { collect, readVariantsInput, startResearch, startTrope, startVariants, type Outcome } from "@/lib/director-run";
+import { collect, readVariantsInput, startCaptions, startFrames, startResearch, startTrope, startVariants, type Outcome } from "@/lib/director-run";
 import { createClient } from "@/lib/supabase/server";
 import { TropeCategorySchema } from "@/schemas/beatSheetExtensions";
 
@@ -10,6 +10,8 @@ import { TropeCategorySchema } from "@/schemas/beatSheetExtensions";
  *   trope      has Claude name the trope, then researches it if it's new
  *   research   researches `trope` (free if it has been; `refresh` looks again)
  *   variants   makes the A, B and C cuts
+ *   frames     looks at new frames for posters and collages
+ *   captions   writes the caption packs for `trope`, which has to be researched
  *   collect    checks an answer that has come back; the page calls this while it waits
  */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/cuts/[id]/director">) {
@@ -32,6 +34,11 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/cuts/[i
     const trope = TropeCategorySchema.safeParse(body.trope);
     if (!trope.success) return fail(400, "Choose a trope.");
     done = await startResearch(supabase, id, trope.data, body.refresh === true);
+  } else if (body.action === "frames") done = await startFrames(supabase, cut);
+  else if (body.action === "captions") {
+    const trope = TropeCategorySchema.safeParse(body.trope);
+    if (!trope.success) return fail(400, "Choose a trope.");
+    done = await startCaptions(supabase, cut, trope.data);
   } else if (body.action === "variants") {
     const input = await readVariantsInput(supabase, cut, body);
     if ("error" in input) return fail(400, input.error);

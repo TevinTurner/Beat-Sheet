@@ -68,7 +68,18 @@ Makes the A, B and C cuts planned above, from a cut's page:
 - **Every answer is checked** in code: the ending and held-back shots are stripped, overlays kept to two in B, sound never borrowed from a hidden shot. What can't be fixed goes back to Claude, twice at most.
 - **Saved Soul Cinema prompts** in the Lightbox.
 - **To go live, in this order:** apply `20270103010000_creative_director.sql`, redeploy the worker, then merge.
-- **Not built yet:** drawing the overlays (planned and listed, not shown), exporting these cuts, and the poster and collage halves of `BeatSheetStudioBundleSchema`.
+- **Not built yet:** drawing the overlays (planned and listed, not shown) and exporting these cuts.
+
+## Posters, collages and captions (January 2, 2027)
+
+A cut's **Release** page, `/cuts/<id>/release`, with three tabs:
+
+- **Frames first.** Claude looks at each safe frame and Dailies still once. Out-of-focus ones are dropped before that, by measurement. The finished Soul Cinema stills go first. After that, every poster and collage is free: code picks the frames, so "Generate 4 more" can't repeat one.
+- **Posters:** four directions side by side. Clicking one draws all five sizes, with words and watermark clear of faces. "Clean" sizes carry the title without the episode line. Taglines are never invented.
+- **Collages:** four shapes that fill the frame exactly, checked on every load, as a 4:5 post or a 9:16 Story.
+- **Captions:** three packs from the trope's research and the safe shots only.
+- **The ending** is checked against today's marker on every load, so moving it also blocks saved posters and collages that used those frames. An uploaded still has no time in the episode, so the app can't tell if it shows the ending: "Leave out" covers that.
+- **To go live, in this order:** apply `20270104010000_key_art.sql`, redeploy the worker, then merge. The worker's nightly clean-up needs the new table.
 
 ## At a glance
 

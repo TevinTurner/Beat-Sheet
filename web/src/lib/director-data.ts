@@ -259,7 +259,7 @@ export async function variantContext(
 // Jobs, and the page
 
 export type JobState = {
-  kind: "trope" | "research" | "inspo" | "variants";
+  kind: "trope" | "research" | "inspo" | "variants" | "frames" | "captions";
   status: "working" | "done" | "failed";
   retry: boolean;
   error: string | null;
@@ -283,7 +283,7 @@ export function directorState(
   };
 }
 
-async function latestResult(supabase: Client, cutId: string, kind: string) {
+export async function latestResult(supabase: Client, cutId: string, kind: string) {
   const { data } = await supabase
     .from("director_jobs")
     .select("id, input, result, updated_at")
@@ -337,6 +337,8 @@ export async function loadDirector(supabase: Client, cutId: string) {
       .from("director_jobs")
       .select("kind, status, attempt, error, updated_at")
       .eq("cut_id", cutId)
+      // The Release page's own steps show there.
+      .in("kind", ["trope", "research", "inspo", "variants"])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),

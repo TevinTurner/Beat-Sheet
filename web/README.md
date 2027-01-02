@@ -26,5 +26,8 @@ Settings are listed by name in `.env.example`; values go in Vercel or a local `.
 - `src/lib/director-data.ts` and `director-run.ts`: load what the agent needs, and run its steps as rows in `director_jobs` (one at a time per cut). `POST /api/cuts/[id]/director` starts a step; the page calls it with `collect` to check an answer that has come back.
 - `src/lib/audio-router.ts` and `variant-play.ts`: where each song starts, swaps, dips and goes silent, and the same as levels for the player.
 - `src/app/cuts/[id]/abc/*`: pick a style, music and inspiration, then make A, B and C. They play in Dailies, Screening Room (`?tab=screening&set=<cut>`).
+- `src/agents/keyArtAgent.ts`: the Release page's two Claude steps, looking at frames and writing captions. They run through `director-run.ts` like the others.
+- `src/lib/key-art.ts`, `poster-layout.ts` and `collage.ts`: which frames go on what, where words and watermark sit, and the collage shapes. Plain arithmetic, all covered by tests. `paint.ts` draws them in the browser, previews and files alike.
+- `src/app/cuts/[id]/release/*`: posters, collages and captions. Its free steps are `POST /api/cuts/[id]/key-art`.
 - `src/lib/soul-merges.ts`: the Lightbox's saved Soul Cinema prompts, always compiled on the server.
 - `src/app/library/upload.ts`: resumable uploads straight to Supabase Storage (6 MB pieces, signed per path).

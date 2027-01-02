@@ -129,6 +129,11 @@ export function CutView({
           A, B and C versions
         </Link>
       )}
+      {editor && (
+        <Link className={e.wide} href={`/cuts/${cut.id}/release`}>
+          Posters, collages and captions
+        </Link>
+      )}
       <button className={editor ? e.wide : s.ghost} onClick={() => setEditing(true)} disabled={state === "working"}>
         Change settings
       </button>

@@ -27,6 +27,7 @@ def purge_expired(db: Db, now: datetime | None = None) -> int:
         paths = [
             p for r in rows for p in (r["storage_path"], r.get("thumb_path"), r.get("preview_path")) if p
         ]
+        paths += [k["path"] for r in rows for k in r.get("key_art_frames") or [] if k.get("path")]
         db.remove_objects(paths)
         db.delete_files([r["id"] for r in rows])
         removed += len(rows)

@@ -28,7 +28,7 @@ const GRADE: Record<StylePreset["lutGrade"], string> = {
   moody_noir: "moody and dark",
   muted_35mm_grain: "muted, with film grain",
 };
-const WORKING: Record<JobState["kind"], string> = {
+const WORKING: Partial<Record<JobState["kind"], string>> = {
   trope: "Claude is naming the trope. Usually under a minute.",
   research: "Claude is looking up what's working for this trope. Usually a few minutes.",
   inspo: "Claude is reading your inspiration. Usually under a minute.",

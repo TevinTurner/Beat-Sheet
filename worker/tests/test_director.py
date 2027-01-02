@@ -127,6 +127,43 @@ def test_only_the_owners_ready_episodes_are_opened(wrong):
     assert db.fetched == [] and db.reserved == []
 
 
+V, S, OWNER = (c * 8 + "-1111-4111-8111-" + c * 12 for c in "abc")
+
+
+def test_key_art_frames_are_kept_measured_and_only_sharp_ones_sent():
+    db = FakeDb(kind="frames", files={V: file(owner=OWNER), S: file("still", owner=OWNER)})
+    db.job["owner_id"] = OWNER
+    db.uploaded = []
+    db.upload = lambda path, src, mime: db.uploaded.append(path)
+    asked = []
+
+    def keep(src, at, dst):
+        dst.write_bytes(b"jpeg")
+        return dst, {"width": 1080, "height": 1920, "blurry": at == 2.5, "faces": []}
+
+    shrink = lambda src, dst: src  # noqa: E731
+    frames = [
+        {"file": S, "at": 0, "label": "f1", "still": True},
+        {"file": V, "at": 1.25, "label": "f2"},
+        {"file": V, "at": 2.5, "label": "f3"},
+    ]
+    req = {**REQ, "kind": "frames", "frames": frames}
+    ask = lambda c, r: asked.append(r) or answer(c, r)  # noqa: E731
+    assert d.run_director(db, "j", req, None, ask=ask, keep=keep, shrink=shrink) == "answered"
+    assert db.uploaded == [f"{OWNER}/keyart/{V}/1250.jpg"]
+    sent = [b["text"] for b in asked[0]["messages"][0]["content"] if b["type"] == "text"]
+    assert sent[:2] == ["f1", "f2"] and "f3" not in sent and len(sent) == 3
+    assert [f["blurry"] for f in db.saved[-1]["answer"]["measured"]["frames"]] == [False, False, True]
+
+
+def test_key_art_with_nothing_sharp_costs_nothing():
+    db = FakeDb(kind="frames", files={S: file("still")})
+    soft = lambda src, at, dst: (dst, {"blurry": True})  # noqa: E731
+    req = {**REQ, "kind": "frames", "frames": [{"file": S, "at": 0, "label": "f1", "still": True}]}
+    done = d.run_director(db, "j", req, None, ask=lambda *_: pytest.fail("asked"), keep=soft)
+    assert done == "answered" and db.reserved == []
+
+
 def test_an_inspiration_video_is_measured():
     db = FakeDb(kind="inspo", files={"i": file(kind="inspo", mime_type="video/mp4")})
     found = {

@@ -10,6 +10,9 @@ export async function removeForGood(supabase: Client, ids: string[]): Promise<st
     .select("id, storage_path, thumb_path, preview_path")
     .in("id", ids);
   const paths = (rows ?? []).flatMap((r) => [r.storage_path, r.thumb_path, r.preview_path].filter((p) => p !== null));
+  // Frames kept from an episode for posters and collages.
+  const { data: kept } = await supabase.from("key_art_frames").select("path").in("file_id", ids);
+  paths.push(...(kept ?? []).flatMap((k) => k.path ?? []));
   if (paths.length) {
     const removed = await supabase.storage.from("vault").remove(paths);
     if (removed.error) return null;

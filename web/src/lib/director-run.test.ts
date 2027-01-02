@@ -14,8 +14,10 @@ vi.mock("./worker", () => ({
     return reachable;
   },
 }));
-const { collect, readVariantsInput, startResearch, startTrope, startVariants } = await import("./director-run");
+const { collect, readVariantsInput, startCaptions, startFrames, startResearch, startTrope, startVariants } = await import("./director-run");
 const { loadDirector, loadPlaybooks, loadSet } = await import("./director-data");
+const { keepOut, loadRelease, makeRound, pickOne, setWords } = await import("./key-art-data");
+const { attachStill, saveMerge } = await import("./soul-merges");
 
 const V = "11111111-1111-4111-8111-111111111111";
 const S1 = "22222222-2222-4222-8222-222222222222";
@@ -194,5 +196,99 @@ describe("the creative director's steps", () => {
   it("refuses made-up settings", async () => {
     for (const bad of [{ format: "feature" }, { trope: "x" }, { songIds: ["nope"] }, { songIds: [S1, S1] }, { inspo: { url: "http://10.0.0.1" } }, { inspo: { fileId: V } }])
       expect(await readVariantsInput(x.client, x.cut, { ...input, ...bad })).toHaveProperty("error");
+  });
+});
+
+describe("key art, from looking at frames to the Release page", () => {
+  const OWNER = "99999999-9999-4999-8999-999999999999";
+  const still = (id: string) => ({ id, kind: "still", series_id: "s", status: "ready", original_name: `${id}.jpg`, storage_path: `${OWNER}/${id}/x.jpg`, deleted_at: null });
+  const look = async (skip: string[] = []) => {
+    expect(await startFrames(x.client, x.cut)).toEqual({ ok: true });
+    x.jobs().at(-1)!.owner_id = OWNER;
+    const asked = sent.at(-1)!.request.frames!;
+    const roles = ["kinetic_wide", "extreme_eye_closeup", "silhouette_anchor", "detail_insert", "reaction_medium"];
+    await x.reply(
+      {
+        frames: asked.filter((f) => !skip.includes(f.label)).map((f, i) => ({
+          id: f.label, role: roles[i % 5], sharp: true, words: false, eyeline: "left", focusX: 0.5, focusY: 0.3,
+          fit: { A_classic_editorial: i % 6, B_sky_negative_space: 3, C_dramatic_split: 2, D_minimalist_festival: 1 },
+        })),
+      },
+      { measured: { frames: asked.map(() => ({ width: 1080, height: 1920, blurry: false, faces: [] })) } },
+    );
+    return asked;
+  };
+  beforeEach(() => {
+    Object.assign(x.db, { storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: `https://x.example/${path}` })) }) }) } });
+  });
+  const page = async () => (await loadRelease(x.client, "cut"))!;
+
+  it("looks at each frame once, keeps what was found, and makes four and four more for free", async () => {
+    const asked = await look(["f1"]);
+    expect(asked.every((f) => f.at < 120)).toBe(true);
+    const calls = sent.length;
+    expect((await page()).frames).toHaveLength(asked.length - 1);
+    expect((await page()).frames[0].url).toMatch(new RegExp(`${OWNER}/keyart/${V}/\\d+\\.jpg$`));
+    for (const kind of ["posters", "posters", "collages", "collages"] as const) expect(await makeRound(x.client, x.cut, kind)).toEqual({ ok: true });
+    expect(sent).toHaveLength(calls);
+    const { posters, collages } = await page();
+    expect(new Set(posters.flatMap((r) => r.items.map((p) => p.sourceAssetId))).size).toBe(8);
+    expect(collages.flatMap((r) => r.items)).toHaveLength(8);
+    expect(posters[0].items[0]).toMatchObject({ titleText: "The Spare Key", subtitleOrEpisodeTag: "Episode 1" });
+  });
+
+  it("drops every frame past the ending the moment it's moved, and stops using one left out", async () => {
+    await look();
+    x.db.rows("spoiler_marks").push({ file_id: V, turn_at: null, ending_at: 30, shots: {} });
+    const { frames } = await page();
+    expect(frames.length).toBeGreaterThan(3);
+    expect(frames.every((f) => f.at! < 30)).toBe(true);
+    await makeRound(x.client, x.cut, "posters");
+    const used = (await page()).posters[0].items;
+    expect(used.every((p) => p.frameTimestampSec! < 30)).toBe(true);
+    await keepOut(x.client, frames[0].id, true);
+    expect((await page()).frames.find((f) => f.id === frames[0].id)?.keptOut).toBe(true);
+  });
+
+  it("offers a finished Soul Cinema still, linked to its saved prompt, and puts it on a poster", async () => {
+    x.db.rows("files").push(still("a"), still("b"), still("made"));
+    const merge = await saveMerge(
+      x.client,
+      { characterAStillId: "a", characterBStillId: "b", location: "Rooftop", wardrobeMode: "keep_original_outfits", customWardrobeDescription: "", facialExpressionAndBlocking: "Close" },
+      null,
+    );
+    if (!("ok" in merge)) throw new Error("not saved");
+    await attachStill(x.client, merge.ok.mergeId, "made");
+    const asked = await look();
+    expect(asked[0]).toMatchObject({ file: "made", still: true });
+    const mine = (await page()).frames.find((f) => f.file === "made")!;
+    expect(mine).toMatchObject({ made: true, at: null, url: `https://x.example/${OWNER}/made/x.jpg` });
+    Object.assign((x.db.rows("key_art_frames").find((r) => r.id === mine.id)!.reading as { fit: object }).fit, { B_sky_negative_space: 5 });
+    await makeRound(x.client, x.cut, "posters");
+    expect((await page()).posters[0].items[1].sourceAssetId).toBe(mine.id);
+  });
+
+  it("keeps one choice at a time, and new words on every poster", async () => {
+    await look();
+    await makeRound(x.client, x.cut, "posters");
+    await makeRound(x.client, x.cut, "posters");
+    const [b, a] = (await page()).posters;
+    await pickOne(x.client, "cut", a.id, a.items[2].variationId);
+    await pickOne(x.client, "cut", b.id, b.items[1].variationId);
+    expect((await page()).posters.map((r) => r.picked)).toEqual([b.items[1].variationId, null]);
+    expect(await pickOne(x.client, "cut", b.id, "nope")).toMatchObject({ status: 404 });
+    expect(await setWords(x.client, "cut", "  ", "")).toMatchObject({ status: 400 });
+    await setWords(x.client, "cut", "Spare", "Out Friday");
+    expect((await page()).posters.flatMap((r) => r.items).every((p) => p.titleText === "Spare")).toBe(true);
+  });
+
+  it("writes captions only once the trope is researched, and leaves the A, B and C page's own steps alone", async () => {
+    expect(await startCaptions(x.client, x.cut, "first_spark")).toMatchObject({ status: 409 });
+    await withPlaybook();
+    await startCaptions(x.client, x.cut, "first_spark");
+    const pack = { hookLine: "She kept his key.", captionBody: "Why does it fit?", hashtags: ["shortdrama"], keywords: ["slow burn"] };
+    await x.reply({ A_cliffhanger_hook: pack, B_trope_search_seo: pack, C_youtube_ctr_pack: pack });
+    expect((await page()).captions?.packs).toHaveLength(3);
+    expect((await loadDirector(x.client, "cut"))?.job?.kind).toBe("research");
   });
 });
