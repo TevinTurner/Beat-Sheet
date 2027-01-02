@@ -1,6 +1,7 @@
 """Key art's frames: kept at the video's own size, and blurred ones told apart."""
 
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -31,36 +32,32 @@ def test_sharpness_drops_when_a_picture_is_blurred():
     assert k.sharpness(cv2.GaussianBlur(sharp, (0, 0), 30)) < k.TOO_SOFT
 
 
-def test_a_frame_is_kept_at_full_size(tmp_path, monkeypatch):
+@pytest.fixture
+def still(tmp_path, monkeypatch):
     monkeypatch.setattr(cv2.FaceDetectorYN, "create", lambda *a: None)
     monkeypatch.setattr(k, "faces_in", lambda image, det: [k_box(72, 128, 360, 320)])
     cv2.imwrite(str(tmp_path / "s.png"), picture())
-    still = (tmp_path / "s.png").rename(tmp_path / "source0")  # downloads have no extension
+    return (tmp_path / "s.png").rename(tmp_path / "source0")  # downloads have no extension
+
+
+def check(src, at, folder):
+    dst, found = k.keep_frame(src, at, folder / "out.jpg")
+    assert cv2.imread(str(dst)).shape == (1280, 720, 3)
+    assert (found["width"], found["height"], found["blurry"]) == (720, 1280, False)
+    assert found["faces"] == [{"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.25}]
+    assert cv2.imread(str(k.shrink(dst, folder / "small.jpg"))).shape == (896, 504, 3)
+
+
+def test_a_still_is_kept_at_full_size_and_sent_small(still, tmp_path):
+    check(still, None, tmp_path)
+
+
+@pytest.mark.skipif(not Path(FFMPEG).exists(), reason="ffmpeg not installed")
+def test_a_video_frame_is_kept_at_full_size_and_sent_small(still, tmp_path):
     video = tmp_path / "v.mp4"
-    args = [
-        FFMPEG,
-        "-v",
-        "error",
-        "-f",
-        "image2",
-        "-loop",
-        "1",
-        "-i",
-        str(still),
-        "-t",
-        "1",
-        "-pix_fmt",
-        "yuv420p",
-        str(video),
-    ]
-    subprocess.run(args, check=True)
-    for src, at in ((still, None), (video, 0.5)):
-        dst, found = k.keep_frame(src, at, tmp_path / "out.jpg")
-        assert cv2.imread(str(dst)).shape == (1280, 720, 3)
-        assert (found["width"], found["height"], found["blurry"]) == (720, 1280, False)
-        small = cv2.imread(str(k.shrink(dst, tmp_path / "small.jpg")))
-        assert small.shape == (896, 504, 3)
-        assert found["faces"] == [{"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.25}]
+    looped = ["-f", "image2", "-loop", "1", "-i", str(still), "-t", "1", "-pix_fmt", "yuv420p"]
+    subprocess.run([FFMPEG, "-v", "error", *looped, str(video)], check=True)
+    check(video, 0.5, tmp_path)
 
 
 def k_box(x, y, w, h):
