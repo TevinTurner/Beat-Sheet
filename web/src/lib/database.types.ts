@@ -120,6 +120,18 @@ export type Database = {
         Update: { id?: string; owner_id?: string; cut_id?: string; kind?: string; status?: string; attempt?: number; input?: Json; answer?: Json | null; result?: Json | null; error?: string | null; usage_id?: string | null; created_at?: string; updated_at?: string };
         Relationships: [];
       };
+      key_art_frames: {
+        Row: { id: string; owner_id: string; file_id: string; at_sec: number | null; path: string | null; width: number; height: number; faces: Json; reading: Json | null; kept_out: boolean; created_at: string };
+        Insert: { id?: string; owner_id?: string; file_id: string; at_sec?: number | null; path?: string | null; width: number; height: number; faces?: Json; reading?: Json | null; kept_out?: boolean; created_at?: string };
+        Update: { id?: string; owner_id?: string; file_id?: string; at_sec?: number | null; path?: string | null; width?: number; height?: number; faces?: Json; reading?: Json | null; kept_out?: boolean; created_at?: string };
+        Relationships: [];
+      };
+      key_art_rounds: {
+        Row: { id: string; owner_id: string; cut_id: string; kind: string; take: number; items: Json; picked: string | null; created_at: string };
+        Insert: { id?: string; owner_id?: string; cut_id: string; kind: string; take: number; items: Json; picked?: string | null; created_at?: string };
+        Update: { id?: string; owner_id?: string; cut_id?: string; kind?: string; take?: number; items?: Json; picked?: string | null; created_at?: string };
+        Relationships: [];
+      };
       soul_merges: {
         Row: { id: string; owner_id: string; series_id: string; character_a_still_id: string; character_b_still_id: string; location: string; wardrobe_mode: string; custom_wardrobe: string | null; expression_and_blocking: string; compiled_prompt: string; uploaded_still_id: string | null; created_at: string; updated_at: string };
         Insert: { id?: string; owner_id?: string; series_id: string; character_a_still_id: string; character_b_still_id: string; location: string; wardrobe_mode: string; custom_wardrobe?: string | null; expression_and_blocking: string; compiled_prompt: string; uploaded_still_id?: string | null; created_at?: string; updated_at?: string };
