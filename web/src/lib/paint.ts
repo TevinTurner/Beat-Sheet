@@ -148,7 +148,7 @@ export function paintPoster(
   canvas: HTMLCanvasElement,
   width: number,
   p: { poster: PosterVariation; recipe: Recipe; size: PosterSize; frame: Frame; image: HTMLImageElement; families: Families; mark: LoadedMark | null },
-): { words: boolean; mark: boolean } {
+): { words: boolean; mark: boolean; stretch: number } {
   const { recipe, size } = p;
   const { w, h } = SIZE_INFO[size];
   const k = width / w;
@@ -193,7 +193,7 @@ export function paintPoster(
     for (const y of box.rules.ys) ctx.fillRect(box.rules.from, y, box.rules.to - box.rules.from, Math.max(1.5, 1 / k));
   }
   ctx.restore();
-  return { words: box.clear, mark: stamp(ctx, p.mark, w, h, [...box.faces, box.words]) };
+  return { words: box.clear, mark: stamp(ctx, p.mark, w, h, [...box.faces, box.words]), stretch: pic.dw / pic.sw };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -217,6 +217,10 @@ export function pieceStyle(clipPath: string, frame: Frame, size: CollageSize) {
   const inside = grown.map(([x, y]) => `${(((x - b.x) / b.w) * 100).toFixed(3)}% ${(((y - b.y) / b.h) * 100).toFixed(3)}%`);
   return { left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, clipPath: `polygon(${inside.join(", ")})` };
 }
+
+/** How many times the collage's most enlarged picture is stretched at this size. */
+export const collageStretch = (c: CollageVariation, frames: readonly Frame[], size: CollageSize) =>
+  Math.max(...c.tiles.map((t, i) => piece(readPolygon(t.clipPathPolygonCss)!, frames[i], size).crop.scale));
 
 /** Draws one piece's picture on its own canvas; the page clips it with CSS. */
 export function paintPiece(canvas: HTMLCanvasElement, width: number, clipPath: string, { frame, image }: Placed, size: CollageSize, grade: Grade): void {

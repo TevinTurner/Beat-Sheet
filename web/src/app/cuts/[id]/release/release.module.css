@@ -1,6 +1,7 @@
 .page { display: grid; gap: 24px; }
 .page p { margin: 0; }
 .hint { max-width: 68ch; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.warning { max-width: 68ch; color: var(--accent-text); font-size: 13px; line-height: 1.5; }
 .hint a { color: var(--accent-text); }
 
 .tabs { display: flex; justify-self: start; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
@@ -25,6 +26,7 @@
 .strip li { display: grid; gap: 2px; align-content: start; }
 .strip li > b { margin-top: 8px; font-size: 14px; }
 .strip li > span { color: var(--muted); font-size: 13px; }
+.strip em { color: var(--accent-text); font-size: 13px; font-style: normal; }
 .card { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; background: var(--panel); outline: 2px solid transparent; outline-offset: 4px; cursor: pointer; }
 .card:hover:not(:disabled) { outline-color: var(--line); }
 .card[aria-pressed="true"] { outline-color: var(--safelight); }

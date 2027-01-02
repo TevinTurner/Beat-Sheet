@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { posterRecipe, POSTER_SIZES, TAG_MAX, TITLE_MAX, type FontPairing, type PosterArchetype, type PosterSize, type PosterVariation } from "@/lib/key-art";
+import { MAX_STRETCH, posterRecipe, tooSmall, POSTER_SIZES, TAG_MAX, TITLE_MAX, type FontPairing, type PosterArchetype, type PosterSize, type PosterVariation } from "@/lib/key-art";
 import type { PoolFrame, ReleasePage, Round } from "@/lib/key-art-data";
 import { loadPicture, paintPoster, saveCanvas, type Families, type LoadedMark } from "@/lib/paint";
 import { SIZE_INFO } from "@/lib/poster-layout";
@@ -158,7 +158,8 @@ function Strip({
     <ul className={s.strip}>
       {round.items.map((p) => {
         const info = DIRECTION[p.archetype];
-        const ready = draw.byId.has(p.sourceAssetId);
+        const frame = draw.byId.get(p.sourceAssetId);
+        const ready = frame !== undefined;
         return (
           <li key={p.variationId}>
             <button
@@ -172,6 +173,7 @@ function Strip({
             </button>
             <b>{info.name}</b>
             <span>{info.hint}</span>
+            {frame && tooSmall(frame) && <em>Small frame, will look soft</em>}
           </li>
         );
       })}
@@ -204,7 +206,7 @@ function Poster({
   familiesOf,
   onError,
   onDrawn,
-}: { poster: PosterVariation; size: PosterSize; width: number; onDrawn?: (found: { words: boolean; mark: boolean }) => void } & Draw) {
+}: { poster: PosterVariation; size: PosterSize; width: number; onDrawn?: (found: ReturnType<typeof paintPoster>) => void } & Draw) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = byId.get(poster.sourceAssetId);
   const families = familiesOf(poster);
@@ -245,7 +247,7 @@ function Poster({
 /** The chosen poster at all five sizes, at full resolution, ready to save. */
 function Sizes({ poster, ...draw }: { poster: PosterVariation } & Draw) {
   const box = useRef<HTMLDivElement>(null);
-  const [found, setFound] = useState<Partial<Record<PosterSize, { words: boolean; mark: boolean }>>>({});
+  const [found, setFound] = useState<Partial<Record<PosterSize, ReturnType<typeof paintPoster>>>>({});
   const [saving, setSaving] = useState(false);
   const ready = Boolean(draw.mark) && POSTER_SIZES.every((z) => found[z]);
 
@@ -289,6 +291,9 @@ function Sizes({ poster, ...draw }: { poster: PosterVariation } & Draw) {
                   Download
                 </button>
                 {tight && <em>A face fills this one, so the {found[size]!.words ? "watermark" : "title"} touches it.</em>}
+                {found[size] && found[size].stretch > MAX_STRETCH && (
+                  <em>Will look soft: the frame is enlarged {found[size].stretch.toFixed(1)} times.</em>
+                )}
               </figcaption>
             </figure>
           );

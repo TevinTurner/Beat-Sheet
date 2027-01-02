@@ -68,6 +68,14 @@ export const MAX_LOOK = 48;
 const MAX_NEW_STILLS = 16;
 /** Seconds between frames worth telling apart. */
 export const MIN_GAP = 0.4;
+
+/** A picture drawn larger than this many times its own size looks soft. Landscape 1080p still fills a Story. */
+export const MAX_STRETCH = 2;
+/** How many times a picture is enlarged to fill a space. */
+export const stretch = (pic: { width: number; height: number }, w: number, h: number) =>
+  Math.max(w / pic.width, h / pic.height);
+/** Too small to fill a 1080 × 1920 Story, the tallest size, and stay sharp. */
+export const tooSmall = (pic: { width: number; height: number }) => stretch(pic, 1080, 1920) > MAX_STRETCH;
 const EVERY = 1.1;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 

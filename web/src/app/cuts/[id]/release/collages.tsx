@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { COLLAGE_SIZES, type CollageSize, type Geometry } from "@/lib/collage";
-import type { CollageVariation, Grade } from "@/lib/key-art";
+import { MAX_STRETCH, type CollageVariation, type Grade } from "@/lib/key-art";
 import type { PoolFrame, ReleasePage, Round } from "@/lib/key-art-data";
-import { collageFaces, loadPicture, paintCollage, paintPiece, pieceStyle, saveCanvas, type LoadedMark } from "@/lib/paint";
+import { collageFaces, collageStretch, loadPicture, paintCollage, paintPiece, pieceStyle, saveCanvas, type LoadedMark } from "@/lib/paint";
 import { placeMark } from "@/lib/poster-layout";
 import c from "../../cuts.module.css";
 import { Earlier, Gone } from "./posters";
@@ -155,6 +155,7 @@ function Card({
       </button>
       <b>{info.name}</b>
       <span>{info.hint}</span>
+      {frames && collageStretch(v, frames, size) > MAX_STRETCH && <em>Small frames, will look soft</em>}
       {frames && (
         <span className={s.saves}>
           {SIZES.map((z) => (
