@@ -73,6 +73,8 @@ function balance(text: string, size: number, max: number, measure: Measure): str
 }
 
 const ASCENT = 0.78;
+/** The shortest a hairline gets, however short the title. It counts as part of the words. */
+const RULE = 0.32;
 /** How far a "y" hangs below the line. */
 const DESCENT = 0.24;
 const TITLE_LINE = 1.02;
@@ -87,7 +89,7 @@ function block(title: string, tag: string | null, size: number, max: { w: number
     if (tag) tagSize = Math.min(tagSize, (tagSize * max.w) / Math.max(1, measure(tag, tagSize, "tag")));
     const gap = tag ? Math.max(tagSize * 0.9, s * 0.16) + (hangs ? s * DESCENT : 0) : 0;
     const pad = rules ? s * 0.6 : 0;
-    const w = Math.max(...lines.map((l) => measure(l, s, "title")), tag ? measure(tag, tagSize, "tag") : 0);
+    const w = Math.max(...lines.map((l) => measure(l, s, "title")), tag ? measure(tag, tagSize, "tag") : 0, rules ? unit * RULE : 0);
     const h = (lines.length - 1) * s * TITLE_LINE + s * ASCENT + (tag ? gap + tagSize * ASCENT : 0) + pad * 2;
     if ((w <= max.w && h <= max.h && lines.length <= 4) || s < unit * 0.03) return { lines, size: s, tagSize, w, h, gap, pad };
   }
@@ -171,8 +173,6 @@ export function layoutPoster(
   const titleTop = tag && recipe.tagAbove ? top + tagHeight + b.gap : top;
   const baselines = b.lines.map((_, i) => titleTop + b.size * ASCENT + i * b.size * TITLE_LINE);
   const align = centred(zone) ? "center" : "left";
-  const ruleHalf = Math.max(b.w / 2, unit * 0.16);
-  const ruleMiddle = box.x + box.w / 2;
   return {
     w: W,
     h: H,
@@ -184,9 +184,7 @@ export function layoutPoster(
     x: align === "center" ? box.x + box.w / 2 : box.x,
     title: { lines: b.lines, size: b.size, baselines },
     tag: tag ? { text: tag, size: b.tagSize, baseline: recipe.tagAbove ? top + tagHeight : baselines.at(-1)! + b.gap + tagHeight } : null,
-    rules: recipe.rules
-      ? { ys: [box.y, box.y + box.h], from: align === "center" ? ruleMiddle - ruleHalf : box.x, to: align === "center" ? ruleMiddle + ruleHalf : box.x + ruleHalf * 2 }
-      : null,
+    rules: recipe.rules ? { ys: [box.y, box.y + box.h], from: box.x, to: box.x + box.w } : null,
     words: box,
     clear: hit === 0,
   };

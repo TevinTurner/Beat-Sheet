@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHETYPES, framesToLook, historyFrom, isFresh, makePoster, pickPosters, POSTER_SIZES, POSTER_TAKES, posterRecipe, scrimCss, shotAt,
+  ARCHETYPES, MAX_STRETCH, stretch, tooSmall, framesToLook, historyFrom, isFresh, makePoster, pickPosters, POSTER_SIZES, POSTER_TAKES, posterRecipe, scrimCss, shotAt,
   type Frame, type PosterVariation, type ShotRole,
 } from "./key-art";
 import { layoutPoster, overlap, placeMark, SIZE_INFO, type Measure } from "./poster-layout";
@@ -136,6 +136,11 @@ describe("one poster, all five sizes", () => {
               expect(l.faces.every((f) => overlap(f, l.words) === 0), at).toBe(true);
               expect(l.words.x >= area.x - 1 && l.words.y >= area.y - 1, at).toBe(true);
               expect(l.words.x + l.words.w <= area.x + area.w + 1 && l.words.y + l.words.h <= area.y + area.h + 1, at).toBe(true);
+              if (l.rules) {
+                // The hairlines are part of what faces and the watermark keep clear of.
+                expect(l.rules.from >= l.words.x - 0.01 && l.rules.to <= l.words.x + l.words.w + 0.01, at).toBe(true);
+                expect(l.rules.to - l.rules.from, at).toBeGreaterThan(200);
+              }
               expect(Boolean(l.tag), at).toBe(size !== "9_16_clean" && size !== "16_9_youtube_clean");
               const { sx, sy, sw, sh } = l.picture;
               expect(sx >= -0.01 && sy >= -0.01 && sx + sw <= width + 0.01 && sy + sh <= height + 0.01, at).toBe(true);
@@ -151,6 +156,27 @@ describe("one poster, all five sizes", () => {
     const l = layoutPoster("9_16_episode", { width: 1080, height: 1920, faces: [{ x: 0, y: 0, w: 1, h: 1 }] }, posterRecipe("A_classic_editorial", 0), words, measure);
     expect(l.clear).toBe(false);
     expect(placeMark(l.w, l.h, { width: 2000, height: 883, size_pct: 32, placement: "centre" }, l.faces).clear).toBe(false);
+  });
+});
+
+describe("frames too small to look sharp", () => {
+  it("are told apart from ones that are large enough", () => {
+    expect(tooSmall({ width: 360, height: 360 })).toBe(true);
+    expect(tooSmall({ width: 540, height: 959 })).toBe(true);
+    expect(tooSmall({ width: 540, height: 960 })).toBe(false);
+    expect(tooSmall({ width: 1080, height: 1920 })).toBe(false);
+    expect(tooSmall({ width: 1920, height: 1080 })).toBe(false);
+    expect(stretch({ width: 360, height: 360 }, 1080, 1920)).toBeCloseTo(5.33, 2);
+  });
+
+  it("are judged by how far each size really enlarges them", () => {
+    const at = (width: number, height: number) =>
+      POSTER_SIZES.map((size) => {
+        const { picture } = layoutPoster(size, { width, height, faces: [] }, posterRecipe("A_classic_editorial", 0), words, measure);
+        return picture.dw / picture.sw > MAX_STRETCH;
+      });
+    expect(at(360, 360)).toEqual([true, true, true, true, true]);
+    expect(at(1080, 1920)).toEqual([false, false, false, false, false]);
   });
 });
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { formatUsd } from "@/lib/ai-usage";
-import type { FontPairing } from "@/lib/key-art";
+import { posterSafe, tooSmall, type FontPairing } from "@/lib/key-art";
 import type { ReleasePage } from "@/lib/key-art-data";
 import { loadPicture, type LoadedMark } from "@/lib/paint";
 import { post } from "../../cut-ui";
@@ -39,6 +39,9 @@ export function ReleaseView({
   const working = job?.status === "working";
   const byId = useMemo(() => new Map(frames.map((f) => [f.id, f])), [frames]);
   const out = frames.filter((f) => f.keptOut).length;
+  // Only frames that can end up on something: sharp, without words, and not left out.
+  const pickable = frames.filter((f) => !f.keptOut && posterSafe(f));
+  const small = pickable.filter(tooSmall);
 
   // While Claude works, have the app check for its answer, then show where things are.
   useEffect(() => {
@@ -173,6 +176,17 @@ export function ReleaseView({
                 ))}
               </ul>
             </details>
+          )}
+          {small.length > 0 && (
+            <p className={s.warning} role="note">
+              <b>
+                {small.length === pickable.length
+                  ? "These frames are too small for sharp posters and collages."
+                  : `${small.length} of ${pickable.length} frames are too small for sharp posters and collages.`}
+              </b>{" "}
+              The smallest is {Math.min(...small.map((f) => f.width))} pixels wide, and the finished pictures are 1080 or more. Upload
+              a larger episode video or larger stills, without a watermark.
+            </p>
           )}
           {marks.length > 0 ? (
             <label className={s.inline}>
