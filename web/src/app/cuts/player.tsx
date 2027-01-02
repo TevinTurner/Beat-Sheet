@@ -226,12 +226,48 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, platform: Platfo
   );
 
   const transport = (
+    <Transport
+      t={t}
+      length={length}
+      ready={ready}
+      playing={playing}
+      guide={guide}
+      onGuide={setGuide}
+      onStep={step}
+      onToggle={() => (playing ? pause() : playFrom(t))}
+    />
+  );
+
+  return { t, playing, ready, length, playFrom, pause, seek, step, screen, transport };
+}
+
+/** Time, play and pause, frame steps and the safe-area guide, for the cut player and the A/B/C player. */
+export function Transport({
+  t,
+  length,
+  ready,
+  playing,
+  guide,
+  onGuide,
+  onStep,
+  onToggle,
+}: {
+  t: number;
+  length: number;
+  ready: boolean;
+  playing: boolean;
+  guide: boolean;
+  onGuide: (on: boolean) => void;
+  onStep: (frames: number) => void;
+  onToggle: () => void;
+}) {
+  return (
     <div className={e.transport}>
       <span className={e.time}>
         {stamp(t)} <span className={e.timeOf}>/ {stamp(length)}</span>
       </span>
       <div className={e.transportButtons}>
-        <button className={e.iconButton} disabled={!ready} onClick={() => step(-1)} aria-label="Back one frame">
+        <button className={e.iconButton} disabled={!ready} onClick={() => onStep(-1)} aria-label="Back one frame">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <rect x="5" y="5" width="2.5" height="14" />
             <path d="M19 5v14L9 12z" />
@@ -240,7 +276,7 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, platform: Platfo
         <button
           className={e.playButton}
           disabled={!ready}
-          onClick={() => (playing ? pause() : playFrom(t))}
+          onClick={onToggle}
           aria-label={playing ? "Pause" : "Play"}
         >
           {playing ? (
@@ -254,7 +290,7 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, platform: Platfo
             </svg>
           )}
         </button>
-        <button className={e.iconButton} disabled={!ready} onClick={() => step(1)} aria-label="Forward one frame">
+        <button className={e.iconButton} disabled={!ready} onClick={() => onStep(1)} aria-label="Forward one frame">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M5 5v14l10-7z" />
             <rect x="16.5" y="5" width="2.5" height="14" />
@@ -262,12 +298,10 @@ export function useCutPlayer(cut: CutFile, media: PreviewMedia, platform: Platfo
         </button>
       </div>
       <label className={e.guideToggle}>
-        <input type="checkbox" checked={guide} onChange={(ev) => setGuide(ev.target.checked)} /> Safe area
+        <input type="checkbox" checked={guide} onChange={(ev) => onGuide(ev.target.checked)} /> Safe area
       </label>
     </div>
   );
-
-  return { t, playing, ready, length, playFrom, pause, seek, step, screen, transport };
 }
 
 /** "00:04.20": minutes, seconds and hundredths, for the editor's clock. */

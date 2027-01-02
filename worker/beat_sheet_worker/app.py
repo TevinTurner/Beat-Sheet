@@ -100,7 +100,9 @@ def thumbnail(file_id: str) -> str:
     dest = thumb_path(file["storage_path"], file_id)
     with tempfile.TemporaryDirectory() as tmp:
         src = db.download(file["storage_path"], Path(tmp) / "source")
-        made = make_thumbnail(file["kind"], src, Path(tmp) / "thumb.jpg")
+        # An inspiration file is a trailer or a picture: its type says which.
+        video = str(file.get("mime_type") or "").startswith("video/")
+        made = make_thumbnail("episode" if video else file["kind"], src, Path(tmp) / "thumb.jpg")
         db.upload(dest, made)
     db.set_thumb(file_id, dest)
     return "made"
@@ -255,13 +257,30 @@ def first_cut(cut_id: str, ai: bool, take: bool = False) -> str:
     return run_first_cut(db, cut_id, client, ai, take=take)
 
 
+@app.function(secrets=secrets, timeout=900, retries=0, cpu=2.0, memory=2048)
+def director(job_id: str, request: dict) -> str:
+    """Makes one of the creative director's Claude calls, under the monthly cap, and leaves the answer
+    on the job's row for the web app to check."""
+    import os
+
+    import anthropic
+
+    from beat_sheet_worker.director import run_director
+    from beat_sheet_worker.supabase import Supabase
+
+    db = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"].strip(), max_retries=2, timeout=600)
+    return run_director(db, job_id, request, client)
+
+
 @app.function(secrets=secrets, timeout=30)
 @modal.asgi_app(label="beat-sheet-worker")
 def web():
     """Entry point for the web app, with the x-worker-secret header:
     POST /thumbnail {"fileId"}, POST /shots {"fileId"}, POST /beats {"fileId"},
     POST /shot-notes {"fileId"}, POST /preview {"fileId"}, POST /angles {"cutId"},
-    POST /first-cut {"cutId", "ai", "take"}, POST /faces {"jobId"} and POST /watermark {"jobId"}.
+    POST /first-cut {"cutId", "ai", "take"}, POST /director {"jobId", "request"}, POST /faces {"jobId"}
+    and POST /watermark {"jobId"}.
 
     Checks the shared secret, then queues the job and answers at once.
     """
@@ -336,6 +355,16 @@ def web():
         if refused:
             return refused
         first_cut.spawn(cut_id, body.get("ai") is True, body.get("take") is True)
+        return {"queued": True}
+
+    @api.post("/director")
+    def request_director(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)):  # noqa: B008
+        if not shared_secret_ok(x_worker_secret, os.environ.get("WORKER_SHARED_SECRET")):
+            return JSONResponse({"error": "not allowed"}, status_code=401)
+        job_id, request = str(body.get("jobId", "")), body.get("request")
+        if not UUID.match(job_id) or not isinstance(request, dict):
+            return JSONResponse({"error": "unknown job"}, status_code=400)
+        director.spawn(job_id, request)
         return {"queued": True}
 
     def queue_job(fn, body: dict, secret: str | None):

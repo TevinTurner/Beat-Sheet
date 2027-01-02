@@ -6,6 +6,7 @@ import { cutSeconds, type CutFile, type Mode, type Platform } from "./cuts";
 import { loadEndingMarkers } from "./ending-data";
 import { THUMB_SECONDS } from "./files";
 import { endingProblems } from "./locked-ending";
+import { loadMerges } from "./soul-merges";
 import type { createClient } from "./supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -22,7 +23,7 @@ export type DailiesStill = {
 
 /** The Lightbox: every current still (no watermarked copies), newest first, and the series to file new ones in. */
 export async function loadLightbox(supabase: Client) {
-  const [files, series] = await Promise.all([
+  const [files, series, merges] = await Promise.all([
     supabase
       .from("files")
       .select("id, kind, original_name, size_bytes, note, series_id, thumb_path, replaces_id")
@@ -33,6 +34,7 @@ export async function loadLightbox(supabase: Client) {
       .order("created_at", { ascending: false })
       .limit(500),
     supabase.from("series").select("id, title").is("deleted_at", null).order("created_at"),
+    loadMerges(supabase).catch(() => null),
   ]);
   const rows = files.data ?? [];
   const paths = rows.flatMap((f) => (f.thumb_path ? [f.thumb_path] : []));
@@ -50,7 +52,7 @@ export async function loadLightbox(supabase: Client) {
       series_id: f.series_id,
       thumb_url: f.thumb_path ? (urls.get(f.thumb_path) ?? null) : null,
     }));
-  return { stills, series: series.data ?? [], failed: Boolean(files.error || series.error) };
+  return { stills, series: series.data ?? [], merges, failed: Boolean(files.error || series.error) };
 }
 
 export const SLOTS = ["A", "B", "C"] as const;
@@ -96,7 +98,27 @@ export async function loadScreening(supabase: Client, asked: string | null) {
     title: c.title,
     label: `${titles.get(c.series_id)}: ${c.title}`,
   }));
-  return { choices, screens, failed: Boolean(error) };
+  return { choices, screens, sets: await listSets(supabase, live, titles), failed: Boolean(error) };
+}
+
+/** The cuts with an A, B and C set made by the creative director, newest first. */
+async function listSets(
+  supabase: Client,
+  cuts: { id: string; title: string; series_id: string }[],
+  titles: Map<string, string>,
+): Promise<CutChoice[]> {
+  const { data } = await supabase
+    .from("director_jobs")
+    .select("cut_id")
+    .eq("kind", "variants")
+    .eq("status", "done")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const byId = new Map(cuts.map((c) => [c.id, c]));
+  return [...new Set((data ?? []).map((j) => j.cut_id))].flatMap((id) => {
+    const c = byId.get(id);
+    return c ? [{ id, title: c.title, label: `${titles.get(c.series_id)}: ${c.title}` }] : [];
+  });
 }
 
 async function loadScreen(supabase: Client, id: string): Promise<Screen | null> {

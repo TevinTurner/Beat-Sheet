@@ -16,7 +16,7 @@ import {
   type Kind,
 } from "@/lib/files";
 
-type Item = { name: string; size: number; kind: Kind; episode: number | null; hash: string | null };
+type Item = { name: string; size: number; kind: Kind; episode: number | null; hash: string | null; site: "pixabay" | null };
 
 /**
  * Step 1 of an upload: checks the batch, files it (series, season, episodes), reserves a path
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const episode = r.episode == null || r.episode === "" ? null : Number(r.episode);
     if (!name || name.length > 255) return fail(400, "A file name is missing or too long.");
     if (kind === "logo") return fail(400, "Watermark logos go in Settings → Watermarks, not the library.");
-    if (!(UPLOAD_KINDS as readonly string[]).includes(kind)) return fail(400, `Choose what ${name} is.`);
+    if (kind !== "inspo" && !(UPLOAD_KINDS as readonly string[]).includes(kind)) return fail(400, `Choose what ${name} is.`);
     if (!mimeFromName(name))
       return fail(400, `${name} isn't a type Beat Sheet takes. It takes ${allowedDescription(kind)}.`);
     if (!Number.isInteger(size) || size <= 0) return fail(400, `${name} is empty.`);
@@ -51,7 +51,15 @@ export async function POST(request: NextRequest) {
     if (episode !== null && (!Number.isInteger(episode) || episode < 1 || episode > 999))
       return fail(400, `The episode number for ${name} should be between 1 and 999.`);
     if (kind === "episode" && episode === null) return fail(400, `Which episode is ${name}?`);
-    items.push({ name, size, kind, episode, hash: isHash(r.hash) ? r.hash : null });
+    items.push({
+      name,
+      size,
+      kind,
+      episode,
+      hash: isHash(r.hash) ? r.hash : null,
+      // Free music brought in through the app's Pixabay links.
+      site: kind === "song" && r.site === "pixabay" ? "pixabay" : null,
+    });
   }
 
   const seriesId: string | null = isUuid(body.seriesId) ? body.seriesId : null;
@@ -138,6 +146,7 @@ export async function POST(request: NextRequest) {
       season_id: isSeriesWide(item.kind) ? null : seasonId,
       episode_id: !isSeriesWide(item.kind) && item.episode !== null ? (episodeIds.get(item.episode) ?? null) : null,
       content_hash: item.hash,
+      source_site: item.site,
       original_name: item.name,
       storage_path: path,
       mime_type: contentType,

@@ -112,6 +112,16 @@ Frames of unreleased episodes are sent to Anthropic and held under its standard 
 
 No new secrets. Redeploy the worker after merging.
 
+## The creative director (January 2, 2027)
+
+`director.py`, run by the `director` function (`POST /director {"jobId", "request"}`). The web app's agent (`web/src/agents/creativeDirectorAgent.ts`) writes the request and checks the answer. The worker adds what only it can: frames from the episode or an uploaded trailer, that trailer's measured shot lengths, and the paid Claude call, reserved under the monthly cap as "Creative help". Web searches cost 1¢ each and are counted.
+
+- The answer goes on the job's row (`director_jobs.answer`) as `answered`, for the web app to check. Nothing here decides what's shown.
+- Limits for one request: 5 searches, 1 page, 60 frames, 32,000 tokens out.
+- Reading a song now also finds where its slow intro ends and where it drops. Songs read before this have neither, so the web app uses the start of the song, and its downbeats, until they're read again.
+
+No new secrets. Apply the migration first, then redeploy the worker. Web search must be allowed in the Anthropic Console.
+
 ## Previews (milestone 4, part 4)
 
 `preview.py`, run by the `preview` function (`POST /preview {"fileId"}`), which the web app calls the first time an episode goes into a cut, and from the beat sheet for cuts set up before this. It makes a small copy of the episode for the beat sheet's player: the long side 640 pixels (360 by 640 for a vertical episode), H.264 with a keyframe every half second so the player can jump from shot to shot quickly, AAC sound, and the index at the front so it starts playing at once. It's saved to `<owner>/previews/<file>.mp4` beside the thumbnails, so the same owner-only storage rules cover it, and `files.preview_status` and `files.preview_path` record its progress. It's removed with the file, by the web app and by the daily tidy-up. Free: the worker's own ffmpeg, no AI. Redeploy the worker after merging.

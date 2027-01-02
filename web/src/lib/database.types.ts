@@ -37,9 +37,9 @@ export type Database = {
         Relationships: [];
       };
       files: {
-        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; preview_path: string | null; preview_status: string | null; source_file_id: string | null; deleted_at: string | null; replaces_id: string | null; content_hash: string | null };
-        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; preview_path?: string | null; preview_status?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
-        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; preview_path?: string | null; preview_status?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null };
+        Row: { id: string; owner_id: string; kind: string; series_id: string | null; season_id: string | null; episode_id: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status: string; reject_reason: string | null; created_at: string; ready_at: string | null; note: string | null; thumb_path: string | null; preview_path: string | null; preview_status: string | null; source_file_id: string | null; deleted_at: string | null; replaces_id: string | null; content_hash: string | null; source_site: string | null };
+        Insert: { id?: string; owner_id?: string; kind: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name: string; storage_path: string; mime_type: string; size_bytes: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; preview_path?: string | null; preview_status?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null; source_site?: string | null };
+        Update: { id?: string; owner_id?: string; kind?: string; series_id?: string | null; season_id?: string | null; episode_id?: string | null; original_name?: string; storage_path?: string; mime_type?: string; size_bytes?: number; status?: string; reject_reason?: string | null; created_at?: string; ready_at?: string | null; note?: string | null; thumb_path?: string | null; preview_path?: string | null; preview_status?: string | null; source_file_id?: string | null; deleted_at?: string | null; replaces_id?: string | null; content_hash?: string | null; source_site?: string | null };
         Relationships: [];
       };
       transcripts: {
@@ -100,6 +100,30 @@ export type Database = {
         Row: { id: string; owner_id: string; file_id: string; turn_at: number | null; ending_at: number | null; shots: Json; updated_at: string };
         Insert: { id?: string; owner_id?: string; file_id: string; turn_at?: number | null; ending_at?: number | null; shots?: Json; updated_at?: string };
         Update: { id?: string; owner_id?: string; file_id?: string; turn_at?: number | null; ending_at?: number | null; shots?: Json; updated_at?: string };
+        Relationships: [];
+      };
+      trope_playbooks: {
+        Row: { id: string; owner_id: string; trope: string; playbook: Json; sources: Json; researched_at: string };
+        Insert: { id?: string; owner_id?: string; trope: string; playbook: Json; sources?: Json; researched_at?: string };
+        Update: { id?: string; owner_id?: string; trope?: string; playbook?: Json; sources?: Json; researched_at?: string };
+        Relationships: [];
+      };
+      inspo_readings: {
+        Row: { id: string; owner_id: string; source: string; file_id: string | null; reading: Json; created_at: string };
+        Insert: { id?: string; owner_id?: string; source: string; file_id?: string | null; reading: Json; created_at?: string };
+        Update: { id?: string; owner_id?: string; source?: string; file_id?: string | null; reading?: Json; created_at?: string };
+        Relationships: [];
+      };
+      director_jobs: {
+        Row: { id: string; owner_id: string; cut_id: string; kind: string; status: string; attempt: number; input: Json; answer: Json | null; result: Json | null; error: string | null; usage_id: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; owner_id?: string; cut_id: string; kind: string; status?: string; attempt?: number; input: Json; answer?: Json | null; result?: Json | null; error?: string | null; usage_id?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; owner_id?: string; cut_id?: string; kind?: string; status?: string; attempt?: number; input?: Json; answer?: Json | null; result?: Json | null; error?: string | null; usage_id?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      soul_merges: {
+        Row: { id: string; owner_id: string; series_id: string; character_a_still_id: string; character_b_still_id: string; location: string; wardrobe_mode: string; custom_wardrobe: string | null; expression_and_blocking: string; compiled_prompt: string; uploaded_still_id: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; owner_id?: string; series_id: string; character_a_still_id: string; character_b_still_id: string; location: string; wardrobe_mode: string; custom_wardrobe?: string | null; expression_and_blocking: string; compiled_prompt: string; uploaded_still_id?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; owner_id?: string; series_id?: string; character_a_still_id?: string; character_b_still_id?: string; location?: string; wardrobe_mode?: string; custom_wardrobe?: string | null; expression_and_blocking?: string; compiled_prompt?: string; uploaded_still_id?: string | null; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       settings: {

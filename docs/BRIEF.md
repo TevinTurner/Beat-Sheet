@@ -201,7 +201,7 @@ Notes in blue pencil in the beat sheet's margin. Each says what it noticed, why 
 - **Alternate takes:** "Another take" makes one or two different versions (another angle, structure or opening) to compare side by side.
 - **Grounded, not generic:** suggestions come from the episode's script and shots, follow the studio's own playbook and approved style (teaser, trailer and fan-edit rules), never invent slogans (text-card ideas come from script lines), and learn the owner's taste from which suggestions are kept or dismissed.
 - **Cost:** creative help uses the script and the AI's existing shot notes (text only, no new images), about 5–10¢ per cut, inside the monthly AI cap.
-- No chatbot and no agent. A short how-to guide behind the "?" button covers the rest.
+- No chatbot. One agent, the creative director, added at the owner's request on January 2, 2027: it makes the A, B and C cuts when asked, and can't change a saved cut. A short how-to guide behind the "?" button covers the rest.
 
 ## Easy for a first-time editor (added December 24, 2026)
 

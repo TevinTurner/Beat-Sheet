@@ -1474,12 +1474,13 @@ type ListProps = RowActions & {
 };
 
 /** Files group by what they are, in this order, under small headings (only when there's more than one kind). */
-const KIND_ORDER = ["episode", "still", "song", "logo"];
+const KIND_ORDER = ["episode", "still", "song", "logo", "inspo"];
 const KIND_GROUP: Record<string, string> = {
   episode: "Video",
   still: "Stills",
   song: "Songs",
   logo: "Logos",
+  inspo: "Inspiration",
 };
 
 function FileList({ files, flat, ...rest }: ListProps) {

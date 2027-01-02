@@ -2,22 +2,30 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOwnerPage } from "@/lib/auth";
 import { loadLightbox, loadScreening } from "@/lib/dailies-data";
+import { loadSetScreen } from "@/lib/director-data";
 import { signedUploadEndpoint } from "@/lib/files";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "../app-header";
 import s from "./dailies.module.css";
 import { Lightbox } from "./lightbox";
 import { ScreeningRoom } from "./screening";
+import { SetRoom } from "./set-room";
 
 export const metadata: Metadata = { title: "Dailies · Beat Sheet" };
 
-/** Dailies: the Lightbox (stills and the Soul Cinema prompt) and the Screening Room (?tab=screening). */
+/**
+ * Dailies: the Lightbox (stills and the Soul Cinema prompt) and the Screening Room (?tab=screening),
+ * which compares separate cuts (&cuts=) or one cut's A, B and C versions (&set=).
+ */
 export default async function DailiesPage({ searchParams }: PageProps<"/dailies">) {
   await requireOwnerPage();
   const q = await searchParams;
   const screening = q.tab === "screening";
   const supabase = await createClient();
-  const body = screening ? (
+  const set = screening && typeof q.set === "string" ? q.set : null;
+  const body = set ? (
+    <SetRoom screen={await loadSetScreen(supabase, set)} sets={(await loadScreening(supabase, "")).sets} />
+  ) : screening ? (
     <ScreeningRoom {...await loadScreening(supabase, typeof q.cuts === "string" ? q.cuts : null)} />
   ) : (
     <Lightbox

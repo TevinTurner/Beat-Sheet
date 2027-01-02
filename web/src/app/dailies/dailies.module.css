@@ -58,3 +58,26 @@
   .pair button { width: 36px; height: 36px; }
   .player { height: 64dvh; }
 }
+
+/* Saved Soul Cinema prompts */
+.saved { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.savedHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.savedHead h3 { margin: 0; font-size: 14px; }
+.savedHead button, .saved li > button:last-child { padding: 6px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.savedHead button:disabled { opacity: 0.5; cursor: default; }
+.savedHead button:hover:not(:disabled), .saved li > button:last-child:hover { color: var(--paper); }
+.saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 280px; overflow-y: auto; }
+.saved li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.saved li > button:first-child { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--paper); font: inherit; font-size: 14px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.saved li > button[aria-pressed="true"] { border-color: var(--safelight); }
+.saved li span { color: var(--muted); font-size: 12px; }
+
+/* An A, B and C set */
+.change { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.sideHead { margin: 0; font-size: 14px; }
+.clips { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 300px; overflow-y: auto; font-size: 13px; }
+.clips button { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+.clips button:hover { background: var(--raised); }
+.clips button[aria-current="true"] { background: var(--accent-tint); }
+.clips time, .clips small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.clips small { display: block; }
