@@ -21,6 +21,7 @@ import {
   TropeStylePresetSchema,
 } from "../schemas/beatSheetExtensions";
 import {
+  SENTENCES_MAX,
   InspoReadingSchema,
   TropePlaybookSchema,
   VideoSetSchema,
@@ -214,6 +215,15 @@ export function researchRequest(trope: Trope): DirectorRequest {
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 const words = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max).trim();
 
+/** Text of up to `max` characters that ends with a whole sentence, or with "…" when it has none. */
+export function wholeSentences(s: string, max: number): string {
+  const all = s.replace(/\s+/g, " ").trim();
+  const text = words(all, max);
+  if (text === all && /[.!?…)"”'’]$/.test(text)) return text;
+  const end = /^.*[.!?](?=\s|$)/.exec(text)?.[0];
+  return end ?? (text === all ? text : `${words(text, max - 1)}…`);
+}
+
 export function checkPlaybook(raw: unknown, trope: Trope): Checked<TropePlaybook> {
   const read = PlaybookAnswer.safeParse(raw);
   if (!read.success) return { issues: issuesOf(read.error) };
@@ -224,9 +234,9 @@ export function checkPlaybook(raw: unknown, trope: Trope): Checked<TropePlaybook
     trope,
     hookBySec: clamp(p.hookBySec, 0.3, 10),
     averageShotSec: clamp(p.averageShotSec, 0.3, 15),
-    hookPacing: words(p.hookPacing, 400),
+    hookPacing: wholeSentences(p.hookPacing, SENTENCES_MAX),
     audioDropAt: clamp(p.audioDropAt > 1 ? p.audioDropAt / 100 : p.audioDropAt, 0, 1),
-    audioDropTiming: words(p.audioDropTiming, 400),
+    audioDropTiming: wholeSentences(p.audioDropTiming, SENTENCES_MAX),
     visualTrends: list(p.visualTrends, 200, 6),
     musicMoods: list(p.musicMoods, 60, 4),
     stylePresets: p.stylePresets.slice(0, 4).map((s, i) => ({
@@ -394,7 +404,9 @@ export function variantsProblem(c: Pick<VariantContext, "pool" | "markers" | "fo
   }, 0);
   const need = MODE_INFO[c.format].min + MARGIN - cardSeconds(c.format);
   if (seconds >= need) return null;
-  return `${MODE_INFO[c.format].label} needs at least ${need.toFixed(0)} seconds of shots, and ${seconds.toFixed(0)} are safe to show. Choose a shorter format, or mark more shots as OK to show on the episode's page.`;
+  // To a tenth, need rounded up and footage down, so the two never read the same.
+  const tenth = (x: number, round: (n: number) => number) => String(round(Number((x * 10).toFixed(3))) / 10);
+  return `${MODE_INFO[c.format].label} needs at least ${tenth(need, Math.ceil)} seconds of shots, and ${tenth(seconds, Math.floor)} are safe to show. Choose a shorter format, or mark more shots as OK to show on the episode's page.`;
 }
 
 const clipShape = TimelineClipSchema.shape;

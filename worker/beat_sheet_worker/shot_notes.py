@@ -25,7 +25,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from beat_sheet_worker.claude import CAP_MESSAGE, EFFORT, MODEL, STOP_MESSAGES, NotUsable, _id, _items, _short
+from beat_sheet_worker.claude import (
+    CAP_MESSAGE,
+    EFFORT,
+    MODEL,
+    STOP_MESSAGES,
+    NotUsable,
+    _id,
+    _items,
+    _short,
+    claude_problem,
+)
 from beat_sheet_worker.thumbs import FFMPEG
 from beat_sheet_worker.usage import CapReached, Usage, estimate_usd, guarded_call
 
@@ -473,8 +483,9 @@ def run_shot_notes(
     except NotUsable as err:
         save({"status": "failed", "error": str(err)})
         return "failed"
-    except Exception:
-        save({"status": "failed", "error": "Couldn't finish reading the episode. Try again in a minute."})
+    except Exception as err:
+        why = claude_problem(err, "Couldn't finish reading the episode. Try again in a minute.")
+        save({"status": "failed", "error": why})
         raise
     save({"status": "done", "error": None, "notes": clean_reading(raw, lines, shots)})
     return "done"
